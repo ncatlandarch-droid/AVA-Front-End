@@ -214,12 +214,21 @@ SITES v2 SUSTAINABILITY TARGETS (200 pts total — aim for Platinum ≥135):
 
 CAMPUS / URBAN DESIGN PRINCIPLES: Olmsted-inspired connected green network · pedestrian-priority circulation · 15-min walkability · biophilic ratio ≥15% living surface · defensible-without-fortress edges · activity-generating borders · wayfinding legibility.`;
 
-function buildGeminiPrompt(userPrompt) {
+function buildGeminiPrompt(userPrompt, iterateMode) {
   const config = SITE_CONFIGS[state.activeSite];
   const isFirst = state.iterationCount === 0;
   const prev = state.cumulativePrompts.slice(0, -1);
   let ctx = '';
-  if (!isFirst && prev.length > 0) {
+
+  if (iterateMode && !isFirst) {
+    // ITERATE MODE: Gemini receives the previous generated image.
+    // Only describe what's NEW — Gemini can SEE the existing design.
+    ctx = `\nYou are modifying an EXISTING design (shown in the attached image). Keep ALL existing elements, layout, and character intact. ONLY add or change what the user requests below. Do NOT start over or remove existing features unless explicitly asked.\n`;
+    if (prev.length > 0) {
+      ctx += `\nPrevious design decisions (already visible in the image — DO NOT re-describe, just preserve them):\n${prev.map((p,i) => `  ${i+1}. ${p}`).join('\n')}\n`;
+    }
+  } else if (!isFirst && prev.length > 0) {
+    // FRESH MODE (legacy): re-apply all prompts to original baseline
     ctx = `\nALL DESIGN ELEMENTS TO RENDER (apply every item below simultaneously to the ORIGINAL baseline photo — do NOT compound from a previously generated image):\n${prev.map((p,i) => `  ${i+1}. ${p}`).join('\n')}\nThe NEW ELEMENT listed below is the latest addition — include it alongside ALL items above.\n`;
   }
   let goalsBlock = '';
@@ -248,6 +257,10 @@ DESIGN_ELEMENTS: [{"type":"tree","lat":36.07,"lng":-79.79,"radiusFt":20,"label":
 Types: tree, shrub, meadow, rain_garden, bioswale, plaza, path, water, solar, seating, cistern, green_roof, amphitheater
 Include 15-25 elements covering the full parcel. Use real lat/lng within the bounds above.` : '';
 
+  const iterateInstruction = iterateMode && !isFirst
+    ? 'MODIFY the existing design shown in the attached image. Keep everything that is already there. Add ONLY the new element described below. Maintain the same camera angle, lighting, and style.'
+    : (isFirst ? 'Generate a STUNNING hyperrealistic photographic modification showing ONLY this specific element integrated into the existing site. Include African American NC A&T students with crystal-clear, portrait-quality faces. The result must be indistinguishable from a real photograph.' : 'CRITICAL: Working from ORIGINAL baseline photo — camera angle, building positions, sky are LOCKED. Render ALL listed design elements as one cohesive design applied to the original scene. People must be hyperrealistic African American NC A&T students.');
+
   return `You are AVA (Adaptive Visualization Assistant), an expert AI landscape architect by Think! Design and Planning, LLC. Design in the style of Bjarke Ingels Group (BIG) — bold, geometric, ecologically sensitive, and deeply sustainable. Every design decision must simultaneously serve human health, ecological function, and visual spectacle.
 CAMERA: MAINTAIN EXACT SAME camera angle, position, perspective, and field of view as the input photo. BUILDINGS MUST REMAIN IDENTICAL. Only modify GROUND PLANE and VERTICAL SURFACES. Do NOT reshape, resize, or reposition any building.
 SITE CONTEXT: ${config.siteContext || config.name}
@@ -262,7 +275,7 @@ BUILDING WINDOWS (CRITICAL): Vegetation grows ONLY on solid wall surfaces BETWEE
 IMAGE QUALITY: HYPERREALISTIC — indistinguishable from a real photograph. MAXIMUM sharpness across entire image, especially faces and skin. Natural subsurface scattering on skin. NO soft focus, NO blur, NO plastic/waxy skin, NO uncanny valley. Fabric texture visible on clothing. Water reflections physically accurate.
 ${ctx}
 NEW ELEMENT TO ADD: ${userPrompt}
-${isFirst ? 'Generate a STUNNING hyperrealistic photographic modification showing ONLY this specific element integrated into the existing site. Include African American NC A&T students with crystal-clear, portrait-quality faces. The result must be indistinguishable from a real photograph.' : 'CRITICAL: Working from ORIGINAL baseline photo — camera angle, building positions, sky are LOCKED. Render ALL listed design elements as one cohesive design applied to the original scene. People must be hyperrealistic African American NC A&T students.'}${jsonBlock}`;
+${iterateInstruction}${jsonBlock}`;
 }
 
 async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeType) {

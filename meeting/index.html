@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UDT Meeting — LookingGlass XR × NC A&T</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL@20..48,100..700,0..1" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--navy:#002B52;--navy-deep:#001a33;--gold:#FDB927;--pink:#d946ef;--white:#f0f4ff;--glass:rgba(0,43,82,0.6)}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--navy-deep);color:var(--white);overflow:hidden;height:100vh}
+.deck{position:relative;width:100vw;height:100vh}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 80px;opacity:0;pointer-events:none;transition:opacity .5s}
+.slide.active{opacity:1;pointer-events:auto}
+.slide-bg{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 40%,rgba(0,70,132,.4),transparent 70%),radial-gradient(ellipse at 80% 70%,rgba(253,185,39,.08),transparent 60%);z-index:0}
+.slide>*{position:relative;z-index:1}
+h1{font-size:clamp(32px,5vw,56px);font-weight:900;line-height:1.1;text-align:center;margin-bottom:16px}
+h2{font-size:clamp(24px,3.5vw,40px);font-weight:800;line-height:1.2;text-align:center;margin-bottom:12px}
+h3{font-size:20px;font-weight:700;margin-bottom:8px}
+.subtitle{font-size:clamp(14px,1.8vw,20px);color:rgba(240,244,255,.6);text-align:center;max-width:700px;line-height:1.6}
+.gold{color:var(--gold)}
+.pink{color:var(--pink)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:8px 20px;border-radius:40px;background:rgba(253,185,39,.12);border:1px solid rgba(253,185,39,.3);font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--gold);margin-bottom:24px}
+.logo{width:80px;height:80px;border-radius:20px;margin-bottom:20px;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+.img-card{max-width:min(800px,85vw);width:100%;border-radius:16px;border:1px solid rgba(255,255,255,.1);box-shadow:0 12px 48px rgba(0,0,0,.5);margin:20px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:28px;width:100%;max-width:1000px;margin-top:16px}
+.card{background:var(--glass);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:24px}
+.card h3{display:flex;align-items:center;gap:8px}
+.card .material-symbols-outlined{color:var(--gold);font-size:22px}
+.card p,.card li{font-size:14px;line-height:1.7;color:rgba(240,244,255,.75)}
+.card ul{padding-left:18px;margin-top:8px}
+.layer-table{width:100%;max-width:900px;border-collapse:separate;border-spacing:0 6px;margin-top:12px}
+.layer-table td{padding:14px 20px;font-size:14px;font-weight:600;border:none}
+.layer-table .ln{width:40px;font-size:18px;font-weight:900;text-align:center;border-radius:10px 0 0 10px}
+.layer-table .ll{border-radius:0 10px 10px 0;font-weight:500;color:rgba(240,244,255,.8)}
+.l5{background:rgba(147,51,234,.25)}.l4{background:rgba(253,185,39,.2)}.l3{background:rgba(59,130,246,.25)}.l2{background:rgba(20,184,166,.25)}.l1{background:rgba(34,197,94,.25)}
+.owner-tag{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;margin-left:8px}
+.tag-peter{background:rgba(34,197,94,.2);color:#4ade80}
+.tag-ava{background:rgba(253,185,39,.15);color:var(--gold)}
+.tag-charlie{background:rgba(147,51,234,.2);color:#c084fc}
+.ask-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;max-width:1000px;margin-top:12px}
+.ask-card{background:var(--glass);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:18px 20px;display:flex;align-items:flex-start;gap:12px}
+.ask-card .material-symbols-outlined{color:var(--gold);font-size:24px;flex-shrink:0;margin-top:2px}
+.ask-card strong{font-size:13px;display:block;margin-bottom:4px}
+.ask-card span{font-size:12px;color:rgba(240,244,255,.6);line-height:1.5}
+.nav{position:fixed;bottom:24px;right:32px;z-index:100;display:flex;gap:10px}
+.nav button{width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.2);background:var(--glass);backdrop-filter:blur(12px);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.nav button:hover{background:var(--gold);color:var(--navy);border-color:var(--gold)}
+.progress{position:fixed;bottom:0;left:0;height:3px;background:var(--gold);transition:width .4s;z-index:100}
+.slide-num{position:fixed;bottom:28px;left:32px;font-size:13px;font-weight:700;color:rgba(255,255,255,.4);z-index:100}
+.timeline{display:flex;gap:0;width:100%;max-width:900px;margin-top:20px}
+.tl-item{flex:1;text-align:center;padding:16px 12px;position:relative}
+.tl-item::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;border-radius:2px}
+.tl-now::before{background:var(--gold)}.tl-mid::before{background:#3b82f6}.tl-far::before{background:#8b5cf6}
+.tl-item h4{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1px;margin:8px 0 6px}
+.tl-now h4{color:var(--gold)}.tl-mid h4{color:#60a5fa}.tl-far h4{color:#a78bfa}
+.tl-item p{font-size:11px;color:rgba(240,244,255,.55);line-height:1.5}
+.key-point{background:linear-gradient(135deg,rgba(253,185,39,.12),rgba(217,70,239,.08));border:1px solid rgba(253,185,39,.25);border-radius:16px;padding:28px 36px;max-width:800px;margin-top:20px;text-align:center}
+.key-point p{font-size:16px;line-height:1.7;font-style:italic;color:rgba(240,244,255,.85)}
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+<!-- SLIDE 1: Title -->
+<div class="slide active"><div class="slide-bg"></div>
+<img src="ava_logo.png" class="logo" alt="AVA">
+<div class="badge"><span class="material-symbols-outlined" style="font-size:16px">groups</span>Meeting of the Minds — UDT</div>
+<h1>LookingGlass XR × <span class="gold">NC A&T</span></h1>
+<p class="subtitle">Software & Hardware Integration for the<br><strong>Small Farm Research & Innovation Center Digital Twin</strong></p>
+<p style="margin-top:24px;font-size:13px;color:rgba(240,244,255,.4)">May 15, 2026 · 11:00 AM EST</p>
+</div>
+
+<!-- SLIDE 2: What We Built -->
+<div class="slide"><div class="slide-bg"></div>
+<div class="badge">Live Today</div>
+<h2>What We've Built: <span class="gold">AVA Geoscope</span></h2>
+<p class="subtitle">Adaptive Visualization Assistant — Spatial Intelligence Platform</p>
+<div class="grid2" style="margin-top:24px">
+<div class="card"><h3><span class="material-symbols-outlined">view_in_ar</span>Cesium 3D Globe</h3><p>Photorealistic Google 3D Tiles with free-orbit camera. Walk mode for ground-level exploration.</p></div>
+<div class="card"><h3><span class="material-symbols-outlined">map</span>Google Maps Satellite</h3><p>Auto-switches to plan view. Street View pegman for ground-level immersion. Labels overlay.</p></div>
+<div class="card"><h3><span class="material-symbols-outlined">smart_toy</span>Gemini AI + SITES v2</h3><p>AI-powered landscape analysis. 250-point sustainability scoring across 10 categories.</p></div>
+<div class="card"><h3><span class="material-symbols-outlined">layers</span>Geoscope Layers</h3><p>Transportation, parcels, soils, zoning, hydrology — toggleable GIS data overlays.</p></div>
+</div>
+</div>
+
+<!-- SLIDE 3: Live Demo -->
+<div class="slide"><div class="slide-bg"></div>
+<div class="badge">🔴 Live Demo</div>
+<h2><span class="gold">Geoscope</span> in Action</h2>
+<p class="subtitle" style="margin-bottom:16px">3D ↔ 2D auto-switching · Street View sync · Ground-level walk mode</p>
+<div style="background:var(--glass);border:2px solid rgba(253,185,39,.3);border-radius:20px;padding:32px;max-width:700px;width:100%;text-align:center">
+<p style="font-size:48px;margin-bottom:12px">🌐</p>
+<h3 style="color:var(--gold);font-size:18px">Open Live Demo</h3>
+<p style="font-size:14px;color:rgba(240,244,255,.6);margin:8px 0 16px">ava3-digital-twin.netlify.app</p>
+<p style="font-size:12px;color:rgba(240,244,255,.45);line-height:1.6">Tilt camera down → auto-switches to Google Maps<br>Drop pegman → Street View<br>Return to 3D → same location, same angle</p>
+</div>
+</div>
+
+<!-- SLIDE 4: 5-Layer Architecture -->
+<div class="slide"><div class="slide-bg"></div>
+<div class="badge">Architecture</div>
+<h2>5-Layer <span class="gold">Digital Twin</span> Stack</h2>
+<table class="layer-table">
+<tr><td class="ln l5">5</td><td class="l5">COLLABORATION — ERP, Teams, Deployment <span class="owner-tag tag-charlie">Charlie</span></td></tr>
+<tr><td class="ln l4">4</td><td class="l4">VISUALIZATION — 3D Maps, XR Scenes, Reports <span class="owner-tag tag-ava">AVA / Geoscope</span></td></tr>
+<tr><td class="ln l3">3</td><td class="l3">INTELLIGENCE — Gemini AI, SITES v2, Conservation <span class="owner-tag tag-ava">AVA / Geoscope</span></td></tr>
+<tr><td class="ln l2">2</td><td class="l2">DATA — Point Clouds, Orthos, Sensor Streams <span class="owner-tag tag-ava">Shared</span></td></tr>
+<tr><td class="ln l1">1</td><td class="l1">SENSING — Drones, Robots, Cameras, GPS <span class="owner-tag tag-peter">Peter / LookingGlass</span></td></tr>
+</table>
+<img src="architecture_layers.png" class="img-card" style="max-width:600px;margin-top:12px" alt="Architecture">
+</div>
+
+<!-- SLIDE 5: Survey Cart -->
+<div class="slide"><div class="slide-bg"></div>
+<div class="badge">Hardware</div>
+<h2>Deployable <span class="gold">Survey Cart</span> Concept</h2>
+<p class="subtitle">All equipment must be portable, ruggedized, and trainable for field teams</p>
+<img src="survey_cart.png" class="img-card" style="max-width:650px" alt="Survey Cart">
+</div>
+
+<!-- SLIDE 6: Data Pipeline -->
+<div class="slide"><div class="slide-bg"></div>
+<div class="badge">Integration</div>
+<h2>Data <span class="gold">Pipeline</span> — The Handoff</h2>
+<p class="subtitle">Robots produce data → AVA consumes, visualizes, and annotates</p>
+<img src="data_pipeline.png" class="img-card" style="max-width:650px" alt="Data Pipeline">
+<div class="key-point" style="margin-top:16px;padding:16px 28px">
+<p style="font-size:14px">"AVA should <strong>never</strong> be a robot controller. Peter's team controls the hardware.<br>AVA <strong>receives, visualizes, and exports</strong> the data they produce."</p>
+</div>
+</div>
+
+<!-- SLIDE 7: Questions for Peter -->
+<div class="slide"><div class="slide-bg"></div>
+<div class="badge">Discussion</div>
+<h2>Questions for <span class="gold">Peter</span></h2>
+<div class="ask-grid">
+<div class="ask-card"><span class="material-symbols-outlined">folder_open</span><div><strong>Output Formats</strong><span>What formats do robots/drones export? .las, .ply, .glb, GeoTIFF?</span></div></div>
+<div class="ask-card"><span class="material-symbols-outlined">cloud_upload</span><div><strong>Data Pipeline</strong><span>Auto-push to cloud bucket, or manual transfer?</span></div></div>
+<div class="ask-card"><span class="material-symbols-outlined">precision_manufacturing</span><div><strong>Fleet Software</strong><span>Using ROS, DJI SDK, or custom firmware?</span></div></div>
+<div class="ask-card"><span class="material-symbols-outlined">satellite_alt</span><div><strong>Connectivity</strong><span>Is Starlink procured for remote field sites?</span></div></div>
+<div class="ask-card"><span class="material-symbols-outlined">devices</span><div><strong>XR Headsets</strong><span>Quest Pro, Apple Vision Pro, or other recommendation?</span></div></div>
+<div class="ask-card"><span class="material-symbols-outlined">inventory</span><div><strong>Hardware Status</strong><span>What's available now vs. needs procurement?</span></div></div>
+<div class="ask-card"><span class="material-symbols-outlined">attach_money</span><div><strong>Budget Quote</strong><span>Hardware quote ready for near-term spend-down?</span></div></div>
+<div class="ask-card"><span class="material-symbols-outlined">calendar_month</span><div><strong>Timeline</strong><span>When can we run a joint field test?</span></div></div>
+</div>
+</div>
+
+<!-- SLIDE 8: Roadmap -->
+<div class="slide"><div class="slide-bg"></div>
+<div class="badge">Roadmap</div>
+<h2>Tier <span class="gold">Roadmap</span></h2>
+<div class="timeline">
+<div class="tl-item tl-now"><h4>Tier 1 — Now</h4><p>Drone orthos as basemaps<br>Dynamic site configs<br>Geoscope unification<br>CRE API webhooks</p></div>
+<div class="tl-item tl-mid"><h4>Tier 2 — Medium</h4><p>Point cloud viewer<br>IoT sensor dashboard<br>Offline-first mode<br>WebXR "View in AR"</p></div>
+<div class="tl-item tl-far"><h4>Tier 3 — Long</h4><p>Robot data ingestion API<br>Unified digital twin<br>XR training modules<br>Local jam space server</p></div>
+</div>
+<div class="key-point" style="margin-top:28px">
+<p>Today's meeting defines <strong>Tier 1 deliverables</strong> and the data format contract between LookingGlass XR and AVA Geoscope.</p>
+</div>
+</div>
+
+<!-- SLIDE 9: Team -->
+<div class="slide"><div class="slide-bg"></div>
+<div class="badge">Team</div>
+<h2>Meeting <span class="gold">Participants</span></h2>
+<div class="grid2" style="max-width:800px">
+<div class="card" style="text-align:center"><h3 style="justify-content:center"><span class="material-symbols-outlined">agriculture</span>Charlie Hopper</h3><p>SFRIC Director · Project Owner<br>Layer 5: Collaboration & ERP</p></div>
+<div class="card" style="text-align:center"><h3 style="justify-content:center"><span class="material-symbols-outlined">smart_toy</span>Peter — LookingGlass XR</h3><p>Robotics & XR Hardware Lead<br>Layer 1: Sensing & Survey Carts</p></div>
+<div class="card" style="text-align:center"><h3 style="justify-content:center"><span class="material-symbols-outlined">code</span>Chris Harrison</h3><p>AVA Platform Developer<br>Layers 2–4: Data → Visualization</p></div>
+<div class="card" style="text-align:center"><h3 style="justify-content:center"><span class="material-symbols-outlined">school</span>Faculty Team</h3><p>Hyosoo Moon · Leila Hashemi Beni<br>Research & Academic Integration</p></div>
+</div>
+</div>
+
+<!-- SLIDE 10: Close -->
+<div class="slide"><div class="slide-bg"></div>
+<img src="ava_logo.png" class="logo" alt="AVA">
+<h1>Let's Build the <span class="pink">Future</span></h1>
+<p class="subtitle">NC A&T Small Farm Research & Innovation Center<br>Digital Twin Platform</p>
+<p style="margin-top:32px;font-size:14px;color:rgba(240,244,255,.5)">ava3-digital-twin.netlify.app · ncsmallfarm.netlify.app</p>
+</div>
+
+</div><!-- /deck -->
+
+<div class="nav">
+<button onclick="go(-1)" title="Previous"><span class="material-symbols-outlined" style="font-size:22px">arrow_back</span></button>
+<button onclick="go(1)" title="Next"><span class="material-symbols-outlined" style="font-size:22px">arrow_forward</span></button>
+</div>
+<div class="progress" id="prog"></div>
+<div class="slide-num" id="sn">1 / 10</div>
+
+<script>
+const slides=document.querySelectorAll('.slide'),total=slides.length;let cur=0;
+function show(i){slides.forEach(s=>s.classList.remove('active'));slides[i].classList.add('active');document.getElementById('prog').style.width=((i+1)/total*100)+'%';document.getElementById('sn').textContent=(i+1)+' / '+total}
+function go(d){cur=Math.max(0,Math.min(total-1,cur+d));show(cur)}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key===' ')go(1);if(e.key==='ArrowLeft')go(-1)});
+show(0);
+</script>
+</body>
+</html>

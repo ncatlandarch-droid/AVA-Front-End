@@ -2623,3 +2623,61 @@ body.workspace-active .projects-gallery-view { display: none !important; }
   .ava-mobile-chat { padding-bottom: max(0px, env(safe-area-inset-bottom)); }
   .ava-mobile-fab { bottom: max(20px, calc(env(safe-area-inset-bottom) + 8px)); }
 }
+
+/* ========== Iteration Mode Toggle Bar ========== */
+.ava-iterate-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-top: 6px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.iterate-toggle {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 8px;
+  background: rgba(255,255,255,0.05);
+  color: rgba(255,255,255,0.5);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  white-space: nowrap;
+}
+.iterate-toggle:hover {
+  background: rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.8);
+}
+.iterate-toggle.active {
+  background: linear-gradient(135deg, rgba(253,185,39,0.2), rgba(253,185,39,0.1));
+  border-color: rgba(253,185,39,0.5);
+  color: #FDB927;
+  font-weight: 600;
+  box-shadow: 0 0 12px rgba(253,185,39,0.15);
+}
+.iterate-reset-btn {
+  padding: 6px 10px;
+  border: 1px solid rgba(255,100,100,0.2);
+  border-radius: 8px;
+  background: rgba(255,100,100,0.08);
+  color: rgba(255,150,150,0.7);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  white-space: nowrap;
+}
+.iterate-reset-btn:hover {
+  background: rgba(255,100,100,0.18);
+  color: #ff8888;
+  border-color: rgba(255,100,100,0.4);
+}
+
+@media (max-width: 600px) {
+  .ava-iterate-bar { flex-wrap: wrap; }
+  .iterate-toggle { font-size: 11px; padding: 5px 8px; }
+  .iterate-reset-btn { font-size: 11px; padding: 5px 8px; }
+}

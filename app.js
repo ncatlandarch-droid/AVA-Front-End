@@ -20,6 +20,7 @@ let state = {
   currentPrompt: '', generatedImageBase64: null, generatedImageMimeType: 'image/png',
   workingBaselineBase64: null, originalBaselineBase64: null,
   iterationCount: 0, cumulativePrompts: [],
+  iterateMode: true,  // true = build on previous image, false = fresh from original baseline
   referenceImageBase64: null, referenceImageMimeType: null,
   designHistory: [],       // P3: undo history — array of { imageBase64, scores, tier, prompts, score }
   seasonalImages: {}       // P1: cached seasonal images { spring, summer, fall, winter }
@@ -307,7 +308,9 @@ async function handleDesign(override) {
     if (!state.originalBaselineBase64) {
       state.originalBaselineBase64 = await imageToBase64(config.baselineImage);
     }
-    const baselineBase64 = state.originalBaselineBase64;
+    // ITERATION ENGINE: use previous design when iterating, original when fresh
+    const useIterate = state.iterateMode && state.iterationCount > 0 && state.workingBaselineBase64;
+    const baselineBase64 = useIterate ? state.workingBaselineBase64 : state.originalBaselineBase64;
 
     let result;
     if (isParcel) {
@@ -316,7 +319,7 @@ async function handleDesign(override) {
       result = await (DE.callGeminiTextOnly ? DE.callGeminiTextOnly(planPrompt, baselineBase64) : { text: '' });
     } else {
       // VISUALIZATION MODE: img2img Gemini → photorealistic perspective render
-      const systemPrompt = DE.buildGeminiPrompt ? DE.buildGeminiPrompt(finalPrompt) : buildGeminiPrompt(finalPrompt);
+      const systemPrompt = DE.buildGeminiPrompt ? DE.buildGeminiPrompt(finalPrompt, useIterate) : buildGeminiPrompt(finalPrompt, useIterate);
       const refImg = state.referenceImageBase64 || null;
       const refMime = state.referenceImageMimeType || 'image/png';
       result = await (DE.callGeminiAPI ? DE.callGeminiAPI(systemPrompt, baselineBase64, refImg, refMime) : callGeminiAPI(systemPrompt, baselineBase64, refImg, refMime));
@@ -386,14 +389,23 @@ async function handleDesign(override) {
       // ── Visualization Mode: display rendered image ──
       state.iterationCount++;
       document.getElementById('iterationBadge').textContent = `Iteration ${state.iterationCount}`;
+      // Show iteration mode toggle after first generation
+      const iterateBar = document.getElementById('iterateBar');
+      if (iterateBar) iterateBar.style.display = 'flex';
       const beforeImg = document.getElementById('beforeImg');
-      beforeImg.src = baselineBase64.startsWith('data:') ? baselineBase64 : `data:image/png;base64,${baselineBase64}`;
+      // Show previous design as "before" when iterating, original baseline when fresh
+      if (useIterate && state.workingBaselineBase64) {
+        beforeImg.src = state.workingBaselineBase64.startsWith('data:') ? state.workingBaselineBase64 : `data:image/png;base64,${state.workingBaselineBase64}`;
+      } else {
+        const origBase = state.originalBaselineBase64;
+        beforeImg.src = origBase.startsWith('data:') ? origBase : `data:image/png;base64,${origBase}`;
+      }
 
       state.workingBaselineBase64 = result.imageBase64;
       state.generatedImageBase64  = result.imageBase64;
       state.generatedImageMimeType = result.mimeType || 'image/png';
       displayGeneratedImage(result.imageBase64);
-      addChatMessage('ava', `✅ Design updated! I added: <em>${escapeHTML(finalPrompt)}</em>`);
+      addChatMessage('ava', `✅ Design updated! I ${useIterate ? 'built on your design and' : ''} added: <em>${escapeHTML(finalPrompt)}</em>`);
 
       if (isAutoDesign) {
         const narration = `I've created a comprehensive platinum-level sustainable design for ${config.name}. This design achieves SITES v2 Platinum certification at 200 out of 200 points!`;
@@ -611,7 +623,7 @@ function switchMetrics(systemKey) {
   initScorePanel();
   // Show a brief info toast
   const sys = METRICS_SYSTEMS[systemKey];
-  if (typeof _toast === 'function') _toast(`Switched to ${sys.label} (${sys.max} pts max)`, 'info');
+  if (typeof showToast === 'function') showToast(`Switched to ${sys.label} (${sys.max} pts max)`, 'info');
 }
 
 // ========== UI HELPERS ==========
@@ -925,7 +937,10 @@ function generateScoreFeedback(oldScores, newScores, totalScore, currentPrompt) 
 
   let feedback = [];
   let hasLoss = false;
-  config.sections.forEach((s, i) => {
+  const _sys = METRICS_SYSTEMS[state.activeMetrics || 'sites'];
+  const activeSections = _sys.sections
+    || (config.sections?.length ? config.sections : (_sys.parcelSections || []));
+  activeSections.forEach((s, i) => {
     const diff = newScores[i] - (oldScores[i] || 0);
     if (diff === 0) return;
     const r = reasons[s.id] || {};
@@ -955,7 +970,7 @@ function generateScoreFeedback(oldScores, newScores, totalScore, currentPrompt) 
   }
 
   // ── Chat message ──
-  const maxTotal = config.sections.reduce((sum, s) => sum + s.maxPts, 0);
+  const maxTotal = activeSections.reduce((sum, s) => sum + s.maxPts, 0);
   let msg = `<div style="font-size:13px;line-height:1.6">📊 <strong>Score Update:</strong> ${totalScore}/${maxTotal}<br>${feedback.map(f => f.html).join('<br>')}`;
   if (nextTier) msg += `<br><br>🎯 <em>${nextTier.pts} pts to ${nextTier.name}!</em>`;
   if (hasLoss) msg += `<br><br>💡 <em>Tip: Avoid unsustainable elements to protect your score.</em>`;
@@ -1370,17 +1385,51 @@ async function handleMapChat() {
 function togglePPGISMode() { console.log("[AVA V.4] PPGIS mode — location pinning will attach to 3D canvas clicks."); }
 function togglePPGISTag(el) { el.classList.toggle('active'); }
 function submitPPGIS() {
+  // PPGIS location capture not yet implemented — show helpful message
+  showToast('PPGIS location pinning is coming soon — for now, describe the location in your comment.', 'info');
+  return;
+  /* Original code preserved for future implementation:
   const type = document.getElementById('ppgisType').value;
   const content = document.getElementById('ppgisContent').value.trim();
   const photoFile = document.getElementById('ppgisPhoto').files[0];
   const tags = [...document.querySelectorAll('.ppgis-tag.active')].map(t => t.dataset.tag);
-  const gps = null;
+  const gps = null; // TODO: capture from map click
   if (!gps) { showToast('Click a location on the map first', 'warn'); return; }
   if (!content) { showToast('Add a description', 'warn'); return; }
   COMMUNITY.saveContribution(type, gps, content, tags, photoFile);
   closeModal('ppgisModal');
-  /* EARTH.ppgisMode = false; */
   document.getElementById('btnPPGIS')?.classList.remove('active');
+  */
+}
+
+// ========== ITERATION MODE ==========
+function setIterateMode(on) {
+  state.iterateMode = on;
+  document.getElementById('btnIterateOn').classList.toggle('active', on);
+  document.getElementById('btnIterateFresh').classList.toggle('active', !on);
+  showToast(on ? 'Build On: next design builds on your current work' : 'Start Fresh: next design starts from original photo', 'info');
+}
+
+function resetDesign() {
+  state.workingBaselineBase64 = null;
+  state.generatedImageBase64 = null;
+  state.iterationCount = 0;
+  state.cumulativePrompts = [];
+  state.designHistory = [];
+  state.sectionScores = new Array(10).fill(0);
+  state.currentScore = 0;
+  state.currentTier = 'none';
+  // Reset UI
+  document.getElementById('beforeAfterView').style.display = 'none';
+  document.getElementById('baselineView').style.display = 'block';
+  document.getElementById('iterateBar').style.display = 'none';
+  document.getElementById('iterationBadge').textContent = '';
+  document.getElementById('canvasActions').style.display = 'none';
+  const timeline = document.getElementById('historyTimeline');
+  if (timeline) timeline.innerHTML = '';
+  initScorePanel();
+  addChatMessage('ava', '↩️ Design reset! Starting fresh from the original baseline.');
+  showToast('Design reset to original', 'info');
 }
 
 // ========== SAVE TO CLOUD ==========
