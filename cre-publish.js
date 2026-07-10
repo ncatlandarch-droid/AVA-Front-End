@@ -35,9 +35,10 @@ function collectCREProjectData() {
   const userName = state.user?.displayName || 'Designer';
   const biome = config.biome || {};
 
-  // GPS: prefer live GPS → site config
-  const lat = geoState?.currentPosition?.lat || config.lat;
-  const lng = geoState?.currentPosition?.lng || config.lng;
+  // GPS: prefer GEO module position → site config
+  const geoPos = window.GEO?.getPosition?.() || {};
+  const lat = geoPos.lat || config.lat;
+  const lng = geoPos.lng || config.lng;
 
   // Section breakdown for description
   const sectionSummary = sections.map((sec, i) =>

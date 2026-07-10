@@ -145,7 +145,7 @@
 
     <!-- MAIN 3D CANVAS AREA -->
     <main class="canvas-main" id="canvasMain">
-      <!-- WebGL / Three.js mounts here -->
+      <!-- CesiumJS / Google Maps / Leaflet mounts here -->
       <div id="three-canvas">
         <div class="canvas-placeholder" id="canvasPlaceholder">
           <div class="canvas-placeholder-inner">
@@ -409,7 +409,8 @@
         <div class="setting-group">
           <label>Gemini Model</label>
           <select id="settingGeminiModel">
-            <option value="gemini-3.5-flash">gemini-3.5-flash (default)</option>
+            <option value="gemini-2.5-flash-image">gemini-2.5-flash-image (default)</option>
+            <option value="gemini-2.0-flash-exp">gemini-2.0-flash-exp</option>
           </select>
         </div>
         <div class="setting-group">
@@ -418,9 +419,6 @@
             <option value="en">🇺🇸 English</option>
             <option value="es">🇪🇸 Español</option>
             <option value="fr">🇫🇷 Français</option>
-            <option value="zh">🇨🇳 中文</option>
-            <option value="ar">🇸🇦 العربية</option>
-            <option value="pt">🇧🇷 Português</option>
           </select>
         </div>
         <button class="setting-save-btn" onclick="saveSettings()" data-i18n="settings.save">Save Settings</button>
@@ -790,14 +788,21 @@
     fab.style.display = isOpen ? 'none' : '';
     badge.style.display = 'none';
     if (isOpen) {
-      // Sync messages from desktop chat to mobile
       _syncMobileMessages();
       const input = document.getElementById('avaMobileChatInput');
       setTimeout(() => input.focus(), 400);
     }
   }
+  function _getActiveDesktopChat() {
+    // Design sheet chat takes priority when visible, else map chat
+    const designSheet = document.getElementById('designSheet');
+    if (designSheet && designSheet.classList.contains('open')) {
+      return document.getElementById('avaChatMessages');
+    }
+    return document.getElementById('avaMapMessages');
+  }
   function _syncMobileMessages() {
-    const src = document.getElementById('avaMapMessages');
+    const src = _getActiveDesktopChat();
     const dst = document.getElementById('avaMobileMsgs');
     if (src && dst) { dst.innerHTML = src.innerHTML; dst.scrollTop = dst.scrollHeight; }
   }
@@ -805,38 +810,42 @@
     const input = document.getElementById('avaMobileChatInput');
     const val = input.value.trim();
     if (!val) return;
-    // Copy to desktop input and trigger desktop handler
-    const deskInput = document.getElementById('avaMapChatInput');
-    if (deskInput) { deskInput.value = val; }
-    input.value = '';
-    if (typeof handleMapChat === 'function') handleMapChat();
+    // Determine which handler to use based on active view
+    const designSheet = document.getElementById('designSheet');
+    const inDesign = designSheet && designSheet.classList.contains('open');
+    if (inDesign) {
+      // Design mode: set the design prompt input and trigger design
+      const promptInput = document.getElementById('promptInput');
+      if (promptInput) { promptInput.value = val; }
+      input.value = '';
+      if (typeof handleDesign === 'function') handleDesign();
+    } else {
+      // Map mode: use map chat
+      const deskInput = document.getElementById('avaMapChatInput');
+      if (deskInput) { deskInput.value = val; }
+      input.value = '';
+      if (typeof handleMapChat === 'function') handleMapChat();
+    }
     // Sync after response with slight delay
     setTimeout(_syncMobileMessages, 1500);
     setTimeout(_syncMobileMessages, 4000);
   }
-  // Show badge when new messages arrive and mobile chat is closed
-  const _origAppendMsg = window._appendMapMessage;
-  if (typeof _origAppendMsg === 'function') {
-    window._appendMapMessage = function() {
-      _origAppendMsg.apply(this, arguments);
-      const panel = document.getElementById('avaMobileChat');
-      if (panel && !panel.classList.contains('open') && window.innerWidth <= 900) {
-        document.getElementById('avaMobileBadge').style.display = 'block';
-      }
-      if (panel && panel.classList.contains('open')) _syncMobileMessages();
-    };
-  }
-  // Also watch for mutations on desktop messages to keep mobile in sync
-  const _mobileObserver = new MutationObserver(() => {
-    const panel = document.getElementById('avaMobileChat');
-    if (panel && panel.classList.contains('open')) _syncMobileMessages();
-    else if (window.innerWidth <= 900) {
+  // Watch for mutations on BOTH desktop message containers
+  function _showMobileBadge() {
+    if (window.innerWidth <= 900) {
       const badge = document.getElementById('avaMobileBadge');
       if (badge) badge.style.display = 'block';
     }
+  }
+  const _mobileObserver = new MutationObserver(() => {
+    const panel = document.getElementById('avaMobileChat');
+    if (panel && panel.classList.contains('open')) _syncMobileMessages();
+    else _showMobileBadge();
   });
-  const _desktopMsgs = document.getElementById('avaMapMessages');
-  if (_desktopMsgs) _mobileObserver.observe(_desktopMsgs, { childList: true, subtree: true });
+  const _mapMsgs = document.getElementById('avaMapMessages');
+  const _designMsgs = document.getElementById('avaChatMessages');
+  if (_mapMsgs) _mobileObserver.observe(_mapMsgs, { childList: true, subtree: true });
+  if (_designMsgs) _mobileObserver.observe(_designMsgs, { childList: true, subtree: true });
   </script>
 
   <!-- Legal Footer -->

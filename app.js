@@ -5,7 +5,7 @@
  * Aggregate viz:   js/aggregate-engine.js  → window.AGGREGATE
  * Community/Auth:  community.js            → window.COMMUNITY
  * Voice/TTS:       tts.js                  → window.AVA_TTS
- * 3D Canvas:       Three.js / WebGL        → #three-canvas (integration pending)
+ * 3D Map:          geo.js                  → CesiumJS / Google Maps / Leaflet
  */
 
 // ========== STATE ==========
@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   addChatMessage('ava', "Welcome to <strong>AVA V.4</strong>! I'm your Adaptive Visualization Assistant. Switch to <strong>Projects</strong> to browse project sites or ask me anything about the map.", true);
   initBeforeAfterSlider();
-  initThreeCanvas();
+  initMap();
   updateScoreboard();
 
   // Initialize i18n (multi-language)
@@ -103,7 +103,7 @@ function switchView(view) {
 }
 
 // ========== CANVAS / MAP INIT ==========
-async function initThreeCanvas() {
+async function initMap() {
   if (!window.GEO) return;
   let gmapsKey = '', cesiumToken = '';
   try {
@@ -121,9 +121,8 @@ async function initThreeCanvas() {
   GEO.init(gmapsKey || undefined, cesiumToken || undefined);
 }
 
-// ========== UI & INTERACTION ==========
-function buildSitesList() { /* legacy — no longer needed */ }
 
+// ========== UI & INTERACTION ==========
 function buildProjectsGallery() {
   const grid = document.getElementById('projectsGalleryGrid');
   if (!grid) return;
@@ -986,6 +985,34 @@ function displayGeneratedImage(base64) {
   document.getElementById('generatedOverlay').style.clipPath = 'inset(0 0 0 50%)';
   document.getElementById('sliderHandle').style.left = '50%';
   _updateCostEstimate();
+  _updateDesignPalette();
+}
+
+function _updateDesignPalette() {
+  const el = document.getElementById('designPaletteContent');
+  if (!el || !state.cumulativePrompts.length) return;
+  // Build palette from cumulative design prompts
+  const items = state.cumulativePrompts.map((p, i) => {
+    // Detect category from keywords
+    let icon = '🎨';
+    const lower = p.toLowerCase();
+    if (/tree|canopy|oak|maple|elm|magnolia/i.test(lower)) icon = '🌳';
+    else if (/shrub|hedge|bush|understory/i.test(lower)) icon = '🌿';
+    else if (/flower|garden|bloom|plant|meadow|groundcover/i.test(lower)) icon = '🌺';
+    else if (/water|stream|pond|fountain|rain|bioswale|cascade|koi/i.test(lower)) icon = '💧';
+    else if (/path|walkway|trail|sidewalk|ramp/i.test(lower)) icon = '🛤️';
+    else if (/bench|seating|chair|table|dining|picnic/i.test(lower)) icon = '🪑';
+    else if (/solar|panel|energy|sensor/i.test(lower)) icon = '⚡';
+    else if (/sign|marker|display|wayfinding/i.test(lower)) icon = '🪧';
+    else if (/plaza|patio|deck|courtyard/i.test(lower)) icon = '🏛️';
+    else if (/light|lamp|lighting/i.test(lower)) icon = '💡';
+    else if (/shade|pergola|canopy|trellis/i.test(lower)) icon = '☂️';
+    else if (/yoga|wellness|meditation/i.test(lower)) icon = '🧘';
+    // Truncate long prompts
+    const label = p.length > 60 ? p.slice(0, 57) + '…' : p;
+    return `<div class="palette-item" title="${escapeHTML(p)}"><span class="palette-icon">${icon}</span><span class="palette-label">${escapeHTML(label)}</span><span class="palette-iter">i${i + 1}</span></div>`;
+  });
+  el.innerHTML = items.join('');
 }
 
 function _updateCostEstimate() {
@@ -1258,7 +1285,7 @@ function toggleMic() {
     return;
   }
   _speechRecognition = new SpeechRecognition();
-  _speechRecognition.lang = 'en-US';
+  _speechRecognition.lang = { en: 'en-US', es: 'es-MX', fr: 'fr-FR' }[window.AVA_I18N?.getLang?.() || 'en'] || 'en-US';
   _speechRecognition.interimResults = false;
   _speechRecognition.maxAlternatives = 1;
   btn?.classList.add('mic-recording');
@@ -1344,7 +1371,8 @@ async function handleMapChat() {
 
   try {
     // Use the user's configured model for text chat, with fallback chain
-    const models = [state.geminiModel || 'gemini-2.5-flash', 'gemini-2.5-flash'];
+    const textModel = 'gemini-2.5-flash';
+    const models = [textModel];
     let response = null;
     for (const model of models) {
       try {
@@ -1445,7 +1473,6 @@ function saveToCloud() {
 
 // ========== COMMUNITY GALLERY (delegated to gallery-panel.js) ==========
 function renderCommunityGallery(designs) { if (window.GALLERY) GALLERY.render(designs); }
-function buildHotTopics() {} // Legacy stub — replaced by aggregate-engine.js
 
 function _legacyRenderCommunityGallery(designs) {
   const grid = document.getElementById('communityGrid');
@@ -1541,7 +1568,6 @@ function downloadPNG() {
   a.click();
 }
 
-function resetDesign() { if (state.activeSite) openDesignSheet(state.activeSite); }
 function publishToCRE() { showToast('CRE publishing coming soon', 'info'); }
 
 // ========== HELPER FUNCTIONS ==========
