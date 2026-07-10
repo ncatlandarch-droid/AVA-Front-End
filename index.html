@@ -201,7 +201,8 @@
       <!-- Column 1: AVA Chat -->
       <div class="sheet-col sheet-col-chat">
         <div class="ava-chat-panel">
-          <div class="ava-portrait-block">
+          <!-- Avatar hidden during design to maximize chat space -->
+          <div class="ava-portrait-block design-hidden" id="designAvatarBlock">
             <div class="ava-avatar-wrapper" onclick="handleAvaClick()" title="Click to hear AVA speak">
               <img class="ava-portrait-img" src="baselines/Erin%20and%20Chris%20AVA.png" alt="AVA">
               <span class="ava-voice-badge" onclick="event.stopPropagation(); AVA_TTS.toggleMute()" title="Toggle voice on/off">🔊</span>
@@ -345,8 +346,8 @@
 
       <!-- Column 3: Score Panel -->
       <div class="sheet-col sheet-col-score">
-        <!-- Metrics system toggle -->
-        <div class="metrics-toggle" id="metricsToggle">
+        <!-- Metrics system toggle — hidden for now, SITES v2 only. Code preserved for future -->
+        <div class="metrics-toggle" id="metricsToggle" style="display:none">
           <button class="metrics-btn active" data-metrics="sites" onclick="switchMetrics('sites')">SITES v2</button>
           <button class="metrics-btn" data-metrics="leed" onclick="switchMetrics('leed')">LEED ND</button>
           <button class="metrics-btn" data-metrics="lbc" onclick="switchMetrics('lbc')">LBC</button>

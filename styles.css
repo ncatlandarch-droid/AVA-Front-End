@@ -2681,3 +2681,8 @@ body.workspace-active .projects-gallery-view { display: none !important; }
   .iterate-toggle { font-size: 11px; padding: 5px 8px; }
   .iterate-reset-btn { font-size: 11px; padding: 5px 8px; }
 }
+
+/* ========== Design Mode: Hide Avatar ========== */
+.ava-portrait-block.design-hidden {
+  display: none;
+}
