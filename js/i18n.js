@@ -11,9 +11,7 @@ window.AVA_I18N = (() => {
     { code: 'en', label: 'English',    flag: '🇺🇸', geminiLang: 'English' },
     { code: 'es', label: 'Español',    flag: '🇪🇸', geminiLang: 'Spanish' },
     { code: 'fr', label: 'Français',   flag: '🇫🇷', geminiLang: 'French' },
-    { code: 'zh', label: '中文',        flag: '🇨🇳', geminiLang: 'Chinese (Simplified)' },
-    { code: 'ar', label: 'العربية',    flag: '🇸🇦', geminiLang: 'Arabic' },
-    { code: 'pt', label: 'Português',  flag: '🇧🇷', geminiLang: 'Portuguese' },
+    // Future: add zh, ar, pt when locale files are created
   ];
 
   let currentLang = 'en';
