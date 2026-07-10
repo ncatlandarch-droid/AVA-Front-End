@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   addChatMessage('ava', "Welcome to <strong>AVA V.4</strong>! I'm your Adaptive Visualization Assistant. Switch to <strong>Projects</strong> to browse project sites or ask me anything about the map.", true);
   initBeforeAfterSlider();
-  initMap();
+  initGeoMap();
   updateScoreboard();
 
   // Initialize i18n (multi-language)
@@ -103,7 +103,7 @@ function switchView(view) {
 }
 
 // ========== CANVAS / MAP INIT ==========
-async function initMap() {
+async function initGeoMap() {
   if (!window.GEO) return;
   let gmapsKey = '', cesiumToken = '';
   try {

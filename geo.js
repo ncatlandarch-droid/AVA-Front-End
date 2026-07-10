@@ -267,83 +267,96 @@ window.GEO = (() => {
     const placeholder = document.getElementById('canvasPlaceholder');
     if (!canvas) return;
 
-    Cesium.Ion.defaultAccessToken = cesiumToken;
+    try {
+      Cesium.Ion.defaultAccessToken = cesiumToken;
 
-    // Container div
-    const mapDiv = document.createElement('div');
-    mapDiv.id    = 'cesium-container';
-    mapDiv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
-    canvas.appendChild(mapDiv);
+      // Container div
+      const mapDiv = document.createElement('div');
+      mapDiv.id    = 'cesium-container';
+      mapDiv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+      canvas.appendChild(mapDiv);
 
-    // Credit container (required by Cesium/Google ToS — positioned unobtrusively)
-    const creditDiv = document.createElement('div');
-    creditDiv.id    = 'cem-credits';
-    creditDiv.style.cssText = 'position:absolute;bottom:4px;left:4px;z-index:5;pointer-events:none';
-    canvas.appendChild(creditDiv);
+      // Credit container (required by Cesium/Google ToS — positioned unobtrusively)
+      const creditDiv = document.createElement('div');
+      creditDiv.id    = 'cem-credits';
+      creditDiv.style.cssText = 'position:absolute;bottom:4px;left:4px;z-index:5;pointer-events:none';
+      canvas.appendChild(creditDiv);
 
-    _cemViewer = new Cesium.Viewer(mapDiv, {
-      baseLayerPicker:        false,
-      geocoder:               false,
-      homeButton:             false,
-      sceneModePicker:        false,
-      navigationHelpButton:   false,
-      animation:              false,
-      timeline:               false,
-      fullscreenButton:       false,
-      selectionIndicator:     false,
-      infoBox:                false,
-      imageryProvider:        false,
-      shouldAnimate:          false,
-      creditContainer:        creditDiv
-    });
+      _cemViewer = new Cesium.Viewer(mapDiv, {
+        baseLayerPicker:        false,
+        geocoder:               false,
+        homeButton:             false,
+        sceneModePicker:        false,
+        navigationHelpButton:   false,
+        animation:              false,
+        timeline:               false,
+        fullscreenButton:       false,
+        selectionIndicator:     false,
+        infoBox:                false,
+        imageryProvider:        false,
+        shouldAnimate:          false,
+        creditContainer:        creditDiv
+      });
 
-    // Auto-fit overview to all project locations
-    const _initOv = _cemComputeOverview();
-    _cemViewer.camera.setView({
-      destination: Cesium.Cartesian3.fromDegrees(_initOv.lng, _initOv.lat - _initOv.latOffset, _initOv.height),
-      orientation: { heading: 0, pitch: Cesium.Math.toRadians(_initOv.pitch), roll: 0 }
-    });
+      // Auto-fit overview to all project locations
+      const _initOv = _cemComputeOverview();
+      _cemViewer.camera.setView({
+        destination: Cesium.Cartesian3.fromDegrees(_initOv.lng, _initOv.lat - _initOv.latOffset, _initOv.height),
+        orientation: { heading: 0, pitch: Cesium.Math.toRadians(_initOv.pitch), roll: 0 }
+      });
 
-    // Always add ESRI place-name labels as a base imagery layer.
-    // These appear on flat/terrain areas and between 3D tile buildings —
-    // giving street names and city labels without requiring any API key.
-    _cemViewer.imageryLayers.addImageryProvider(
-      new Cesium.UrlTemplateImageryProvider({
-        url:    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-        credit: new Cesium.Credit('© Esri', true)
-      })
-    );
+      // Always add ESRI place-name labels as a base imagery layer.
+      // These appear on flat/terrain areas and between 3D tile buildings —
+      // giving street names and city labels without requiring any API key.
+      _cemViewer.imageryLayers.addImageryProvider(
+        new Cesium.UrlTemplateImageryProvider({
+          url:    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+          credit: new Cesium.Credit('© Esri', true)
+        })
+      );
 
-    // Load Google Photorealistic 3D Tiles (the actual 3D mesh)
-    if (mapsKey) {
-      try {
-        const tileset = await Cesium.Cesium3DTileset.fromUrl(
-          `https://tile.googleapis.com/v1/3dtiles/root.json?key=${encodeURIComponent(mapsKey)}`
-        );
-        _cemViewer.scene.primitives.add(tileset);
-        // Load Cesium World Terrain alongside 3D tiles so CLAMP_TO_GROUND
-        // has accurate ellipsoid heights — without this, pins clamp to sea level.
-        Cesium.createWorldTerrainAsync({ requestVertexNormals: false })
-          .then(tp => { if (_cemViewer) _cemViewer.terrainProvider = tp; })
-          .catch(() => {});
-        if (placeholder) placeholder.style.display = 'none';
-        if (typeof showToast === 'function') showToast('Geoscope 3D loaded', 'success');
-      } catch (e) {
-        console.error('[AVA GEO] Google 3D Tiles failed:', e);
+      // Load Google Photorealistic 3D Tiles (the actual 3D mesh)
+      if (mapsKey) {
+        try {
+          const tileset = await Cesium.Cesium3DTileset.fromUrl(
+            `https://tile.googleapis.com/v1/3dtiles/root.json?key=${encodeURIComponent(mapsKey)}`
+          );
+          _cemViewer.scene.primitives.add(tileset);
+          // Load Cesium World Terrain alongside 3D tiles so CLAMP_TO_GROUND
+          // has accurate ellipsoid heights — without this, pins clamp to sea level.
+          Cesium.createWorldTerrainAsync({ requestVertexNormals: false })
+            .then(tp => { if (_cemViewer) _cemViewer.terrainProvider = tp; })
+            .catch(() => {});
+          if (placeholder) placeholder.style.display = 'none';
+          if (typeof showToast === 'function') showToast('Geoscope 3D loaded', 'success');
+        } catch (e) {
+          console.error('[AVA GEO] Google 3D Tiles failed:', e);
+          _cemLoadBaseImagery();
+          if (placeholder) placeholder.style.display = 'none';
+          if (typeof showToast === 'function') showToast('Geoscope terrain loaded', 'info');
+        }
+      } else {
         _cemLoadBaseImagery();
         if (placeholder) placeholder.style.display = 'none';
-        if (typeof showToast === 'function') showToast('Geoscope terrain loaded', 'info');
       }
-    } else {
-      _cemLoadBaseImagery();
-      if (placeholder) placeholder.style.display = 'none';
+
+      _cemAddMarkers();
+      _cemAddClickHandler();
+      _cemAddHUD();
+
+      if (window.GEO_LAYERS) GEO_LAYERS.init(_cemViewer, mapsKey);
+    } catch (err) {
+      console.error('[AVA GEO] Cesium viewer init failed — falling back to Leaflet:', err);
+      _mode = 'leaflet';
+      _cemViewer = null;
+      // Clean up any partial Cesium DOM
+      const cesiumEl = document.getElementById('cesium-container');
+      if (cesiumEl) cesiumEl.remove();
+      const creditsEl = document.getElementById('cem-credits');
+      if (creditsEl) creditsEl.remove();
+      _initLeaflet();
+      return;
     }
-
-    _cemAddMarkers();
-    _cemAddClickHandler();
-    _cemAddHUD();
-
-    if (window.GEO_LAYERS) GEO_LAYERS.init(_cemViewer, mapsKey);
 
     // AVA command bridge — fly to geocoded location
     document.addEventListener('ava:flyToLatLng', ({ detail }) => {
