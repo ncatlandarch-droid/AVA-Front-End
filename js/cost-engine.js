@@ -426,20 +426,33 @@ window.COST_ENGINE = {
 
 Site: "${siteName}", Total Area: ${Math.round(areaSF).toLocaleString()} SF.
 
-INSTRUCTIONS:
-1. Carefully examine this landscape design image
-2. COUNT visible elements: trees (each), shrubs (each), paved areas (estimate SF), paths (estimate LF), benches, lights, water features, green roofs, rain gardens, etc.
-3. Scale quantities proportionally to ${Math.round(areaSF).toLocaleString()} SF total site area
-4. Use these 2024 RS Means unit costs (Mid-Atlantic):
-   - Concrete pavers: $18-28/SF | Permeable pavers: $25-40/SF
-   - Shade trees 3-4in cal: $800-1200/EA | Ornamental trees: $500-800/EA
-   - Shrubs 5gal: $45-75/EA | Perennials/groundcover: $8-15/SF
-   - Bioswale/rain garden: $20-35/SF | Green roof: $25-45/SF
-   - Benches: $1800-3500/EA | LED path lights: $2500-4000/EA
-   - Irrigation: $2-4/SF | Site grading: $3-6/SF | Sod/seed: $2-5/SF
-   - Retaining walls: $35-75/SF face | Fencing: $25-60/LF
+MANDATORY CHECKLIST — scan the image for ALL of these and include every one you see:
+□ Paved areas (plazas, walkways, patios) — estimate SF
+□ Trees (count each one: shade trees, ornamental, evergreen)
+□ Shrubs and hedge rows (count each or estimate LF of hedging)
+□ Groundcover, perennials, or garden beds — estimate SF
+□ Benches, seating, or gathering furniture — count each
+□ Path/area lighting — count fixtures
+□ Rain gardens, bioswales, or stormwater features — estimate SF
+□ Green walls, living walls, or vertical gardens — estimate SF
+□ Green roofs or rooftop planting — estimate SF
+□ Irrigation system — estimate SF of planted area served
+□ Site grading and earthwork — estimate SF
+□ Signage, wayfinding, or interpretive elements — count each
 
-Return a JSON array of 10-18 line items. Format:
+PRICING GUIDE (2024 RS Means, Mid-Atlantic):
+Concrete pavers $18-28/SF | Permeable pavers $25-40/SF | Asphalt path $8-15/SF
+Shade trees 3-4" cal $800-1200/EA | Ornamental trees $500-800/EA | Evergreen trees $600-900/EA
+Shrubs 5gal $45-75/EA | Perennials/groundcover $8-15/SF | Sod/seed $2-5/SF
+Bioswale/rain garden $20-35/SF | Green roof $25-45/SF | Living/green wall $85-150/SF
+Benches $1800-3500/EA | Trash receptacles $800-1500/EA | Bike racks $500-1000/EA
+LED path lights $2500-4000/EA | Bollard lights $1500-2500/EA | Uplights $800-1200/EA
+Irrigation system $2-4/SF | Site grading $3-6/SF | Demolition/removal $4-8/SF
+Retaining walls $35-75/SF face | Fencing $25-60/LF | Signage $500-2000/EA
+
+You MUST return at least 12 line items. Include Site Prep (grading, demolition) and Technology (irrigation, lighting) even if not prominently visible — every real project needs them.
+
+Return a JSON array. Format:
 [{"cat":"Hardscape","name":"Concrete Pavers","qty":1200,"unit":"SF","unitCost":22,"note":"main plaza"}]
 
 CATEGORIES (use exactly): Hardscape, Stormwater, Planting, Structures, Technology, Site Prep
