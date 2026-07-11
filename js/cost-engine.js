@@ -439,41 +439,50 @@ window.COST_ENGINE = {
       }
     }
 
-    const analysisPrompt = `You are a certified landscape cost estimator using RS Means 2024 Mid-Atlantic region pricing.
+    const analysisPrompt = `You are a certified landscape cost estimator. All costs are RS Means 2024 Mid-Atlantic INSTALLED costs (materials + labor + equipment included).
 
-Site: "${siteName}", Total Area: ${Math.round(areaSF).toLocaleString()} SF.
+Site: "${siteName}", Total Area: ${Math.round(areaSF)} SF.
 ${designInfo}
-MANDATORY CHECKLIST — scan the image for ALL of these and include every one you see:
-□ Paved areas (plazas, walkways, patios) — estimate SF
-□ Trees (count each one: shade trees, ornamental, evergreen)
-□ Shrubs and hedge rows (count each or estimate LF of hedging)
-□ Groundcover, perennials, or garden beds — estimate SF
-□ Benches, seating, or gathering furniture — count each
-□ Path/area lighting — count fixtures
-□ Rain gardens, bioswales, or stormwater features — estimate SF
-□ Green walls, living walls, or vertical gardens — estimate SF
-□ Green roofs or rooftop planting — estimate SF
-□ Irrigation system — estimate SF of planted area served
-□ Site grading and earthwork — estimate SF
-□ Signage, wayfinding, or interpretive elements — count each
+CRITICAL: Every design element listed above MUST appear as a line item. Do NOT skip any.
 
-PRICING GUIDE (2024 RS Means, Mid-Atlantic):
-Concrete pavers $18-28/SF | Permeable pavers $25-40/SF | Asphalt path $8-15/SF
-Shade trees 3-4" cal $800-1200/EA | Ornamental trees $500-800/EA | Evergreen trees $600-900/EA
-Shrubs 5gal $45-75/EA | Perennials/groundcover $8-15/SF | Sod/seed $2-5/SF
-Bioswale/rain garden $20-35/SF | Green roof $25-45/SF | Living/green wall $85-150/SF
-Benches $1800-3500/EA | Trash receptacles $800-1500/EA | Bike racks $500-1000/EA
-LED path lights $2500-4000/EA | Bollard lights $1500-2500/EA | Uplights $800-1200/EA
-Irrigation system $2-4/SF | Site grading $3-6/SF | Demolition/removal $4-8/SF
-Retaining walls $35-75/SF face | Fencing $25-60/LF | Signage $500-2000/EA
+SCAN THE IMAGE and the design list above. Include ALL of these (check each one):
+1. Paved areas (plazas, walkways, patios) — estimate SF from image
+2. Trees — COUNT EACH VISIBLE TREE (shade, ornamental, evergreen separately)
+3. Shrubs/hedges — count each visible cluster or hedge row
+4. Groundcover, perennials, garden beds — estimate SF of planted area
+5. Benches, chairs, tables, seating — count each piece
+6. Light fixtures (path, bollard, uplights) — count each visible
+7. Bioswales, rain gardens, stormwater — estimate SF
+8. Green/living walls — estimate SF of wall coverage
+9. Green roofs — estimate SF
+10. Signage, wayfinding, interpretive displays — count each
+11. Shade structures (pergolas, trellises, canopies) — count each
+12. Water features (fountains, streams) — count each
+13. Site grading/earthwork — full site area
+14. Demolition of existing — full site area
+15. Irrigation — all planted areas
+16. Electrical/conduit — for all lighting + tech
+17. Mobilization/general conditions — lump sum
 
-You MUST return at least 12 line items. Include Site Prep (grading, demolition) and Technology (irrigation, lighting) even if not prominently visible — every real project needs them.
+INSTALLED UNIT COSTS (RS Means 2024, Mid-Atlantic):
+Concrete pavers $22/SF | Permeable pavers $32/SF | Stone walkway $35/SF
+Shade trees 3-4" cal $1,000/EA | Ornamental trees $650/EA | Evergreen $750/EA
+Shrubs 5gal $60/EA | Perennials $12/SF | Groundcover $10/SF | Sod $4/SF
+Bioswale/rain garden $28/SF | Green roof $35/SF | Living wall $120/SF
+Benches $2,500/EA | Tables $3,000/EA | Trash receptacles $1,200/EA
+LED path lights $3,000/EA | Bollard lights $2,000/EA | Uplights $1,000/EA
+Irrigation $3/SF | Site grading $5/SF | Demolition $6/SF
+Pergola/shade $150/SF | Retaining wall $55/SF face | Fencing $40/LF
+Signage/wayfinding $1,500/EA | Interpretive display $3,000/EA
+Soil amendment $2/SF | Mobilization 10% of construction
 
-Return a JSON array. Format:
+You MUST return 15-20 line items covering ALL 6 categories. Fewer than 15 = FAIL.
+
+Return ONLY a JSON array, no markdown:
 [{"cat":"Hardscape","name":"Concrete Pavers","qty":1200,"unit":"SF","unitCost":22,"note":"main plaza"}]
 
-CATEGORIES (use exactly): Hardscape, Stormwater, Planting, Structures, Technology, Site Prep
-Keep notes under 5 words. Return ONLY the JSON array, no markdown.`;
+CATEGORIES: Hardscape, Stormwater, Planting, Structures, Technology, Site Prep
+All quantities must be whole numbers. Notes under 5 words.`;
 
     const payload = {
       contents: [{
