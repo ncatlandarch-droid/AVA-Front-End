@@ -478,7 +478,7 @@ Return ONLY a JSON array, no markdown, no explanation:
           { inlineData: { mimeType: 'image/jpeg', data: imageBase64 } }
         ]
       }],
-      generationConfig: { maxOutputTokens: 2048, temperature: 0 }
+      generationConfig: { maxOutputTokens: 4096, temperature: 0 }
     };
 
     const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
@@ -526,30 +526,39 @@ Return ONLY a JSON array, no markdown, no explanation:
 
         // ── Parse AI counts ──
         let aiCounts;
+        // Strategy 1: Direct parse
         try {
           aiCounts = JSON.parse(text);
         } catch (e1) {
+          // Strategy 2: Clean markdown + extract array
           try {
             let cleaned = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').replace(/\n/g, ' ');
             const m = cleaned.match(/\[[\s\S]*\]/);
             if (m) {
               let arr = m[0].replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
               aiCounts = JSON.parse(arr);
+              console.log('[AVA Cost] Strategy 2 succeeded');
             }
           } catch (e2) {
-            // Strategy 3: repair truncated
-            try {
-              let repaired = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').replace(/\n/g, ' ');
-              const arrStart = repaired.indexOf('[');
-              repaired = repaired.substring(arrStart);
-              repaired = repaired.replace(/,\s*\{[^}]*$/, '').replace(/,\s*$/, '');
-              if (!repaired.includes(']')) repaired += ']';
-              repaired = repaired.replace(/,\s*]/g, ']');
-              aiCounts = JSON.parse(repaired);
-            } catch (e3) {
-              console.warn('[AVA Cost] All JSON parse strategies failed:', text.substring(0, 200));
-              continue;
-            }
+            console.log('[AVA Cost] Strategy 2 failed:', e2.message);
+          }
+        }
+
+        // Strategy 3: Repair truncated JSON (runs if strategies 1+2 both failed)
+        if (!aiCounts && text.includes('[')) {
+          try {
+            let repaired = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').replace(/\n/g, ' ');
+            const arrStart = repaired.indexOf('[');
+            repaired = repaired.substring(arrStart);
+            // Remove incomplete last item
+            repaired = repaired.replace(/,\s*\{[^}]*$/, '').replace(/,\s*"[^"]*$/, '').replace(/,\s*$/, '');
+            if (!repaired.includes(']')) repaired += ']';
+            repaired = repaired.replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
+            aiCounts = JSON.parse(repaired);
+            console.log('[AVA Cost] Strategy 3 succeeded (repaired truncated JSON,', aiCounts.length, 'items)');
+          } catch (e3) {
+            console.warn('[AVA Cost] All parse strategies failed:', text.substring(0, 300));
+            continue;
           }
         }
 
