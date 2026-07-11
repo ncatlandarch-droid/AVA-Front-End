@@ -221,9 +221,9 @@ function buildGeminiPrompt(userPrompt, iterateMode) {
   let ctx = '';
 
   if (iterateMode && !isFirst) {
-    // ITERATE MODE: Gemini receives the previous generated image.
+    // ITERATE MODE: Gemini receives the previous generated image + original baseline for quality anchor.
     // Only describe what's NEW — Gemini can SEE the existing design.
-    ctx = `\nYou are modifying an EXISTING design (shown in the attached image). Keep ALL existing elements, layout, and character intact. ONLY add or change what the user requests below. Do NOT start over or remove existing features unless explicitly asked.\n`;
+    ctx = `\nYou are modifying an EXISTING design (shown in the first attached image). The SECOND attached image is the ORIGINAL high-resolution photograph — use it as your QUALITY ANCHOR. Match its photographic sharpness, color depth, and realism EXACTLY. Keep ALL existing design elements, layout, and character intact. ONLY add or change what the user requests below. Do NOT start over or remove existing features unless explicitly asked.\nCRITICAL QUALITY RULE: Your output MUST match the resolution, sharpness, and photographic realism of the ORIGINAL photo. Do NOT degrade quality. Faces must remain portrait-sharp. Vegetation must have individual leaf detail. Maintain 8K-level crispness across the entire image.\n`;
     if (prev.length > 0) {
       ctx += `\nPrevious design decisions (already visible in the image — DO NOT re-describe, just preserve them):\n${prev.map((p,i) => `  ${i+1}. ${p}`).join('\n')}\n`;
     }
@@ -278,13 +278,18 @@ NEW ELEMENT TO ADD: ${userPrompt}
 ${iterateInstruction}${jsonBlock}`;
 }
 
-async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeType) {
+async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeType, originalBaselineBase64) {
   const models = [...new Set([state.geminiModel, 'gemini-2.5-flash-image'])];
   const payload = () => {
     const parts = [
       { text: prompt },
       { inlineData: { mimeType: 'image/png', data: imageBase64 } }
     ];
+    // Include original baseline as quality anchor during iterations
+    if (originalBaselineBase64 && originalBaselineBase64 !== imageBase64) {
+      parts.push({ text: '\nORIGINAL HIGH-RESOLUTION BASELINE PHOTO (use as QUALITY ANCHOR — match this image\'s sharpness, color fidelity, lighting, and photographic realism exactly):' });
+      parts.push({ inlineData: { mimeType: 'image/png', data: originalBaselineBase64 } });
+    }
     // If user attached a reference/inspiration image, include it
     if (referenceImageBase64) {
       parts.push({ text: '\nREFERENCE IMAGE (use as DESIGN INSPIRATION — incorporate the style, materials, forms, and character shown in this image into your design while maintaining the site photo as the base):' });
