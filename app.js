@@ -14,7 +14,7 @@ let state = {
   gmapsKey:     localStorage.getItem('ava_gmaps_key')      || '',
   cesiumToken:  localStorage.getItem('ava_cesium_token')   || '',
   geminiKey:  localStorage.getItem('ava_gemini_key') || '',
-  geminiModel: localStorage.getItem('ava_gemini_model') || 'gemini-2.5-flash-image',
+  geminiModel: localStorage.getItem('ava_gemini_model') || 'gemini-2.5-pro-preview-06-05',
   firebaseConfig: null,
   currentScore: 0, sectionScores: [0,0,0,0,0,0,0,0,0,0], currentTier: 'none',
   currentPrompt: '', generatedImageBase64: null, generatedImageMimeType: 'image/png',
