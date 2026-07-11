@@ -1032,9 +1032,25 @@ function _updateDesignPalette() {
   el.innerHTML = items.join('');
 }
 
-function _updateCostEstimate() {
+async function _updateCostEstimate() {
   if (typeof COST_ENGINE === 'undefined') return;
-  const est = COST_ENGINE.estimate(state.activeSite, state.cumulativePrompts);
+
+  // Use vision-based analysis if we have a generated image
+  let est = null;
+  if (state.generatedImageBase64 && COST_ENGINE.analyzeImage) {
+    try {
+      est = await COST_ENGINE.analyzeImage(state.generatedImageBase64, state.activeSite);
+      if (est) console.log('[AVA Cost] Vision-based estimate:', COST_ENGINE.formatCurrency(est.grandTotal));
+    } catch (e) {
+      console.warn('[AVA Cost] Vision analysis failed, falling back to text:', e.message);
+    }
+  }
+
+  // Fallback to text-based estimation
+  if (!est && state.cumulativePrompts.length) {
+    est = COST_ENGINE.estimate(state.activeSite, state.cumulativePrompts);
+  }
+
   state.currentCostEstimate = est;
 
   const badge     = document.getElementById('costBadge');

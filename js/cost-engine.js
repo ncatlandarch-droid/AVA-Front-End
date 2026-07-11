@@ -414,6 +414,100 @@ window.COST_ENGINE = {
     return { items, byCategory, constructionTotal, softCosts, grandTotal, areaSF, siteId };
   },
 
+  // Vision-based cost estimation — analyzes the actual generated image
+  async analyzeImage(imageBase64, siteId) {
+    const config = SITE_CONFIGS[siteId];
+    if (!config || !imageBase64) return null;
+
+    const analysisPrompt = `You are a landscape architecture cost estimator analyzing a design visualization image.
+
+LIST every landscape architecture element, material, plant, and structure visible in this image. Be SPECIFIC about material types. Use the exact terminology a landscape architect would use.
+
+Format your response as a comma-separated list. Examples of what to look for:
+- Hardscape: brick pavers, permeable pavers, decomposed granite, flagstone, concrete, timber boardwalk, corten steel edging
+- Water: bioswale, rain garden, cistern, constructed wetland, dry creek bed, permeable paving
+- Vegetation: native grasses, shade trees, pollinator garden, meadow, groundcover, ornamental grasses, hedge
+- Structures: pergola, arbor, seating wall, bench, retaining wall, raised planter, trellis, shade structure
+- Lighting: bollard lights, path lights, uplighting, string lights
+- Site furnishings: bike rack, waste receptacle, signage, wayfinding
+
+ONLY list what you can actually SEE in the image. Be thorough — every visible element matters for cost estimation.`;
+
+    const payload = {
+      contents: [{
+        parts: [
+          { text: analysisPrompt },
+          { inlineData: { mimeType: 'image/png', data: imageBase64 } }
+        ]
+      }],
+      generationConfig: { responseMimeType: 'text/plain', maxOutputTokens: 500 }
+    };
+
+    const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
+    for (const model of models) {
+      try {
+        let resp;
+        if (!isLocal) {
+          try {
+            resp = await fetch('/.netlify/functions/gemini-proxy', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ model, payload })
+            });
+          } catch (e) { resp = null; }
+        }
+        if (!resp || !resp.ok) {
+          if (isLocal && state.geminiKey) {
+            resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+          } else continue;
+        }
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (!text) continue;
+
+        console.log('[AVA Cost] Vision analysis:', text.substring(0, 200));
+
+        // Feed the vision analysis to the existing cost engine
+        const areaSF = (config.metrics?.totalAreaAcres || 1) * 43560;
+        const fullText = text.toLowerCase();
+        const items = [];
+
+        COST_DB.forEach(item => {
+          const qty = _smartQty(item, areaSF, fullText);
+          if (qty === null) return;
+          const unitCost = Math.round((item.low + item.high) / 2);
+          items.push({
+            category: item.cat, name: item.name, qty, unit: item.unit,
+            unitCost, total: qty * unitCost, note: item.note
+          });
+        });
+
+        if (!items.length) return null;
+
+        const byCategory = {};
+        items.forEach(i => {
+          if (!byCategory[i.category]) byCategory[i.category] = [];
+          byCategory[i.category].push(i);
+        });
+
+        const constructionTotal = items.reduce((s, i) => s + i.total, 0);
+        const softCosts = Math.round(constructionTotal * SOFT_COST_RATE);
+        const grandTotal = constructionTotal + softCosts;
+
+        return { items, byCategory, constructionTotal, softCosts, grandTotal, areaSF, siteId, visionText: text };
+      } catch (e) {
+        console.warn('[AVA Cost] Vision analysis failed:', e.message);
+        continue;
+      }
+    }
+    return null;
+  },
+
   formatCurrency(n) {
     return '$' + Math.round(n).toLocaleString('en-US');
   },
