@@ -1858,7 +1858,12 @@ function downloadPNG() {
 
     // ── Credit / Attribution (bottom-left) ──
     const siteName = SITE_CONFIGS[state.activeSite]?.name || 'Site Design';
-    const creditText = `AVA V.4 | ${siteName} | Think! Design & Planning`;
+    const designer = (typeof COMMUNITY !== 'undefined' && COMMUNITY.user && !COMMUNITY.user.isAnonymous && COMMUNITY.user.displayName)
+      ? COMMUNITY.user.displayName
+      : null;
+    const creditText = designer
+      ? `AVA V.4 | ${siteName} | Designed by ${designer}`
+      : `AVA V.4 | ${siteName} | Think! Design & Planning`;
     const creditSize = Math.round(11 * scale);
     ctx.font = `${creditSize}px 'Inter', sans-serif`;
     const cpad = Math.round(8 * scale);
