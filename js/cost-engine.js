@@ -419,19 +419,29 @@ window.COST_ENGINE = {
     const config = SITE_CONFIGS[siteId];
     if (!config || !imageBase64) return null;
 
-    const analysisPrompt = `You are a landscape architecture cost estimator analyzing a design visualization image.
+    const areaSF = (config.metrics?.totalAreaAcres || 1) * 43560;
+    const siteName = config.name || siteId;
 
-LIST every landscape architecture element, material, plant, and structure visible in this image. Be SPECIFIC about material types. Use the exact terminology a landscape architect would use.
+    const analysisPrompt = `You are a certified landscape architecture cost estimator analyzing a design rendering for "${siteName}" (approx ${Math.round(areaSF).toLocaleString()} SF site).
 
-Format your response as a comma-separated list. Examples of what to look for:
-- Hardscape: brick pavers, permeable pavers, decomposed granite, flagstone, concrete, timber boardwalk, corten steel edging
-- Water: bioswale, rain garden, cistern, constructed wetland, dry creek bed, permeable paving
-- Vegetation: native grasses, shade trees, pollinator garden, meadow, groundcover, ornamental grasses, hedge
-- Structures: pergola, arbor, seating wall, bench, retaining wall, raised planter, trellis, shade structure
-- Lighting: bollard lights, path lights, uplighting, string lights
-- Site furnishings: bike rack, waste receptacle, signage, wayfinding
+Analyze this image and produce a DETAILED cost estimate in JSON format. For each visible element, estimate realistic quantities based on what you SEE in the image — count the actual trees, measure approximate walkway areas, estimate planting bed sizes, etc.
 
-ONLY list what you can actually SEE in the image. Be thorough — every visible element matters for cost estimation.`;
+Use 2024 Mid-Atlantic/Southeast US unit costs.
+
+Return ONLY valid JSON array like this:
+[
+  {"cat":"Hardscape","name":"Brick Pavers","qty":800,"unit":"SF","unitCost":24,"note":"Herringbone pattern walkways"},
+  {"cat":"Planting","name":"Shade Trees (3\" cal)","qty":5,"unit":"EA","unitCost":850,"note":"Large canopy trees visible"},
+  {"cat":"Stormwater","name":"Bioswale","qty":120,"unit":"LF","unitCost":250,"note":"Linear drainage channel"}
+]
+
+Categories to check: Hardscape, Stormwater & Water, Planting, Structures & Furnishings, Technology & Innovation, Site Preparation.
+
+IMPORTANT: 
+- COUNT what you actually see (e.g. "I see 4 trees" = qty 4, "I see ~200 SF of pavers" = qty 200)
+- Use realistic 2024 unit costs
+- Include ALL visible elements — walkways, walls, trees, shrubs, lighting, furniture, water features, etc.
+- Return ONLY the JSON array, no other text`;
 
     const payload = {
       contents: [{
@@ -440,7 +450,7 @@ ONLY list what you can actually SEE in the image. Be thorough — every visible 
           { inlineData: { mimeType: 'image/png', data: imageBase64 } }
         ]
       }],
-      generationConfig: { responseMimeType: 'text/plain', maxOutputTokens: 500 }
+      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000 }
     };
 
     const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
@@ -470,24 +480,33 @@ ONLY list what you can actually SEE in the image. Be thorough — every visible 
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
         if (!text) continue;
 
-        console.log('[AVA Cost] Vision analysis:', text.substring(0, 200));
+        console.log('[AVA Cost] Vision analysis raw:', text.substring(0, 300));
 
-        // Feed the vision analysis to the existing cost engine
-        const areaSF = (config.metrics?.totalAreaAcres || 1) * 43560;
-        const fullText = text.toLowerCase();
-        const items = [];
+        // Parse the JSON response
+        let rawItems;
+        try {
+          rawItems = JSON.parse(text);
+        } catch (parseErr) {
+          // Try to extract JSON from markdown code block
+          const jsonMatch = text.match(/\[[\s\S]*\]/);
+          if (jsonMatch) rawItems = JSON.parse(jsonMatch[0]);
+          else { console.warn('[AVA Cost] Could not parse JSON'); continue; }
+        }
 
-        COST_DB.forEach(item => {
-          const qty = _smartQty(item, areaSF, fullText);
-          if (qty === null) return;
-          const unitCost = Math.round((item.low + item.high) / 2);
-          items.push({
-            category: item.cat, name: item.name, qty, unit: item.unit,
-            unitCost, total: qty * unitCost, note: item.note
-          });
-        });
+        if (!Array.isArray(rawItems) || !rawItems.length) continue;
 
-        if (!items.length) return null;
+        // Build cost estimate from Gemini's structured response
+        const items = rawItems.map(r => ({
+          category: r.cat || 'Other',
+          name: r.name || 'Unknown',
+          qty: Math.max(1, Math.round(r.qty || 1)),
+          unit: r.unit || 'EA',
+          unitCost: Math.round(r.unitCost || 0),
+          total: Math.max(1, Math.round(r.qty || 1)) * Math.round(r.unitCost || 0),
+          note: r.note || ''
+        })).filter(i => i.total > 0);
+
+        if (!items.length) continue;
 
         const byCategory = {};
         items.forEach(i => {
@@ -499,7 +518,8 @@ ONLY list what you can actually SEE in the image. Be thorough — every visible 
         const softCosts = Math.round(constructionTotal * SOFT_COST_RATE);
         const grandTotal = constructionTotal + softCosts;
 
-        return { items, byCategory, constructionTotal, softCosts, grandTotal, areaSF, siteId, visionText: text };
+        console.log('[AVA Cost] Vision estimate:', this.formatCurrency(grandTotal), `(${items.length} line items)`);
+        return { items, byCategory, constructionTotal, softCosts, grandTotal, areaSF, siteId, visionBased: true };
       } catch (e) {
         console.warn('[AVA Cost] Vision analysis failed:', e.message);
         continue;
