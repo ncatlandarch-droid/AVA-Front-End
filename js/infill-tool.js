@@ -37,6 +37,7 @@ const INFILL_TOOL = (() => {
     _syncCanvasSize();
     canvas.style.display = 'block';
     canvas.style.pointerEvents = 'all';
+    canvas.style.opacity = '0.35'; // CSS-level transparency so overlapping strokes don't stack
     document.getElementById('infillControls')?.classList.add('visible');
     document.getElementById('beforeAfterView')?.classList.add('infill-active');
     // Hide the slider handle during infill mode
@@ -51,6 +52,7 @@ const INFILL_TOOL = (() => {
     if (canvas) {
       canvas.style.display = 'none';
       canvas.style.pointerEvents = 'none';
+      canvas.style.opacity = '1';
     }
     document.getElementById('infillControls')?.classList.remove('visible');
     document.getElementById('beforeAfterView')?.classList.remove('infill-active');
@@ -115,7 +117,7 @@ const INFILL_TOOL = (() => {
     ctx.moveTo(lastX, lastY);
     // Draw a dot at the start point
     ctx.lineTo(lastX + 0.1, lastY + 0.1);
-    ctx.strokeStyle = 'rgba(255, 193, 7, 0.25)';
+    ctx.strokeStyle = 'rgba(255, 193, 7, 1.0)'; // Full opacity — CSS canvas opacity handles translucency
     ctx.lineWidth = brushSize;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -128,7 +130,7 @@ const INFILL_TOOL = (() => {
     ctx.beginPath();
     ctx.moveTo(lastX, lastY);
     ctx.lineTo(e.offsetX, e.offsetY);
-    ctx.strokeStyle = 'rgba(255, 193, 7, 0.25)';
+    ctx.strokeStyle = 'rgba(255, 193, 7, 1.0)';
     ctx.lineWidth = brushSize;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
