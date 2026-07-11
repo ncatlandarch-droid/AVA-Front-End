@@ -256,16 +256,23 @@ const INFILL_TOOL = (() => {
     if (applyBtn) { applyBtn.disabled = true; applyBtn.textContent = 'Generating...'; }
 
     try {
-      addChatMessage('user', `✏️ Edit region: "${prompt}"`);
-      addTypingIndicator();
+      console.log('[AVA Infill] Applying edit:', prompt);
+      if (typeof addChatMessage === 'function') addChatMessage('user', `&#9999;&#65039; Edit region: "${prompt}"`);
+      let typingEl = null;
+      if (typeof addTypingIndicator === 'function') typingEl = addTypingIndicator();
 
       const result = await callGeminiInfill(prompt, currentImage, maskBase64);
 
-      removeTypingIndicator();
+      if (typingEl) typingEl.remove();
 
       if (result?.imageBase64) {
         // Store undo state
-        if (typeof pushUndoState === 'function') pushUndoState();
+        if (typeof window.undoStack !== 'undefined' && state.generatedImageBase64) {
+          window.undoStack = window.undoStack || [];
+          window.undoStack.push(state.generatedImageBase64);
+          const btnUndo = document.getElementById('btnUndo');
+          if (btnUndo) btnUndo.style.display = '';
+        }
         
         // Update the design
         state.generatedImageBase64 = result.imageBase64;
@@ -274,18 +281,26 @@ const INFILL_TOOL = (() => {
         const afterImg = document.getElementById('afterImg');
         if (afterImg) afterImg.src = dataUrl;
 
-        addChatMessage('ava', `&#9989; Region updated! ${result.text || ''}`, true);
+        console.log('[AVA Infill] Region edit applied successfully');
+        if (typeof addChatMessage === 'function') addChatMessage('ava', `&#9989; Region updated! ${result.text || ''}`, true);
 
         // Deactivate infill mode
         deactivate();
         if (promptEl) promptEl.value = '';
       } else {
-        addChatMessage('ava', '&#9888; Could not generate the edit. Try a different description.', true);
+        console.warn('[AVA Infill] No image returned');
+        if (typeof addChatMessage === 'function') addChatMessage('ava', '&#9888; Could not generate the edit. Try a different description.', true);
       }
     } catch (err) {
-      removeTypingIndicator();
-      addChatMessage('ava', `&#9888; Edit failed: ${err.message}`, true);
+      // Remove typing indicator if present
+      const typingDot = document.getElementById('typingIndicator');
+      if (typingDot) typingDot.remove();
       console.error('[AVA Infill] Error:', err);
+      if (typeof addChatMessage === 'function') {
+        addChatMessage('ava', `&#9888; Edit failed: ${err.message}`, true);
+      } else {
+        alert(`Edit failed: ${err.message}`);
+      }
     } finally {
       if (applyBtn) { applyBtn.disabled = false; applyBtn.textContent = 'Apply Edit'; }
     }
