@@ -415,17 +415,34 @@ window.COST_ENGINE = {
   },
 
   // Vision-based cost estimation — analyzes the actual generated image
-  async analyzeImage(imageBase64, siteId) {
+  async analyzeImage(imageBase64, siteId, designContext) {
     const config = SITE_CONFIGS[siteId];
     if (!config || !imageBase64) return null;
 
     const areaSF = (config.metrics?.totalAreaAcres || 1) * 43560;
     const siteName = config.name || siteId;
 
+    // Build design context string from prompts + scores
+    let designInfo = '';
+    if (designContext) {
+      if (designContext.prompts && designContext.prompts.length) {
+        designInfo += `\nDESIGN ELEMENTS ADDED BY USER (these MUST be included in cost):\n${designContext.prompts.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n`;
+      }
+      if (designContext.scores && designContext.sections) {
+        const scoreLines = designContext.sections
+          .map((sec, i) => ({ name: sec.name, pts: designContext.scores[i], max: sec.maxPts }))
+          .filter(s => s.pts > 0 && !['Site Context', 'Pre-Design', 'Construction', 'Operations'].includes(s.name))
+          .map(s => `- ${s.name}: ${s.pts}/${s.max} pts`);
+        if (scoreLines.length) {
+          designInfo += `\nSITES v2 SCORES (higher score = more elements in that category):\n${scoreLines.join('\n')}\n`;
+        }
+      }
+    }
+
     const analysisPrompt = `You are a certified landscape cost estimator using RS Means 2024 Mid-Atlantic region pricing.
 
 Site: "${siteName}", Total Area: ${Math.round(areaSF).toLocaleString()} SF.
-
+${designInfo}
 MANDATORY CHECKLIST — scan the image for ALL of these and include every one you see:
 □ Paved areas (plazas, walkways, patios) — estimate SF
 □ Trees (count each one: shade trees, ornamental, evergreen)

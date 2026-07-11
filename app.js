@@ -1138,7 +1138,12 @@ async function _runVisionCostAnalysis(base64, hash, attempt) {
     const smallBase64 = await _downscaleForCost(base64);
     console.log(`[AVA Cost] Vision analysis attempt ${attempt + 1}/${MAX_RETRIES + 1} (${Math.round(smallBase64.length / 1024)} KB)`);
     
-    const est = await COST_ENGINE.analyzeImage(smallBase64, state.activeSite);
+    const designCtx = {
+      prompts: state.cumulativePrompts || [],
+      scores: state.sectionScores || [],
+      sections: (SITE_CONFIGS[state.activeSite]?.sections || [])
+    };
+    const est = await COST_ENGINE.analyzeImage(smallBase64, state.activeSite, designCtx);
     if (est) {
       // Cache the result
       _visionCostCache.set(hash, est);
@@ -1244,7 +1249,12 @@ async function _runOnDemandCostAnalysis(base64, hash) {
     const smallBase64 = await _downscaleForCost(base64);
     console.log('[AVA Cost] On-demand analysis starting (' + Math.round(smallBase64.length / 1024) + ' KB)');
     
-    const est = await COST_ENGINE.analyzeImage(smallBase64, state.activeSite);
+    const designCtx = {
+      prompts: state.cumulativePrompts || [],
+      scores: state.sectionScores || [],
+      sections: (SITE_CONFIGS[state.activeSite]?.sections || [])
+    };
+    const est = await COST_ENGINE.analyzeImage(smallBase64, state.activeSite, designCtx);
     if (est) {
       _visionCostCache.set(hash, est);
       state.currentCostEstimate = est;
