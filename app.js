@@ -1032,8 +1032,33 @@ function _updateDesignPalette() {
   el.innerHTML = items.join('');
 }
 
+// Cache vision cost results by image hash (avoids re-analyzing on undo/redo)
+const _visionCostCache = new Map();
+
+function _imageHash(base64) {
+  // Quick hash — first 100 + last 100 chars + length
+  if (!base64) return '';
+  return `${base64.length}_${base64.substring(0, 100)}_${base64.substring(base64.length - 100)}`;
+}
+
 async function _updateCostEstimate() {
   if (typeof COST_ENGINE === 'undefined') return;
+
+  const imgHash = _imageHash(state.generatedImageBase64);
+
+  // Check cache first — instant restore on undo/history
+  if (imgHash && _visionCostCache.has(imgHash)) {
+    const cached = _visionCostCache.get(imgHash);
+    state.currentCostEstimate = cached;
+    const badge = document.getElementById('costBadge');
+    const badgeTotal = document.getElementById('costBadgeTotal');
+    const costBtn = document.getElementById('btnCostEstimate');
+    badgeTotal.textContent = COST_ENGINE.formatCurrency(cached.grandTotal);
+    badge.style.display = 'flex';
+    if (costBtn) costBtn.style.display = '';
+    console.log('[AVA Cost] ✅ Restored cached vision estimate:', COST_ENGINE.formatCurrency(cached.grandTotal));
+    return;
+  }
 
   // Show text-based estimate immediately (fast)
   if (state.cumulativePrompts.length) {
@@ -1051,20 +1076,28 @@ async function _updateCostEstimate() {
 
   // Then run vision analysis in background (delayed so it never interferes)
   if (state.generatedImageBase64 && COST_ENGINE.analyzeImage) {
+    const capturedHash = imgHash;
+    const capturedBase64 = state.generatedImageBase64;
     setTimeout(async () => {
       try {
         // Downscale image to reduce payload size
-        const smallBase64 = await _downscaleForCost(state.generatedImageBase64);
+        const smallBase64 = await _downscaleForCost(capturedBase64);
         console.log('[AVA Cost] Vision analysis starting (downscaled to', Math.round(smallBase64.length / 1024), 'KB)');
         
         const est = await COST_ENGINE.analyzeImage(smallBase64, state.activeSite);
         if (est) {
-          state.currentCostEstimate = est;
-          const badge = document.getElementById('costBadge');
-          const badgeTotal = document.getElementById('costBadgeTotal');
-          badgeTotal.textContent = COST_ENGINE.formatCurrency(est.grandTotal);
-          badge.style.display = 'flex';
-          console.log('[AVA Cost] ✅ Vision estimate:', COST_ENGINE.formatCurrency(est.grandTotal), `(${est.items.length} items)`);
+          // Cache the result
+          _visionCostCache.set(capturedHash, est);
+          
+          // Only update UI if we're still on the same image
+          if (_imageHash(state.generatedImageBase64) === capturedHash) {
+            state.currentCostEstimate = est;
+            const badge = document.getElementById('costBadge');
+            const badgeTotal = document.getElementById('costBadgeTotal');
+            badgeTotal.textContent = COST_ENGINE.formatCurrency(est.grandTotal);
+            badge.style.display = 'flex';
+            console.log('[AVA Cost] ✅ Vision estimate:', COST_ENGINE.formatCurrency(est.grandTotal), `(${est.items.length} items)`);
+          }
         } else {
           console.warn('[AVA Cost] Vision returned null, keeping text estimate');
         }
