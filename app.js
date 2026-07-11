@@ -1056,58 +1056,15 @@ async function _updateCostEstimate() {
     return;
   }
 
-  // Show badge in "analyzing" state immediately
+  // Show badge in "analyzing" state
   const badge = document.getElementById('costBadge');
   const badgeTotal = document.getElementById('costBadgeTotal');
   const costBtn = document.getElementById('btnCostEstimate');
   badge.style.display = 'flex';
   if (costBtn) costBtn.style.display = '';
-
-  // Show smart text-based estimate immediately — scaled by SITES scores
-  if (state.cumulativePrompts.length) {
-    const quickEst = COST_ENGINE.estimate(state.activeSite, state.cumulativePrompts);
-    if (quickEst) {
-      // Scale items by section scores so different designs get different costs
-      const scores = state.sectionScores || [];
-      const totalScore = scores.reduce((a, b) => a + b, 0);
-      const maxScore = 200;
-      const scoreRatio = totalScore > 0 ? totalScore / maxScore : 0.5;
-      
-      // Category scaling based on section scores
-      // Sections: [Site Context, Pre-Design, Water, Soil+Veg, Materials, HH, Edu, Innovation]
-      const catScales = {
-        'Hardscape': 0.4 + (scores[4] || 0) / 28 * 0.8,           // Materials section
-        'Stormwater & Water': 0.3 + (scores[2] || 0) / 38 * 1.0,  // Water section
-        'Planting': 0.4 + (scores[3] || 0) / 40 * 0.9,            // Soil+Veg section
-        'Structures & Furnishings': 0.5 + (scores[5] || 0) / 26 * 0.7, // Human Health
-        'Technology & Innovation': 0.3 + (scores[7] || 0) / 8 * 1.2,   // Innovation
-        'Site Preparation': 0.5 + scoreRatio * 0.5
-      };
-      
-      // Apply category scaling + iteration variation
-      const iterVar = 1 + (state.iterationCount - 1) * 0.05; // +5% per iteration
-      quickEst.items.forEach(item => {
-        const catScale = catScales[item.category] || 0.7;
-        item.qty = Math.max(1, Math.round(item.qty * catScale));
-        item.total = item.qty * item.unitCost;
-      });
-      
-      // Recalculate totals
-      quickEst.constructionTotal = quickEst.items.reduce((s, i) => s + i.total, 0);
-      quickEst.constructionTotal = Math.round(quickEst.constructionTotal * iterVar);
-      quickEst.softCosts = Math.round(quickEst.constructionTotal * 0.25);
-      quickEst.grandTotal = quickEst.constructionTotal + quickEst.softCosts;
-      
-      state.currentCostEstimate = quickEst;
-      badgeTotal.textContent = COST_ENGINE.formatCurrency(quickEst.grandTotal);
-    }
-  }
-
-  // Show "Analyzing..." indicator
   badgeTotal.innerHTML = `<span style="opacity:0.7;font-size:0.8em">Analyzing...</span>`;
 
-  // Queue vision analysis — completely separated from image generation
-  // Uses its own model (gemini-2.0-flash) and retries independently
+  // Only show REAL cost from vision analysis — no fake estimates
   if (state.generatedImageBase64 && COST_ENGINE.analyzeImage) {
     const capturedHash = imgHash;
     const capturedBase64 = state.generatedImageBase64;
@@ -1148,16 +1105,13 @@ async function _runVisionCostAnalysis(base64, hash, attempt) {
     if (attempt < MAX_RETRIES) {
       const delay = RETRY_DELAYS[attempt] || 60000;
       console.log(`[AVA Cost] Retrying in ${delay / 1000}s...`);
-      // Keep showing "Analyzing..." — retries are silent to user
-      // (retry details are logged to console for debugging)
-      
       setTimeout(() => _runVisionCostAnalysis(base64, hash, attempt + 1), delay);
     } else {
-      // All retries failed — show text-based estimate
-      console.warn('[AVA Cost] All retries exhausted, using text estimate');
-      if (_imageHash(state.generatedImageBase64) === hash && state.currentCostEstimate) {
+      // All retries failed — hide the badge, don't show fake data
+      console.warn('[AVA Cost] All retries exhausted — hiding cost badge (no fake data)');
+      if (_imageHash(state.generatedImageBase64) === hash) {
         const badgeTotal = document.getElementById('costBadgeTotal');
-        badgeTotal.textContent = COST_ENGINE.formatCurrency(state.currentCostEstimate.grandTotal);
+        badgeTotal.innerHTML = `<span style="opacity:0.5;font-size:0.75em">Unavailable</span>`;
       }
     }
   }
