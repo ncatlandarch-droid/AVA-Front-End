@@ -469,7 +469,7 @@ Keep notes under 5 words. Return ONLY the JSON array, no markdown.`;
     };
 
     const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-    const models = ['gemini-2.5-flash'];
+    const models = ['gemini-2.5-pro', 'gemini-2.5-flash'];  // Pro for accuracy, flash as fallback
 
     for (const model of models) {
       try {
