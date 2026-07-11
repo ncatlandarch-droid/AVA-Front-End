@@ -1063,10 +1063,41 @@ async function _updateCostEstimate() {
   badge.style.display = 'flex';
   if (costBtn) costBtn.style.display = '';
 
-  // Show quick text-based estimate while we wait
+  // Show smart text-based estimate immediately — scaled by SITES scores
   if (state.cumulativePrompts.length) {
     const quickEst = COST_ENGINE.estimate(state.activeSite, state.cumulativePrompts);
     if (quickEst) {
+      // Scale items by section scores so different designs get different costs
+      const scores = state.sectionScores || [];
+      const totalScore = scores.reduce((a, b) => a + b, 0);
+      const maxScore = 200;
+      const scoreRatio = totalScore > 0 ? totalScore / maxScore : 0.5;
+      
+      // Category scaling based on section scores
+      // Sections: [Site Context, Pre-Design, Water, Soil+Veg, Materials, HH, Edu, Innovation]
+      const catScales = {
+        'Hardscape': 0.4 + (scores[4] || 0) / 28 * 0.8,           // Materials section
+        'Stormwater & Water': 0.3 + (scores[2] || 0) / 38 * 1.0,  // Water section
+        'Planting': 0.4 + (scores[3] || 0) / 40 * 0.9,            // Soil+Veg section
+        'Structures & Furnishings': 0.5 + (scores[5] || 0) / 26 * 0.7, // Human Health
+        'Technology & Innovation': 0.3 + (scores[7] || 0) / 8 * 1.2,   // Innovation
+        'Site Preparation': 0.5 + scoreRatio * 0.5
+      };
+      
+      // Apply category scaling + iteration variation
+      const iterVar = 1 + (state.iterationCount - 1) * 0.05; // +5% per iteration
+      quickEst.items.forEach(item => {
+        const catScale = catScales[item.category] || 0.7;
+        item.qty = Math.max(1, Math.round(item.qty * catScale));
+        item.total = item.qty * item.unitCost;
+      });
+      
+      // Recalculate totals
+      quickEst.constructionTotal = quickEst.items.reduce((s, i) => s + i.total, 0);
+      quickEst.constructionTotal = Math.round(quickEst.constructionTotal * iterVar);
+      quickEst.softCosts = Math.round(quickEst.constructionTotal * 0.25);
+      quickEst.grandTotal = quickEst.constructionTotal + quickEst.softCosts;
+      
       state.currentCostEstimate = quickEst;
       badgeTotal.textContent = COST_ENGINE.formatCurrency(quickEst.grandTotal);
     }
