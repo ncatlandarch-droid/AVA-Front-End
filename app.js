@@ -1117,12 +1117,8 @@ async function _runVisionCostAnalysis(base64, hash, attempt) {
     if (attempt < MAX_RETRIES) {
       const delay = RETRY_DELAYS[attempt] || 60000;
       console.log(`[AVA Cost] Retrying in ${delay / 1000}s...`);
-      
-      // Update badge to show retry status
-      if (_imageHash(state.generatedImageBase64) === hash) {
-        const badgeTotal = document.getElementById('costBadgeTotal');
-        badgeTotal.innerHTML = `<span style="opacity:0.7;font-size:0.8em">Retry ${attempt + 2}...</span>`;
-      }
+      // Keep showing "Analyzing..." — retries are silent to user
+      // (retry details are logged to console for debugging)
       
       setTimeout(() => _runVisionCostAnalysis(base64, hash, attempt + 1), delay);
     } else {
