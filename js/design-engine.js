@@ -279,8 +279,8 @@ ${iterateInstruction}${jsonBlock}`;
 }
 
 async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeType, originalBaselineBase64) {
-  // Model cascade: try highest quality first, fall back gracefully
-  const models = [...new Set([state.geminiModel, 'gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'])];
+  // Model cascade: ALWAYS try highest quality first, then fall back
+  const models = [...new Set(['gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'])];
   const payload = () => {
     const parts = [
       { text: prompt },
