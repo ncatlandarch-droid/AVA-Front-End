@@ -230,6 +230,59 @@ const INFILL_TOOL = (() => {
     return false;
   }
 
+  // ── Post-Processing Composite ──
+  // Ensures ONLY the masked region gets the AI edit, everything else stays original
+  function _compositeWithMask(originalBase64, editedBase64, maskBase64) {
+    return new Promise((resolve) => {
+      const origImg = new Image();
+      const editImg = new Image();
+      const maskImg = new Image();
+      let loaded = 0;
+      const checkAll = () => {
+        if (++loaded < 3) return;
+        const w = origImg.naturalWidth;
+        const h = origImg.naturalHeight;
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const cx = c.getContext('2d');
+        
+        // Draw original as base
+        cx.drawImage(origImg, 0, 0, w, h);
+        const origData = cx.getImageData(0, 0, w, h);
+        
+        // Draw edited image
+        cx.clearRect(0, 0, w, h);
+        cx.drawImage(editImg, 0, 0, w, h);
+        const editData = cx.getImageData(0, 0, w, h);
+        
+        // Draw mask
+        cx.clearRect(0, 0, w, h);
+        cx.drawImage(maskImg, 0, 0, w, h);
+        const maskData = cx.getImageData(0, 0, w, h);
+        
+        // Composite: use edited pixels where mask is white, original elsewhere
+        // Add feathered blending at mask edges for smoother transitions
+        const result = cx.createImageData(w, h);
+        for (let i = 0; i < origData.data.length; i += 4) {
+          const maskVal = maskData.data[i]; // R channel of mask (0=black=keep, 255=white=edit)
+          const blend = maskVal / 255; // 0.0 = full original, 1.0 = full edit
+          result.data[i]     = origData.data[i]     * (1 - blend) + editData.data[i]     * blend; // R
+          result.data[i + 1] = origData.data[i + 1] * (1 - blend) + editData.data[i + 1] * blend; // G
+          result.data[i + 2] = origData.data[i + 2] * (1 - blend) + editData.data[i + 2] * blend; // B
+          result.data[i + 3] = 255; // A
+        }
+        cx.putImageData(result, 0, 0);
+        resolve(c.toDataURL('image/png').split(',')[1]);
+      };
+      origImg.onload = checkAll;
+      editImg.onload = checkAll;
+      maskImg.onload = checkAll;
+      origImg.src = `data:image/png;base64,${originalBase64}`;
+      editImg.src = `data:image/png;base64,${editedBase64}`;
+      maskImg.src = `data:image/png;base64,${maskBase64}`;
+    });
+  }
+
   // ── Apply Infill ──
   async function applyInfill() {
     const promptEl = document.getElementById('infillPrompt');
@@ -267,22 +320,31 @@ const INFILL_TOOL = (() => {
 
       if (result?.imageBase64) {
         // Store undo state
-        if (typeof window.undoStack !== 'undefined' && state.generatedImageBase64) {
+        if (state.generatedImageBase64) {
           window.undoStack = window.undoStack || [];
           window.undoStack.push(state.generatedImageBase64);
           const btnUndo = document.getElementById('btnUndo');
           if (btnUndo) btnUndo.style.display = '';
         }
         
+        // POST-PROCESSING: Composite only masked pixels from AI result onto original
+        const compositedBase64 = await _compositeWithMask(currentImage, result.imageBase64, maskBase64);
+        
         // Update the design
-        state.generatedImageBase64 = result.imageBase64;
-        state.generatedImageMimeType = result.mimeType || 'image/png';
-        const dataUrl = `data:${state.generatedImageMimeType};base64,${result.imageBase64}`;
+        state.generatedImageBase64 = compositedBase64;
+        state.generatedImageMimeType = 'image/png';
+        const dataUrl = `data:image/png;base64,${compositedBase64}`;
         const afterImg = document.getElementById('afterImg');
         if (afterImg) afterImg.src = dataUrl;
 
-        console.log('[AVA Infill] Region edit applied successfully');
+        console.log('[AVA Infill] Region edit applied with mask compositing');
         if (typeof addChatMessage === 'function') addChatMessage('ava', `&#9989; Region updated! ${result.text || ''}`, true);
+
+        // Update cost estimate
+        if (typeof _updateCostEstimate === 'function') _updateCostEstimate();
+
+        // Add infill prompt to cumulative prompts for cost tracking
+        if (state.cumulativePrompts) state.cumulativePrompts += ' | ' + prompt;
 
         // Deactivate infill mode
         deactivate();
