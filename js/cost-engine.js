@@ -422,26 +422,15 @@ window.COST_ENGINE = {
     const areaSF = (config.metrics?.totalAreaAcres || 1) * 43560;
     const siteName = config.name || siteId;
 
-    const analysisPrompt = `You are a certified landscape architecture cost estimator analyzing a design rendering for "${siteName}" (approx ${Math.round(areaSF).toLocaleString()} SF site).
+    const analysisPrompt = `Landscape cost estimator. Site: "${siteName}", ${Math.round(areaSF).toLocaleString()} SF. 2024 Mid-Atlantic US costs.
 
-Analyze this image and produce a DETAILED cost estimate in JSON format. For each visible element, estimate realistic quantities based on what you SEE in the image — count the actual trees, measure approximate walkway areas, estimate planting bed sizes, etc.
+Analyze this design image. Return a JSON array of 8-15 cost line items based on what you SEE.
+Count actual quantities (trees, SF of pavers, LF of paths, etc).
 
-Use 2024 Mid-Atlantic/Southeast US unit costs.
+Format: [{"cat":"Hardscape","name":"Brick Pavers","qty":800,"unit":"SF","unitCost":24,"note":"walkways"},{"cat":"Planting","name":"Shade Trees","qty":5,"unit":"EA","unitCost":850,"note":"large canopy"}]
 
-Return ONLY valid JSON array like this:
-[
-  {"cat":"Hardscape","name":"Brick Pavers","qty":800,"unit":"SF","unitCost":24,"note":"Herringbone pattern walkways"},
-  {"cat":"Planting","name":"Shade Trees (3\" cal)","qty":5,"unit":"EA","unitCost":850,"note":"Large canopy trees visible"},
-  {"cat":"Stormwater","name":"Bioswale","qty":120,"unit":"LF","unitCost":250,"note":"Linear drainage channel"}
-]
-
-Categories to check: Hardscape, Stormwater & Water, Planting, Structures & Furnishings, Technology & Innovation, Site Preparation.
-
-IMPORTANT: 
-- COUNT what you actually see (e.g. "I see 4 trees" = qty 4, "I see ~200 SF of pavers" = qty 200)
-- Use realistic 2024 unit costs
-- Include ALL visible elements — walkways, walls, trees, shrubs, lighting, furniture, water features, etc.
-- Return ONLY the JSON array, no other text`;
+Categories: Hardscape, Stormwater, Planting, Structures, Technology, Site Prep.
+Keep notes under 5 words. Return ONLY the JSON array.`;
 
     const payload = {
       contents: [{
@@ -450,7 +439,7 @@ IMPORTANT:
           { inlineData: { mimeType: 'image/png', data: imageBase64 } }
         ]
       }],
-      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000 }
+      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 }
     };
 
     const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
@@ -484,31 +473,41 @@ IMPORTANT:
 
         // Parse the JSON response — try multiple strategies
         let rawItems;
-        try {
-          // Strategy 1: Direct parse
-          rawItems = JSON.parse(text);
-        } catch (e1) {
-          try {
-            // Strategy 2: Extract JSON array from text
-            const jsonMatch = text.match(/\[[\s\S]*\]/);
-            if (jsonMatch) {
-              rawItems = JSON.parse(jsonMatch[0]);
-            }
-          } catch (e2) {
-            try {
-              // Strategy 3: Clean up common issues (trailing commas, etc)
-              const cleaned = text
-                .replace(/```json\s*/g, '').replace(/```\s*/g, '')
-                .replace(/,\s*]/g, ']').replace(/,\s*}/g, '}')
-                .trim();
-              const jsonMatch2 = cleaned.match(/\[[\s\S]*\]/);
-              if (jsonMatch2) rawItems = JSON.parse(jsonMatch2[0]);
-            } catch (e3) {
-              console.error('[AVA Cost] All JSON parse strategies failed:', e3.message);
-            }
-          }
+        const tryParse = (str) => {
+          try { return JSON.parse(str); } catch { return null; }
+        };
+
+        // Strategy 1: Direct parse
+        rawItems = tryParse(text);
+
+        // Strategy 2: Extract JSON array
+        if (!rawItems) {
+          const m = text.match(/\[[\s\S]*\]/);
+          if (m) rawItems = tryParse(m[0]);
         }
-        if (!rawItems) { console.warn('[AVA Cost] Could not parse JSON from response'); continue; }
+
+        // Strategy 3: Repair truncated JSON (response cut off mid-array)
+        if (!rawItems && text.includes('[')) {
+          let repaired = text.trim();
+          // Remove markdown wrapping
+          repaired = repaired.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+          // Find the array start
+          const arrStart = repaired.indexOf('[');
+          repaired = repaired.substring(arrStart);
+          // Remove trailing comma
+          repaired = repaired.replace(/,\s*$/, '');
+          // Close any open object/array
+          const openBraces = (repaired.match(/{/g) || []).length;
+          const closeBraces = (repaired.match(/}/g) || []).length;
+          for (let i = 0; i < openBraces - closeBraces; i++) repaired += '}';
+          if (!repaired.endsWith(']')) repaired += ']';
+          // Clean trailing commas before brackets
+          repaired = repaired.replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
+          rawItems = tryParse(repaired);
+          if (rawItems) console.log('[AVA Cost] Repaired truncated JSON successfully');
+        }
+
+        if (!rawItems) { console.warn('[AVA Cost] Could not parse JSON:', text.substring(0, 100)); continue; }
 
         if (!Array.isArray(rawItems) || !rawItems.length) continue;
 
