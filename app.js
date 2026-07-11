@@ -31,7 +31,8 @@ document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
   // Force-clear any cached model that doesn't support image generation
   const cachedModel = localStorage.getItem('ava_gemini_model');
-  if (cachedModel && !cachedModel.includes('flash-image')) {
+  const validImageModels = ['gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
+  if (cachedModel && !validImageModels.includes(cachedModel)) {
     localStorage.removeItem('ava_gemini_model');
     state.geminiModel = 'gemini-2.5-flash-image';
   }

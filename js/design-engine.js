@@ -279,7 +279,8 @@ ${iterateInstruction}${jsonBlock}`;
 }
 
 async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeType, originalBaselineBase64) {
-  const models = [...new Set([state.geminiModel, 'gemini-2.5-flash-image'])];
+  // Model cascade: try highest quality first, fall back gracefully
+  const models = [...new Set([state.geminiModel, 'gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'])];
   const payload = () => {
     const parts = [
       { text: prompt },
@@ -315,16 +316,21 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
           });
         } catch (proxyErr) { resp = null; }
       }
+      // If proxy failed or returned error, try next model (don't throw immediately)
       if (!resp || !resp.ok) {
-        // Fall back to direct call only when running locally with a personal key
-        if (!state.geminiKey) throw new Error('Design generation unavailable — contact the site administrator.');
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`;
-        resp = await fetch(url, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload())
-        });
+        if (isLocal && state.geminiKey) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`;
+          resp = await fetch(url, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload())
+          });
+        } else if (!resp || !resp.ok) {
+          console.warn(`[AVA] Model ${model} failed via proxy, trying next...`);
+          lastError = new Error(`Model ${model} unavailable`);
+          continue; // Try next model instead of throwing
+        }
       }
-      if (!resp.ok) { const e = await resp.json().catch(()=>({})); lastError = new Error(e?.error?.message || `${resp.status}`); if (resp.status===404) continue; throw lastError; }
+      if (!resp.ok) { const e = await resp.json().catch(()=>({})); lastError = new Error(e?.error?.message || `${resp.status}`); continue; }
       const data = await resp.json();
       let img = null, mime = 'image/png', txt = '';
       if (data.candidates?.[0]?.content?.parts) {
@@ -333,11 +339,13 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
           if (p.text) txt = p.text;
         }
       }
+      if (!img) { lastError = new Error(`Model ${model} returned no image`); continue; }
       if (model !== state.geminiModel) { state.geminiModel = model; localStorage.setItem('ava_gemini_model', model); }
+      console.log(`[AVA] Image generated successfully with model: ${model}`);
       return { imageBase64: img, mimeType: mime, text: txt };
-    } catch (e) { lastError = e; if (!e.message?.includes('not found') && !e.message?.includes('not supported')) throw e; }
+    } catch (e) { lastError = e; console.warn(`[AVA] Model ${model} error:`, e.message); continue; }
   }
-  throw lastError || new Error('All models failed');
+  throw lastError || new Error('All models failed — please try again');
 }
 
 async function imageToBase64(src) {
