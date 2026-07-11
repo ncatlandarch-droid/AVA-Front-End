@@ -419,7 +419,10 @@ window.COST_ENGINE = {
   async analyzeImage(imageBase64, siteId, designContext) {
     const config = SITE_CONFIGS[siteId];
     if (!config || !imageBase64) return null;
-    if (typeof COST_DB === 'undefined') { console.warn('[AVA Cost] COST_DB not loaded'); return null; }
+    if (typeof COST_DB === 'undefined' || typeof COST_DB.getItem !== 'function') {
+      console.warn('[AVA Cost] COST_DB not loaded or invalid. Type:', typeof COST_DB, 'Has getItem:', typeof COST_DB?.getItem);
+      return null;
+    }
 
     const areaSF = Math.round((config.metrics?.totalAreaAcres || 1) * 43560);
     const siteName = config.name || siteId;
@@ -550,7 +553,8 @@ Return ONLY a JSON array, no markdown, no explanation:
           }
         }
 
-        if (!Array.isArray(aiCounts) || !aiCounts.length) continue;
+        if (!Array.isArray(aiCounts) || !aiCounts.length) { console.warn('[AVA Cost] Parse succeeded but empty/invalid aiCounts'); continue; }
+        console.log('[AVA Cost] Parsed', aiCounts.length, 'element counts from AI');
 
         // ── LOCAL PRICING: Map AI counts → database prices ──
         const items = [];
@@ -583,7 +587,8 @@ Return ONLY a JSON array, no markdown, no explanation:
           }
         }
 
-        if (!items.length) continue;
+        console.log(`[AVA Cost] Priced ${items.length}/${aiCounts.length} items from database`);
+        if (!items.length) { console.warn('[AVA Cost] No items matched database IDs'); continue; }
 
         // ── VALIDATION & BASELINE LAYER ──
         const _hasId = (id) => usedIds.has(id);
@@ -603,7 +608,7 @@ Return ONLY a JSON array, no markdown, no explanation:
 
         // Enforce minimum trees (1 per 1,500 SF)
         const treeIds = ['shade-tree', 'ornamental-tree', 'evergreen-tree', 'large-shade-tree'];
-        const treeCount = items.filter(i => treeIds.some(tid => i.name.toLowerCase().includes(COST_DB.items[tid]?.name?.toLowerCase()?.split(' ')[0] || '___'))).reduce((s, i) => s + i.qty, 0);
+        const treeCount = items.filter(i => i.name.toLowerCase().includes('tree')).reduce((s, i) => s + i.qty, 0);
         const minTrees = Math.max(4, Math.round(areaSF / 1500));
         if (treeCount < minTrees) {
           const treeItem = items.find(i => i.name.toLowerCase().includes('shade tree'));
