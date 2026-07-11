@@ -997,7 +997,25 @@ function displayGeneratedImage(base64) {
   document.getElementById('canvasActions').style.display = 'flex';
   document.getElementById('generatedOverlay').style.clipPath = 'inset(0 0 0 50%)';
   document.getElementById('sliderHandle').style.left = '50%';
-  _updateCostEstimate();
+  // Cost badge - show button only, no auto-analysis
+  const costBtn = document.getElementById('btnCostEstimate');
+  if (costBtn) costBtn.style.display = '';
+  // Reset cost badge to prompt user
+  const costBadge = document.getElementById('costBadge');
+  const costBadgeTotal = document.getElementById('costBadgeTotal');
+  if (costBadge) {
+    // If we have a cached result for this image, show it
+    const hash = _imageHash(base64);
+    if (hash && _visionCostCache.has(hash)) {
+      const cached = _visionCostCache.get(hash);
+      state.currentCostEstimate = cached;
+      costBadgeTotal.textContent = COST_ENGINE.formatCurrency(cached.grandTotal);
+      costBadge.style.display = 'flex';
+    } else {
+      state.currentCostEstimate = null;
+      costBadge.style.display = 'none';
+    }
+  }
   _updateDesignPalette();
 }
 
@@ -1146,18 +1164,86 @@ const CATEGORY_ICONS = {
 };
 
 function openCostModal() {
-  const est = state.currentCostEstimate;
   const body = document.getElementById('costModalBody');
   if (!body) return;
 
-  if (!est) {
+  if (!state.generatedImageBase64) {
     body.innerHTML = `<div class="cost-empty-state">
       <span class="material-symbols-outlined">request_quote</span>
-      <p>Generate a design first — AVA will estimate costs based on the materials, plants, and features you add.</p>
+      <p>Generate a design first — then click here to analyze costs.</p>
     </div>`;
     openModal('costModal');
     return;
   }
+
+  // Check cache first
+  const hash = _imageHash(state.generatedImageBase64);
+  if (hash && _visionCostCache.has(hash)) {
+    state.currentCostEstimate = _visionCostCache.get(hash);
+    _renderCostModal(state.currentCostEstimate);
+    return;
+  }
+
+  // Show analyzing state in modal
+  body.innerHTML = `<div class="cost-empty-state" style="text-align:center">
+    <span class="material-symbols-outlined" style="font-size:48px;animation:spin 2s linear infinite">autorenew</span>
+    <p style="margin-top:12px;font-size:16px;font-weight:600">Analyzing your design...</p>
+    <p style="opacity:0.7;font-size:13px">AVA is counting trees, measuring walkways, and estimating materials from your image.</p>
+  </div>`;
+  openModal('costModal');
+
+  // Update badge
+  const badge = document.getElementById('costBadge');
+  const badgeTotal = document.getElementById('costBadgeTotal');
+  if (badge) { badge.style.display = 'flex'; }
+  if (badgeTotal) { badgeTotal.innerHTML = '<span style="opacity:0.7;font-size:0.8em">Analyzing...</span>'; }
+
+  // Run vision analysis NOW (on-demand, no delay needed)
+  _runOnDemandCostAnalysis(state.generatedImageBase64, hash);
+}
+
+async function _runOnDemandCostAnalysis(base64, hash) {
+  try {
+    const smallBase64 = await _downscaleForCost(base64);
+    console.log('[AVA Cost] On-demand analysis starting (' + Math.round(smallBase64.length / 1024) + ' KB)');
+    
+    const est = await COST_ENGINE.analyzeImage(smallBase64, state.activeSite);
+    if (est) {
+      _visionCostCache.set(hash, est);
+      state.currentCostEstimate = est;
+      
+      // Update badge
+      const badgeTotal = document.getElementById('costBadgeTotal');
+      if (badgeTotal) badgeTotal.textContent = COST_ENGINE.formatCurrency(est.grandTotal);
+      console.log('[AVA Cost] ✅ Vision estimate:', COST_ENGINE.formatCurrency(est.grandTotal), '(' + est.items.length + ' items)');
+      
+      // Update modal if still open
+      _renderCostModal(est);
+      return;
+    }
+    throw new Error('Vision returned null');
+  } catch (e) {
+    console.warn('[AVA Cost] On-demand analysis failed:', e.message);
+    const body = document.getElementById('costModalBody');
+    if (body) {
+      body.innerHTML = `<div class="cost-empty-state" style="text-align:center">
+        <span class="material-symbols-outlined" style="font-size:48px;color:var(--warning)">cloud_off</span>
+        <p style="margin-top:12px;font-size:16px;font-weight:600">Analysis unavailable right now</p>
+        <p style="opacity:0.7;font-size:13px">The AI is busy or rate-limited. Try again in 30-60 seconds.</p>
+        <button onclick="openCostModal()" class="btn-secondary" style="margin-top:16px">
+          <span class="material-symbols-outlined">refresh</span> Try Again
+        </button>
+      </div>`;
+    }
+    const badgeTotal = document.getElementById('costBadgeTotal');
+    if (badgeTotal) badgeTotal.innerHTML = '<span style="opacity:0.5;font-size:0.75em">Retry</span>';
+  }
+}
+
+function _renderCostModal(est) {
+  const body = document.getElementById('costModalBody');
+  if (!body || !est) return;
+  openModal('costModal');
 
   const config = SITE_CONFIGS[est.siteId];
   let html = `<div class="cost-summary-bar">

@@ -368,7 +368,7 @@ const INFILL_TOOL = (() => {
           if (Array.isArray(state.cumulativePrompts)) {
             state.cumulativePrompts.push(prompt);
           }
-          if (typeof _updateCostEstimate === 'function') _updateCostEstimate();
+          // Cost is now on-demand via button — no auto-trigger
         } catch (costErr) {
           console.warn('[AVA Infill] Cost update skipped:', costErr.message);
         }
