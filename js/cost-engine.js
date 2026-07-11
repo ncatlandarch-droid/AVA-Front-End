@@ -422,24 +422,37 @@ window.COST_ENGINE = {
     const areaSF = (config.metrics?.totalAreaAcres || 1) * 43560;
     const siteName = config.name || siteId;
 
-    const analysisPrompt = `Landscape cost estimator. Site: "${siteName}", ${Math.round(areaSF).toLocaleString()} SF. 2024 Mid-Atlantic US costs.
+    const analysisPrompt = `You are a certified landscape cost estimator using RS Means 2024 Mid-Atlantic region pricing.
 
-Analyze this design image. Return a JSON array of 8-15 cost line items based on what you SEE.
-Count actual quantities (trees, SF of pavers, LF of paths, etc).
+Site: "${siteName}", Total Area: ${Math.round(areaSF).toLocaleString()} SF.
 
-Format: [{"cat":"Hardscape","name":"Brick Pavers","qty":800,"unit":"SF","unitCost":24,"note":"walkways"},{"cat":"Planting","name":"Shade Trees","qty":5,"unit":"EA","unitCost":850,"note":"large canopy"}]
+INSTRUCTIONS:
+1. Carefully examine this landscape design image
+2. COUNT visible elements: trees (each), shrubs (each), paved areas (estimate SF), paths (estimate LF), benches, lights, water features, green roofs, rain gardens, etc.
+3. Scale quantities proportionally to ${Math.round(areaSF).toLocaleString()} SF total site area
+4. Use these 2024 RS Means unit costs (Mid-Atlantic):
+   - Concrete pavers: $18-28/SF | Permeable pavers: $25-40/SF
+   - Shade trees 3-4in cal: $800-1200/EA | Ornamental trees: $500-800/EA
+   - Shrubs 5gal: $45-75/EA | Perennials/groundcover: $8-15/SF
+   - Bioswale/rain garden: $20-35/SF | Green roof: $25-45/SF
+   - Benches: $1800-3500/EA | LED path lights: $2500-4000/EA
+   - Irrigation: $2-4/SF | Site grading: $3-6/SF | Sod/seed: $2-5/SF
+   - Retaining walls: $35-75/SF face | Fencing: $25-60/LF
 
-Categories: Hardscape, Stormwater, Planting, Structures, Technology, Site Prep.
-Keep notes under 5 words. Return ONLY the JSON array.`;
+Return a JSON array of 10-18 line items. Format:
+[{"cat":"Hardscape","name":"Concrete Pavers","qty":1200,"unit":"SF","unitCost":22,"note":"main plaza"}]
+
+CATEGORIES (use exactly): Hardscape, Stormwater, Planting, Structures, Technology, Site Prep
+Keep notes under 5 words. Return ONLY the JSON array, no markdown.`;
 
     const payload = {
       contents: [{
         parts: [
           { text: analysisPrompt },
-          { inlineData: { mimeType: 'image/png', data: imageBase64 } }
+          { inlineData: { mimeType: 'image/jpeg', data: imageBase64 } }
         ]
       }],
-      generationConfig: { maxOutputTokens: 4096 }
+      generationConfig: { maxOutputTokens: 4096, temperature: 0 }
     };
 
     const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
@@ -554,9 +567,12 @@ Keep notes under 5 words. Return ONLY the JSON array.`;
         const constructionTotal = items.reduce((s, i) => s + i.total, 0);
         const softCosts = Math.round(constructionTotal * SOFT_COST_RATE);
         const grandTotal = constructionTotal + softCosts;
+        // Confidence range: ±15% for vision-based estimates
+        const confidenceLow = Math.round(grandTotal * 0.85);
+        const confidenceHigh = Math.round(grandTotal * 1.15);
 
-        console.log('[AVA Cost] Vision estimate:', this.formatCurrency(grandTotal), `(${items.length} line items)`);
-        return { items, byCategory, constructionTotal, softCosts, grandTotal, areaSF, siteId, visionBased: true };
+        console.log('[AVA Cost] Vision estimate:', this.formatCurrency(grandTotal), `±15% (${items.length} line items)`);
+        return { items, byCategory, constructionTotal, softCosts, grandTotal, confidenceLow, confidenceHigh, areaSF, siteId, visionBased: true };
       } catch (e) {
         console.warn('[AVA Cost] Vision analysis failed:', e.message);
         continue;

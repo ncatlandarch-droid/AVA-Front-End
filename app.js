@@ -1028,7 +1028,7 @@ function displayGeneratedImage(base64) {
   document.getElementById('canvasActions').style.display = 'flex';
   document.getElementById('generatedOverlay').style.clipPath = 'inset(0 0 0 50%)';
   document.getElementById('sliderHandle').style.left = '50%';
-  // Cost: on-demand via button, cached results show instantly
+  // Auto cost analysis — uses separate API key (no rate competition)
   const costBtn = document.getElementById('btnCostEstimate');
   if (costBtn) costBtn.style.display = '';
   const costBadge = document.getElementById('costBadge');
@@ -1038,11 +1038,19 @@ function displayGeneratedImage(base64) {
     if (hash && _visionCostCache.has(hash)) {
       const cached = _visionCostCache.get(hash);
       state.currentCostEstimate = cached;
-      costBadgeTotal.textContent = COST_ENGINE.formatCurrency(cached.grandTotal);
+      const rangeText = cached.confidenceLow
+        ? `${COST_ENGINE.formatCurrency(cached.grandTotal)} ±15%`
+        : COST_ENGINE.formatCurrency(cached.grandTotal);
+      costBadgeTotal.textContent = rangeText;
       costBadge.style.display = 'flex';
     } else {
       state.currentCostEstimate = null;
-      costBadge.style.display = 'none';
+      costBadge.style.display = 'flex';
+      costBadgeTotal.innerHTML = '<span style="opacity:0.7;font-size:0.8em">Analyzing...</span>';
+      // Auto-fire with 3s delay — separate API key means no rate competition
+      const capturedHash = hash;
+      const capturedBase64 = base64;
+      setTimeout(() => _runOnDemandCostAnalysis(capturedBase64, capturedHash), 3000);
     }
   }
   _updateDesignPalette();
@@ -1169,7 +1177,7 @@ function _downscaleForCost(base64) {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const maxDim = 512;
+      const maxDim = 768;
       const scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight, 1);
       const w = Math.round(img.naturalWidth * scale);
       const h = Math.round(img.naturalHeight * scale);
@@ -1177,7 +1185,7 @@ function _downscaleForCost(base64) {
       c.width = w; c.height = h;
       const cx = c.getContext('2d');
       cx.drawImage(img, 0, 0, w, h);
-      resolve(c.toDataURL('image/jpeg', 0.7).split(',')[1]);
+      resolve(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
     };
     img.onerror = () => resolve(base64); // fallback to original
     img.src = `data:image/png;base64,${base64}`;
@@ -1241,10 +1249,13 @@ async function _runOnDemandCostAnalysis(base64, hash) {
       _visionCostCache.set(hash, est);
       state.currentCostEstimate = est;
       
-      // Update badge
+      // Update badge with confidence range
       const badgeTotal = document.getElementById('costBadgeTotal');
-      if (badgeTotal) badgeTotal.textContent = COST_ENGINE.formatCurrency(est.grandTotal);
-      console.log('[AVA Cost] ✅ Vision estimate:', COST_ENGINE.formatCurrency(est.grandTotal), '(' + est.items.length + ' items)');
+      const rangeText = est.confidenceLow
+        ? `${COST_ENGINE.formatCurrency(est.grandTotal)} ±15%`
+        : COST_ENGINE.formatCurrency(est.grandTotal);
+      if (badgeTotal) badgeTotal.textContent = rangeText;
+      console.log('[AVA Cost] ✅ Vision estimate:', COST_ENGINE.formatCurrency(est.grandTotal), '±15% (' + est.items.length + ' items)');
       
       // Update modal if still open
       _renderCostModal(est);
@@ -1802,7 +1813,10 @@ function downloadPNG() {
     // ── Cost Badge (bottom-right) ──
     const est = state.currentCostEstimate;
     if (est) {
-      const costText = `EST. COST: ${COST_ENGINE.formatCurrency(est.grandTotal)}`;
+      const costTotal = COST_ENGINE.formatCurrency(est.grandTotal);
+      const costText = est.confidenceLow
+        ? `EST. COST: ${costTotal} ±15%`
+        : `EST. COST: ${costTotal}`;
       const fontSize = Math.round(16 * scale);
       ctx.font = `bold ${fontSize}px 'Outfit', 'Inter', sans-serif`;
       const tm = ctx.measureText(costText);
