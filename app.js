@@ -1524,11 +1524,18 @@ function resetDesign() {
 // ========== SAVE TO CLOUD ==========
 function saveToCloud() {
   if (!state.generatedImageBase64) { showToast('Generate a design first', 'warn'); return; }
+  const est = state.currentCostEstimate;
   COMMUNITY.saveDesign(state.activeSite, state.generatedImageBase64, {
     prompt: state.cumulativePrompts.join('; '),
     score: state.currentScore, tier: state.currentTier,
     sectionScores: state.sectionScores, iterationCount: state.iterationCount,
-    cumulativePrompts: state.cumulativePrompts
+    cumulativePrompts: state.cumulativePrompts,
+    costEstimate: est ? {
+      grandTotal: est.grandTotal,
+      constructionTotal: est.constructionTotal,
+      itemCount: est.items?.length || 0,
+      visionBased: !!est.visionBased
+    } : null
   });
 }
 
@@ -1623,10 +1630,107 @@ function buildHotTopics(designs) {
 // ========== DOWNLOAD ==========
 function downloadPNG() {
   if (!state.generatedImageBase64) { showToast('No design to download', 'warn'); return; }
-  const a = document.createElement('a');
-  a.href = `data:image/png;base64,${state.generatedImageBase64}`;
-  a.download = `${SITE_CONFIGS[state.activeSite]?.downloadPrefix || 'AVA'}-Iter${state.iterationCount}-${new Date().toISOString().slice(0,10)}.png`;
-  a.click();
+
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+
+    const w = c.width, h = c.height;
+    const scale = Math.max(1, w / 1024); // scale overlays for high-res images
+
+    // ── Cost Badge (bottom-right) ──
+    const est = state.currentCostEstimate;
+    if (est) {
+      const costText = `EST. COST: ${COST_ENGINE.formatCurrency(est.grandTotal)}`;
+      const fontSize = Math.round(16 * scale);
+      ctx.font = `bold ${fontSize}px 'Outfit', 'Inter', sans-serif`;
+      const tm = ctx.measureText(costText);
+      const pad = Math.round(10 * scale);
+      const bw = tm.width + pad * 2;
+      const bh = fontSize + pad * 2;
+      const bx = w - bw - Math.round(16 * scale);
+      const by = h - bh - Math.round(16 * scale);
+
+      // Badge background
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, Math.round(6 * scale));
+      ctx.fill();
+
+      // Badge border
+      ctx.strokeStyle = 'rgba(255, 193, 7, 0.8)';
+      ctx.lineWidth = Math.round(1.5 * scale);
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, Math.round(6 * scale));
+      ctx.stroke();
+
+      // Badge text
+      ctx.fillStyle = '#FFC107';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(costText, bx + pad, by + bh / 2);
+    }
+
+    // ── Credit / Attribution (bottom-left) ──
+    const siteName = SITE_CONFIGS[state.activeSite]?.name || 'Site Design';
+    const creditText = `AVA V.4 | ${siteName} | Think! Design & Planning`;
+    const creditSize = Math.round(11 * scale);
+    ctx.font = `${creditSize}px 'Inter', sans-serif`;
+    const cpad = Math.round(8 * scale);
+
+    // Credit background
+    const ctm = ctx.measureText(creditText);
+    const cw = ctm.width + cpad * 2;
+    const ch = creditSize + cpad * 2;
+    const cx = Math.round(16 * scale);
+    const cy = h - ch - Math.round(16 * scale);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.beginPath();
+    ctx.roundRect(cx, cy, cw, ch, Math.round(4 * scale));
+    ctx.fill();
+
+    // Credit text
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(creditText, cx + cpad, cy + ch / 2);
+
+    // ── SITES Score badge (top-right) ──
+    if (state.currentScore > 0) {
+      const scoreText = `SITES v2: ${state.currentScore}/200 — ${state.currentTier?.toUpperCase() || ''}`;
+      const sSize = Math.round(12 * scale);
+      ctx.font = `bold ${sSize}px 'Outfit', sans-serif`;
+      const stm = ctx.measureText(scoreText);
+      const spad = Math.round(8 * scale);
+      const sw = stm.width + spad * 2;
+      const sh = sSize + spad * 2;
+      const sx = w - sw - Math.round(16 * scale);
+      const sy = Math.round(16 * scale);
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+      ctx.beginPath();
+      ctx.roundRect(sx, sy, sw, sh, Math.round(4 * scale));
+      ctx.fill();
+
+      ctx.fillStyle = '#4CAF50';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(scoreText, sx + spad, sy + sh / 2);
+    }
+
+    // ── Download ──
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = `${SITE_CONFIGS[state.activeSite]?.downloadPrefix || 'AVA'}-Iter${state.iterationCount}-${new Date().toISOString().slice(0,10)}.png`;
+    a.click();
+    showToast('Design downloaded with cost & credits', 'success');
+  };
+  img.src = `data:image/png;base64,${state.generatedImageBase64}`;
 }
 
 function publishToCRE() { showToast('CRE publishing coming soon', 'info'); }
