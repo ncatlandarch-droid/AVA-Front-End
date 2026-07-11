@@ -1104,7 +1104,7 @@ async function _updateCostEstimate() {
       } catch (e) {
         console.warn('[AVA Cost] Vision failed, keeping text estimate:', e.message);
       }
-    }, 2000); // 2 second delay — never interferes with design generation
+    }, 8000); // 8 second delay — image generation completes first
   }
 }
 
