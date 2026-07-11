@@ -599,6 +599,76 @@ Keep notes under 5 words. Return ONLY the JSON array, no markdown.`;
 
         if (!items.length) continue;
 
+        // ═══════ VALIDATION & BASELINE LAYER ═══════
+        // Enforce realistic minimums based on site area
+        const _has = (cat, nameMatch) => items.some(i => 
+          i.category === cat && i.name.toLowerCase().includes(nameMatch));
+        const _catTotal = (cat) => items.filter(i => i.category === cat).reduce((s, i) => s + i.qty, 0);
+        
+        // — Trees: minimum 1 per 1,500 SF (university campus standard)
+        const treeItems = items.filter(i => i.name.toLowerCase().includes('tree'));
+        const treeCount = treeItems.reduce((s, i) => s + i.qty, 0);
+        const minTrees = Math.max(4, Math.round(areaSF / 1500));
+        if (treeCount < minTrees) {
+          const deficit = minTrees - treeCount;
+          if (treeItems.length) {
+            treeItems[0].qty += deficit;
+            treeItems[0].total = treeItems[0].qty * treeItems[0].unitCost;
+            treeItems[0].note = (treeItems[0].note + ' (adj)').trim();
+          } else {
+            items.push({ category: 'Planting', name: 'Shade Trees 3-4" cal', qty: deficit, unit: 'EA', unitCost: 1000, total: deficit * 1000, note: 'campus canopy' });
+          }
+          console.log(`[AVA Cost] Tree count adjusted: ${treeCount} → ${minTrees}`);
+        }
+
+        // — Shrubs: minimum 1 per 200 SF of planted area (~30% of site)
+        const shrubItems = items.filter(i => i.name.toLowerCase().includes('shrub'));
+        const shrubCount = shrubItems.reduce((s, i) => s + i.qty, 0);
+        const minShrubs = Math.max(20, Math.round((areaSF * 0.3) / 200));
+        if (shrubCount < minShrubs && shrubCount > 0) {
+          shrubItems[0].qty = minShrubs;
+          shrubItems[0].total = shrubItems[0].qty * shrubItems[0].unitCost;
+          console.log(`[AVA Cost] Shrub count adjusted: ${shrubCount} → ${minShrubs}`);
+        }
+
+        // — Lighting: minimum 1 per 800 SF
+        const lightItems = items.filter(i => i.name.toLowerCase().includes('light'));
+        const lightCount = lightItems.reduce((s, i) => s + i.qty, 0);
+        const minLights = Math.max(6, Math.round(areaSF / 800));
+        if (lightCount < minLights) {
+          if (lightItems.length) {
+            lightItems[0].qty = minLights;
+            lightItems[0].total = lightItems[0].qty * lightItems[0].unitCost;
+          } else {
+            items.push({ category: 'Technology', name: 'LED Path Lights', qty: minLights, unit: 'EA', unitCost: 3000, total: minLights * 3000, note: 'site lighting' });
+          }
+        }
+
+        // — BASELINE INFRASTRUCTURE (every real project needs these)
+        if (!_has('Site Prep', 'mobil') && !_has('Site Prep', 'general conditions')) {
+          const mobilCost = Math.round(areaSF * 5);  // $5/SF general conditions
+          items.push({ category: 'Site Prep', name: 'Mobilization & General Conditions', qty: 1, unit: 'LS', unitCost: mobilCost, total: mobilCost, note: 'contractor setup' });
+        }
+        if (!_has('Site Prep', 'demol') && !_has('Site Prep', 'removal')) {
+          const demoCost = Math.round(areaSF * 6);  // $6/SF demolition
+          items.push({ category: 'Site Prep', name: 'Demolition & Removal', qty: areaSF, unit: 'SF', unitCost: 6, total: demoCost, note: 'existing conditions' });
+        }
+        if (!_has('Technology', 'electric') && !_has('Technology', 'conduit')) {
+          const elecCost = Math.round(areaSF * 4);  // $4/SF electrical
+          items.push({ category: 'Technology', name: 'Electrical & Conduit', qty: areaSF, unit: 'SF', unitCost: 4, total: elecCost, note: 'power for lights' });
+        }
+        if (!_has('Technology', 'irrig') && !_has('Planting', 'irrig')) {
+          const irrigSF = Math.round(areaSF * 0.4);  // 40% of site irrigated
+          items.push({ category: 'Technology', name: 'Irrigation System', qty: irrigSF, unit: 'SF', unitCost: 3, total: irrigSF * 3, note: 'drip + spray zones' });
+        }
+        if (!_has('Stormwater', 'drainage') && !_has('Stormwater', 'storm')) {
+          const drainCost = Math.round(areaSF * 3);
+          items.push({ category: 'Stormwater', name: 'Storm Drainage Infrastructure', qty: areaSF, unit: 'SF', unitCost: 3, total: drainCost, note: 'pipes and inlets' });
+        }
+
+        // Recalculate totals after validation
+        items.forEach(i => { i.total = i.qty * i.unitCost; });
+
         const byCategory = {};
         items.forEach(i => {
           if (!byCategory[i.category]) byCategory[i.category] = [];
@@ -612,7 +682,7 @@ Keep notes under 5 words. Return ONLY the JSON array, no markdown.`;
         const confidenceLow = Math.round(grandTotal * 0.85);
         const confidenceHigh = Math.round(grandTotal * 1.15);
 
-        console.log('[AVA Cost] Vision estimate:', this.formatCurrency(grandTotal), `±15% (${items.length} line items)`);
+        console.log('[AVA Cost] Vision estimate:', this.formatCurrency(grandTotal), `±15% (${items.length} line items, ${Object.keys(byCategory).length} categories)`);
         return { items, byCategory, constructionTotal, softCosts, grandTotal, confidenceLow, confidenceHigh, areaSF, siteId, visionBased: true };
       } catch (e) {
         console.warn('[AVA Cost] Vision analysis failed:', e.message);
