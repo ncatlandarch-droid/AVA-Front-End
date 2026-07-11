@@ -1033,21 +1033,29 @@ function _updateDesignPalette() {
 }
 
 async function _updateCostEstimate() {
-  if (typeof COST_ENGINE === 'undefined') return;
+  if (typeof COST_ENGINE === 'undefined') { console.log('[AVA Cost] COST_ENGINE not loaded'); return; }
 
   // Use vision-based analysis if we have a generated image
   let est = null;
+  console.log('[AVA Cost] Starting estimate. Has image:', !!state.generatedImageBase64, 'Has analyzeImage:', !!COST_ENGINE.analyzeImage);
+  
   if (state.generatedImageBase64 && COST_ENGINE.analyzeImage) {
     try {
+      console.log('[AVA Cost] Calling vision analysis... (image size:', Math.round(state.generatedImageBase64.length / 1024), 'KB)');
       est = await COST_ENGINE.analyzeImage(state.generatedImageBase64, state.activeSite);
-      if (est) console.log('[AVA Cost] Vision-based estimate:', COST_ENGINE.formatCurrency(est.grandTotal));
+      if (est) {
+        console.log('[AVA Cost] ✅ Vision-based estimate:', COST_ENGINE.formatCurrency(est.grandTotal), `(${est.items.length} items)`);
+      } else {
+        console.warn('[AVA Cost] ⚠️ Vision analysis returned null');
+      }
     } catch (e) {
-      console.warn('[AVA Cost] Vision analysis failed, falling back to text:', e.message);
+      console.error('[AVA Cost] ❌ Vision analysis threw error:', e.message, e);
     }
   }
 
   // Fallback to text-based estimation
   if (!est && state.cumulativePrompts.length) {
+    console.log('[AVA Cost] Falling back to text-based estimation');
     est = COST_ENGINE.estimate(state.activeSite, state.cumulativePrompts);
   }
 
@@ -1061,6 +1069,7 @@ async function _updateCostEstimate() {
     badgeTotal.textContent = COST_ENGINE.formatCurrency(est.grandTotal);
     badge.style.display = 'flex';
     if (costBtn) costBtn.style.display = '';
+    console.log('[AVA Cost] Badge updated to:', COST_ENGINE.formatCurrency(est.grandTotal), est.visionBased ? '(VISION)' : '(TEXT)');
   } else {
     badge.style.display = 'none';
     if (costBtn) costBtn.style.display = 'none';
