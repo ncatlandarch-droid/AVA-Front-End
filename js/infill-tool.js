@@ -101,34 +101,45 @@ const INFILL_TOOL = (() => {
     return { offsetX: touch.clientX - rect.left, offsetY: touch.clientY - rect.top };
   }
 
+  let lastX = 0, lastY = 0;
+
   function _startPaint(e) {
     if (!active) return;
     painting = true;
+    lastX = e.offsetX;
+    lastY = e.offsetY;
     // Save current state for undo
     strokes.push(canvas.toDataURL());
-    _drawDot(e.offsetX, e.offsetY);
+    // Start a new path for this stroke
+    ctx.beginPath();
+    ctx.moveTo(lastX, lastY);
+    // Draw a dot at the start point
+    ctx.lineTo(lastX + 0.1, lastY + 0.1);
+    ctx.strokeStyle = 'rgba(255, 193, 7, 0.25)';
+    ctx.lineWidth = brushSize;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.stroke();
   }
 
   function _paint(e) {
     if (!active || !painting) return;
-    _drawDot(e.offsetX, e.offsetY);
+    ctx.beginPath();
+    ctx.moveTo(lastX, lastY);
+    ctx.lineTo(e.offsetX, e.offsetY);
+    ctx.strokeStyle = 'rgba(255, 193, 7, 0.25)';
+    ctx.lineWidth = brushSize;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.stroke();
+    lastX = e.offsetX;
+    lastY = e.offsetY;
   }
 
   function _stopPaint() {
     painting = false;
-  }
-
-  function _drawDot(x, y) {
-    if (!ctx) return;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = 'rgba(255, 193, 7, 0.45)'; // Gold highlight
-    ctx.beginPath();
-    ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
-    ctx.fill();
-    // White border for visibility
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
   }
 
   // ── Brush Size ──
