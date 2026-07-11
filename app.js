@@ -29,13 +29,9 @@ let state = {
 // ========== INIT ==========
 document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
-  // Force-clear any cached model that doesn't support image generation
-  const cachedModel = localStorage.getItem('ava_gemini_model');
-  const validImageModels = ['gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
-  if (cachedModel && !validImageModels.includes(cachedModel)) {
-    localStorage.removeItem('ava_gemini_model');
-    state.geminiModel = 'gemini-2.5-flash-image';
-  }
+  // Always start fresh — force cascade to try pro model first
+  localStorage.removeItem('ava_gemini_model');
+  state.geminiModel = 'gemini-3-pro-image';
   buildSitesList();
 
   // GALLERY.init() is called by community.js AFTER Firebase auth is confirmed.
