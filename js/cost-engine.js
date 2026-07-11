@@ -439,7 +439,7 @@ Keep notes under 5 words. Return ONLY the JSON array.`;
           { inlineData: { mimeType: 'image/png', data: imageBase64 } }
         ]
       }],
-      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 }
+      generationConfig: { maxOutputTokens: 8192 }
     };
 
     const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
@@ -471,43 +471,64 @@ Keep notes under 5 words. Return ONLY the JSON array.`;
 
         console.log('[AVA Cost] Vision analysis raw (full):', text);
 
-        // Parse the JSON response — try multiple strategies
+        // Parse the JSON response — ultra-robust with verbose errors
         let rawItems;
-        const tryParse = (str) => {
-          try { return JSON.parse(str); } catch { return null; }
-        };
-
+        
         // Strategy 1: Direct parse
-        rawItems = tryParse(text);
+        try {
+          rawItems = JSON.parse(text);
+        } catch (e1) {
+          console.log('[AVA Cost] Strategy 1 failed:', e1.message);
+        }
 
-        // Strategy 2: Extract JSON array
+        // Strategy 2: Extract and clean JSON array
         if (!rawItems) {
-          const m = text.match(/\[[\s\S]*\]/);
-          if (m) rawItems = tryParse(m[0]);
+          try {
+            let cleaned = text;
+            // Remove markdown code fences
+            cleaned = cleaned.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
+            // Replace literal newlines inside strings  
+            cleaned = cleaned.replace(/\n/g, ' ').replace(/\r/g, '');
+            // Extract array
+            const m = cleaned.match(/\[[\s\S]*\]/);
+            if (m) {
+              let arr = m[0];
+              // Fix trailing commas
+              arr = arr.replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
+              rawItems = JSON.parse(arr);
+              console.log('[AVA Cost] Strategy 2 succeeded');
+            }
+          } catch (e2) {
+            console.log('[AVA Cost] Strategy 2 failed:', e2.message);
+          }
         }
 
-        // Strategy 3: Repair truncated JSON (response cut off mid-array)
+        // Strategy 3: Repair truncated JSON
         if (!rawItems && text.includes('[')) {
-          let repaired = text.trim();
-          // Remove markdown wrapping
-          repaired = repaired.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
-          // Find the array start
-          const arrStart = repaired.indexOf('[');
-          repaired = repaired.substring(arrStart);
-          // Remove trailing comma
-          repaired = repaired.replace(/,\s*$/, '');
-          // Close any open object/array
-          const openBraces = (repaired.match(/{/g) || []).length;
-          const closeBraces = (repaired.match(/}/g) || []).length;
-          for (let i = 0; i < openBraces - closeBraces; i++) repaired += '}';
-          if (!repaired.endsWith(']')) repaired += ']';
-          // Clean trailing commas before brackets
-          repaired = repaired.replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
-          rawItems = tryParse(repaired);
-          if (rawItems) console.log('[AVA Cost] Repaired truncated JSON successfully');
+          try {
+            let repaired = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
+            repaired = repaired.replace(/\n/g, ' ').replace(/\r/g, '');
+            const arrStart = repaired.indexOf('[');
+            repaired = repaired.substring(arrStart);
+            // Remove incomplete last item (truncated mid-value)
+            repaired = repaired.replace(/,\s*\{[^}]*$/, '');
+            // Also handle truncated strings
+            repaired = repaired.replace(/,\s*"[^"]*$/, '');
+            // Remove trailing comma
+            repaired = repaired.replace(/,\s*$/, '');
+            // Close brackets
+            if (!repaired.includes(']')) repaired += ']';
+            // Fix trailing commas
+            repaired = repaired.replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
+            console.log('[AVA Cost] Strategy 3 attempting:', repaired.substring(0, 200));
+            rawItems = JSON.parse(repaired);
+            console.log('[AVA Cost] Strategy 3 succeeded (repaired truncated JSON)');
+          } catch (e3) {
+            console.log('[AVA Cost] Strategy 3 failed:', e3.message);
+          }
         }
 
-        if (!rawItems) { console.warn('[AVA Cost] Could not parse JSON:', text.substring(0, 100)); continue; }
+        if (!rawItems) { console.warn('[AVA Cost] All strategies failed. Raw text:', text); continue; }
 
         if (!Array.isArray(rawItems) || !rawItems.length) continue;
 
