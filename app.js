@@ -1161,7 +1161,7 @@ function addTypingIndicator() {
   const container = document.getElementById('avaChatMessages');
   const div = document.createElement('div');
   div.className = 'chat-msg ava';
-  div.innerHTML = 'â³ Generating design...';
+  div.innerHTML = '&#9203; Generating design...';
   div.id = 'typingIndicator';
   container.appendChild(div);
   container.scrollTop = container.scrollHeight;
@@ -1498,7 +1498,7 @@ function _legacyRenderCommunityGallery(designs) {
     const promptList = prompts.length > 0
       ? prompts.map(p => `<li>${escapeHTML(p.substring(0, 120))}</li>`).join('')
       : `<li>${escapeHTML((d.prompt || 'No prompt recorded').substring(0, 200))}</li>`;
-    const tierEmoji = { platinum: '🏆', gold: '🥇', silver: '🥈', certified: 'âœ…' }[d.tier] || '';
+    const tierEmoji = { platinum: '&#127942;', gold: '&#129351;', silver: '&#129352;', certified: '&#9989;' }[d.tier] || '';
     return `
     <div class="community-card">
       <img src="${d.imageUrl}" alt="Design" loading="lazy" onerror="this.style.display='none'">
@@ -1507,14 +1507,14 @@ function _legacyRenderCommunityGallery(designs) {
           <span class="community-card-author">${escapeHTML(d.authorName || 'AVA Designer')}</span>
           <span class="community-card-site">${escapeHTML(siteName)}</span>
         </div>
-        <div class="community-card-score">${tierEmoji} ${d.tier || ''} Â· ${d.sitesScore || 0}/200 pts</div>
+        <div class="community-card-score">${tierEmoji} ${d.tier || ''} &middot; ${d.sitesScore || 0}/200 pts</div>
         <div class="community-card-prompts">
           <div class="prompts-label">Design Elements:</div>
           <ul>${promptList}</ul>
         </div>
         <div class="community-card-actions">
-          <button class="community-vote-btn" onclick="event.stopPropagation();COMMUNITY.vote('designs','${d.id}');this.textContent='â¤️ '+(${(d.votes||0)}+1)">
-            â¤️ ${d.votes || 0}
+          <button class="community-vote-btn" onclick="event.stopPropagation();COMMUNITY.vote('designs','${d.id}');this.textContent='&#10084;&#65039; '+(${(d.votes||0)}+1)">
+            &#10084;&#65039; ${d.votes || 0}
           </button>
           <span class="community-card-date">${d.createdAt?.toDate ? d.createdAt.toDate().toLocaleDateString() : ''}</span>
         </div>
