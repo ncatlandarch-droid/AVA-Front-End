@@ -480,18 +480,35 @@ IMPORTANT:
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
         if (!text) continue;
 
-        console.log('[AVA Cost] Vision analysis raw:', text.substring(0, 300));
+        console.log('[AVA Cost] Vision analysis raw (full):', text);
 
-        // Parse the JSON response
+        // Parse the JSON response — try multiple strategies
         let rawItems;
         try {
+          // Strategy 1: Direct parse
           rawItems = JSON.parse(text);
-        } catch (parseErr) {
-          // Try to extract JSON from markdown code block
-          const jsonMatch = text.match(/\[[\s\S]*\]/);
-          if (jsonMatch) rawItems = JSON.parse(jsonMatch[0]);
-          else { console.warn('[AVA Cost] Could not parse JSON'); continue; }
+        } catch (e1) {
+          try {
+            // Strategy 2: Extract JSON array from text
+            const jsonMatch = text.match(/\[[\s\S]*\]/);
+            if (jsonMatch) {
+              rawItems = JSON.parse(jsonMatch[0]);
+            }
+          } catch (e2) {
+            try {
+              // Strategy 3: Clean up common issues (trailing commas, etc)
+              const cleaned = text
+                .replace(/```json\s*/g, '').replace(/```\s*/g, '')
+                .replace(/,\s*]/g, ']').replace(/,\s*}/g, '}')
+                .trim();
+              const jsonMatch2 = cleaned.match(/\[[\s\S]*\]/);
+              if (jsonMatch2) rawItems = JSON.parse(jsonMatch2[0]);
+            } catch (e3) {
+              console.error('[AVA Cost] All JSON parse strategies failed:', e3.message);
+            }
+          }
         }
+        if (!rawItems) { console.warn('[AVA Cost] Could not parse JSON from response'); continue; }
 
         if (!Array.isArray(rawItems) || !rawItems.length) continue;
 

@@ -1033,47 +1033,66 @@ function _updateDesignPalette() {
 }
 
 async function _updateCostEstimate() {
-  if (typeof COST_ENGINE === 'undefined') { console.log('[AVA Cost] COST_ENGINE not loaded'); return; }
+  if (typeof COST_ENGINE === 'undefined') return;
 
-  // Use vision-based analysis if we have a generated image
-  let est = null;
-  console.log('[AVA Cost] Starting estimate. Has image:', !!state.generatedImageBase64, 'Has analyzeImage:', !!COST_ENGINE.analyzeImage);
-  
-  if (state.generatedImageBase64 && COST_ENGINE.analyzeImage) {
-    try {
-      console.log('[AVA Cost] Calling vision analysis... (image size:', Math.round(state.generatedImageBase64.length / 1024), 'KB)');
-      est = await COST_ENGINE.analyzeImage(state.generatedImageBase64, state.activeSite);
-      if (est) {
-        console.log('[AVA Cost] ✅ Vision-based estimate:', COST_ENGINE.formatCurrency(est.grandTotal), `(${est.items.length} items)`);
-      } else {
-        console.warn('[AVA Cost] ⚠️ Vision analysis returned null');
-      }
-    } catch (e) {
-      console.error('[AVA Cost] ❌ Vision analysis threw error:', e.message, e);
+  // Show text-based estimate immediately (fast)
+  if (state.cumulativePrompts.length) {
+    const quickEst = COST_ENGINE.estimate(state.activeSite, state.cumulativePrompts);
+    if (quickEst) {
+      state.currentCostEstimate = quickEst;
+      const badge = document.getElementById('costBadge');
+      const badgeTotal = document.getElementById('costBadgeTotal');
+      const costBtn = document.getElementById('btnCostEstimate');
+      badgeTotal.textContent = COST_ENGINE.formatCurrency(quickEst.grandTotal);
+      badge.style.display = 'flex';
+      if (costBtn) costBtn.style.display = '';
     }
   }
 
-  // Fallback to text-based estimation
-  if (!est && state.cumulativePrompts.length) {
-    console.log('[AVA Cost] Falling back to text-based estimation');
-    est = COST_ENGINE.estimate(state.activeSite, state.cumulativePrompts);
+  // Then run vision analysis in background (delayed so it never interferes)
+  if (state.generatedImageBase64 && COST_ENGINE.analyzeImage) {
+    setTimeout(async () => {
+      try {
+        // Downscale image to reduce payload size
+        const smallBase64 = await _downscaleForCost(state.generatedImageBase64);
+        console.log('[AVA Cost] Vision analysis starting (downscaled to', Math.round(smallBase64.length / 1024), 'KB)');
+        
+        const est = await COST_ENGINE.analyzeImage(smallBase64, state.activeSite);
+        if (est) {
+          state.currentCostEstimate = est;
+          const badge = document.getElementById('costBadge');
+          const badgeTotal = document.getElementById('costBadgeTotal');
+          badgeTotal.textContent = COST_ENGINE.formatCurrency(est.grandTotal);
+          badge.style.display = 'flex';
+          console.log('[AVA Cost] ✅ Vision estimate:', COST_ENGINE.formatCurrency(est.grandTotal), `(${est.items.length} items)`);
+        } else {
+          console.warn('[AVA Cost] Vision returned null, keeping text estimate');
+        }
+      } catch (e) {
+        console.warn('[AVA Cost] Vision failed, keeping text estimate:', e.message);
+      }
+    }, 2000); // 2 second delay — never interferes with design generation
   }
+}
 
-  state.currentCostEstimate = est;
-
-  const badge     = document.getElementById('costBadge');
-  const badgeTotal = document.getElementById('costBadgeTotal');
-  const costBtn   = document.getElementById('btnCostEstimate');
-
-  if (est) {
-    badgeTotal.textContent = COST_ENGINE.formatCurrency(est.grandTotal);
-    badge.style.display = 'flex';
-    if (costBtn) costBtn.style.display = '';
-    console.log('[AVA Cost] Badge updated to:', COST_ENGINE.formatCurrency(est.grandTotal), est.visionBased ? '(VISION)' : '(TEXT)');
-  } else {
-    badge.style.display = 'none';
-    if (costBtn) costBtn.style.display = 'none';
-  }
+// Downscale image to 512px for cost analysis (reduces payload from ~500KB to ~50KB)
+function _downscaleForCost(base64) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 512;
+      const scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight, 1);
+      const w = Math.round(img.naturalWidth * scale);
+      const h = Math.round(img.naturalHeight * scale);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const cx = c.getContext('2d');
+      cx.drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL('image/jpeg', 0.7).split(',')[1]);
+    };
+    img.onerror = () => resolve(base64); // fallback to original
+    img.src = `data:image/png;base64,${base64}`;
+  });
 }
 
 const CATEGORY_ICONS = {
