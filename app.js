@@ -997,23 +997,29 @@ function displayGeneratedImage(base64) {
   document.getElementById('canvasActions').style.display = 'flex';
   document.getElementById('generatedOverlay').style.clipPath = 'inset(0 0 0 50%)';
   document.getElementById('sliderHandle').style.left = '50%';
-  // Cost badge - show button only, no auto-analysis
+  // Auto cost analysis — separate API key, no rate limit competition
   const costBtn = document.getElementById('btnCostEstimate');
   if (costBtn) costBtn.style.display = '';
-  // Reset cost badge to prompt user
   const costBadge = document.getElementById('costBadge');
   const costBadgeTotal = document.getElementById('costBadgeTotal');
   if (costBadge) {
-    // If we have a cached result for this image, show it
     const hash = _imageHash(base64);
     if (hash && _visionCostCache.has(hash)) {
+      // Cached — instant restore
       const cached = _visionCostCache.get(hash);
       state.currentCostEstimate = cached;
       costBadgeTotal.textContent = COST_ENGINE.formatCurrency(cached.grandTotal);
       costBadge.style.display = 'flex';
     } else {
+      // Show "Analyzing..." and auto-fire vision analysis
       state.currentCostEstimate = null;
-      costBadge.style.display = 'none';
+      costBadge.style.display = 'flex';
+      costBadgeTotal.innerHTML = '<span style="opacity:0.7;font-size:0.8em">Analyzing...</span>';
+      
+      // 3 second delay — just enough for image to render, separate API key = no competition
+      const capturedHash = hash;
+      const capturedBase64 = base64;
+      setTimeout(() => _runOnDemandCostAnalysis(capturedBase64, capturedHash), 3000);
     }
   }
   _updateDesignPalette();
