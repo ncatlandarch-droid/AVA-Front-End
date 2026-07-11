@@ -1056,51 +1056,83 @@ async function _updateCostEstimate() {
     return;
   }
 
-  // Show text-based estimate immediately (fast)
+  // Show badge in "analyzing" state immediately
+  const badge = document.getElementById('costBadge');
+  const badgeTotal = document.getElementById('costBadgeTotal');
+  const costBtn = document.getElementById('btnCostEstimate');
+  badge.style.display = 'flex';
+  if (costBtn) costBtn.style.display = '';
+
+  // Show quick text-based estimate while we wait
   if (state.cumulativePrompts.length) {
     const quickEst = COST_ENGINE.estimate(state.activeSite, state.cumulativePrompts);
     if (quickEst) {
       state.currentCostEstimate = quickEst;
-      const badge = document.getElementById('costBadge');
-      const badgeTotal = document.getElementById('costBadgeTotal');
-      const costBtn = document.getElementById('btnCostEstimate');
       badgeTotal.textContent = COST_ENGINE.formatCurrency(quickEst.grandTotal);
-      badge.style.display = 'flex';
-      if (costBtn) costBtn.style.display = '';
     }
   }
 
-  // Then run vision analysis in background (delayed so it never interferes)
+  // Show "Analyzing..." indicator
+  badgeTotal.innerHTML = `<span style="opacity:0.7;font-size:0.8em">Analyzing...</span>`;
+
+  // Queue vision analysis — completely separated from image generation
+  // Uses its own model (gemini-2.0-flash) and retries independently
   if (state.generatedImageBase64 && COST_ENGINE.analyzeImage) {
     const capturedHash = imgHash;
     const capturedBase64 = state.generatedImageBase64;
-    setTimeout(async () => {
-      try {
-        // Downscale image to reduce payload size
-        const smallBase64 = await _downscaleForCost(capturedBase64);
-        console.log('[AVA Cost] Vision analysis starting (downscaled to', Math.round(smallBase64.length / 1024), 'KB)');
-        
-        const est = await COST_ENGINE.analyzeImage(smallBase64, state.activeSite);
-        if (est) {
-          // Cache the result
-          _visionCostCache.set(capturedHash, est);
-          
-          // Only update UI if we're still on the same image
-          if (_imageHash(state.generatedImageBase64) === capturedHash) {
-            state.currentCostEstimate = est;
-            const badge = document.getElementById('costBadge');
-            const badgeTotal = document.getElementById('costBadgeTotal');
-            badgeTotal.textContent = COST_ENGINE.formatCurrency(est.grandTotal);
-            badge.style.display = 'flex';
-            console.log('[AVA Cost] ✅ Vision estimate:', COST_ENGINE.formatCurrency(est.grandTotal), `(${est.items.length} items)`);
-          }
-        } else {
-          console.warn('[AVA Cost] Vision returned null, keeping text estimate');
-        }
-      } catch (e) {
-        console.warn('[AVA Cost] Vision failed, keeping text estimate:', e.message);
+    
+    // Wait 15 seconds to let image generation fully settle
+    setTimeout(() => _runVisionCostAnalysis(capturedBase64, capturedHash, 0), 15000);
+  }
+}
+
+// Separate async function for vision cost — retries independently
+async function _runVisionCostAnalysis(base64, hash, attempt) {
+  const MAX_RETRIES = 3;
+  const RETRY_DELAYS = [15000, 30000, 60000]; // 15s, 30s, 60s backoff
+  
+  try {
+    const smallBase64 = await _downscaleForCost(base64);
+    console.log(`[AVA Cost] Vision analysis attempt ${attempt + 1}/${MAX_RETRIES + 1} (${Math.round(smallBase64.length / 1024)} KB)`);
+    
+    const est = await COST_ENGINE.analyzeImage(smallBase64, state.activeSite);
+    if (est) {
+      // Cache the result
+      _visionCostCache.set(hash, est);
+      
+      // Only update UI if we're still on the same image
+      if (_imageHash(state.generatedImageBase64) === hash) {
+        state.currentCostEstimate = est;
+        const badgeTotal = document.getElementById('costBadgeTotal');
+        badgeTotal.textContent = COST_ENGINE.formatCurrency(est.grandTotal);
+        console.log('[AVA Cost] ✅ Vision estimate:', COST_ENGINE.formatCurrency(est.grandTotal), `(${est.items.length} items)`);
       }
-    }, 8000); // 8 second delay — image generation completes first
+      return; // Success!
+    }
+    throw new Error('Vision returned null');
+  } catch (e) {
+    console.warn(`[AVA Cost] Attempt ${attempt + 1} failed:`, e.message);
+    
+    // Retry with backoff
+    if (attempt < MAX_RETRIES) {
+      const delay = RETRY_DELAYS[attempt] || 60000;
+      console.log(`[AVA Cost] Retrying in ${delay / 1000}s...`);
+      
+      // Update badge to show retry status
+      if (_imageHash(state.generatedImageBase64) === hash) {
+        const badgeTotal = document.getElementById('costBadgeTotal');
+        badgeTotal.innerHTML = `<span style="opacity:0.7;font-size:0.8em">Retry ${attempt + 2}...</span>`;
+      }
+      
+      setTimeout(() => _runVisionCostAnalysis(base64, hash, attempt + 1), delay);
+    } else {
+      // All retries failed — show text-based estimate
+      console.warn('[AVA Cost] All retries exhausted, using text estimate');
+      if (_imageHash(state.generatedImageBase64) === hash && state.currentCostEstimate) {
+        const badgeTotal = document.getElementById('costBadgeTotal');
+        badgeTotal.textContent = COST_ENGINE.formatCurrency(state.currentCostEstimate.grandTotal);
+      }
+    }
   }
 }
 
