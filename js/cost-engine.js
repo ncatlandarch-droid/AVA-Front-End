@@ -477,10 +477,27 @@ Keep notes under 5 words. Return ONLY the JSON array, no markdown.`;
             });
           } else continue;
         }
-        if (!resp.ok) continue;
+        if (!resp.ok) {
+          console.warn('[AVA Cost] Proxy response not OK:', resp.status, resp.statusText);
+          continue;
+        }
         const data = await resp.json();
+        
+        // Log the full response for debugging
+        if (data.error) {
+          console.warn('[AVA Cost] API error:', JSON.stringify(data.error).substring(0, 200));
+          continue;
+        }
+        if (!data.candidates || !data.candidates.length) {
+          console.warn('[AVA Cost] No candidates in response:', JSON.stringify(data).substring(0, 300));
+          continue;
+        }
+        
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (!text) continue;
+        if (!text) {
+          console.warn('[AVA Cost] Empty text in response. Candidate:', JSON.stringify(data.candidates[0]).substring(0, 300));
+          continue;
+        }
 
         console.log('[AVA Cost] Vision analysis raw (full):', text);
 
