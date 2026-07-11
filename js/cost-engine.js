@@ -467,15 +467,26 @@ Keep notes under 5 words. Return ONLY the JSON array, no markdown.`;
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ model, payload, useCostKey: true })
             });
-          } catch (e) { resp = null; }
+            if (!resp.ok) {
+              const errBody = await resp.text().catch(() => '');
+              console.warn('[AVA Cost] Proxy HTTP', resp.status, errBody.substring(0, 200));
+              resp = null;
+            }
+          } catch (e) {
+            console.warn('[AVA Cost] Proxy fetch error:', e.message);
+            resp = null;
+          }
         }
-        if (!resp || !resp.ok) {
+        if (!resp) {
           if (isLocal && state.geminiKey) {
             resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`, {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(payload)
             });
-          } else continue;
+          } else {
+            console.warn('[AVA Cost] No valid response from proxy, skipping model:', model);
+            continue;
+          }
         }
         if (!resp.ok) {
           console.warn('[AVA Cost] Proxy response not OK:', resp.status, resp.statusText);

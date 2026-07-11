@@ -1047,10 +1047,10 @@ function displayGeneratedImage(base64) {
       state.currentCostEstimate = null;
       costBadge.style.display = 'flex';
       costBadgeTotal.innerHTML = '<span style="opacity:0.7;font-size:0.8em">Analyzing...</span>';
-      // Auto-fire with 3s delay — separate API key means no rate competition
+      // Auto-fire with 8s delay — ensures TTS rate limit has fully cooled
       const capturedHash = hash;
       const capturedBase64 = base64;
-      setTimeout(() => _runOnDemandCostAnalysis(capturedBase64, capturedHash), 3000);
+      setTimeout(() => _runOnDemandCostAnalysis(capturedBase64, capturedHash), 8000);
     }
   }
   _updateDesignPalette();
