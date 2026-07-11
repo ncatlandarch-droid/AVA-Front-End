@@ -414,75 +414,59 @@ window.COST_ENGINE = {
     return { items, byCategory, constructionTotal, softCosts, grandTotal, areaSF, siteId };
   },
 
-  // Vision-based cost estimation — analyzes the actual generated image
+  // Vision-based cost estimation — SPLIT ARCHITECTURE
+  // AI → counts elements only | Local database → applies consistent pricing
   async analyzeImage(imageBase64, siteId, designContext) {
     const config = SITE_CONFIGS[siteId];
     if (!config || !imageBase64) return null;
+    if (typeof COST_DB === 'undefined') { console.warn('[AVA Cost] COST_DB not loaded'); return null; }
 
-    const areaSF = (config.metrics?.totalAreaAcres || 1) * 43560;
+    const areaSF = Math.round((config.metrics?.totalAreaAcres || 1) * 43560);
     const siteName = config.name || siteId;
 
-    // Build design context string from prompts + scores
+    // Build design context for AI
     let designInfo = '';
     if (designContext) {
       if (designContext.prompts && designContext.prompts.length) {
-        designInfo += `\nDESIGN ELEMENTS ADDED BY USER (these MUST be included in cost):\n${designContext.prompts.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n`;
+        designInfo += `\nDESIGN ELEMENTS REQUESTED:\n${designContext.prompts.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n`;
       }
       if (designContext.scores && designContext.sections) {
         const scoreLines = designContext.sections
           .map((sec, i) => ({ name: sec.name, pts: designContext.scores[i], max: sec.maxPts }))
           .filter(s => s.pts > 0 && !['Site Context', 'Pre-Design', 'Construction', 'Operations'].includes(s.name))
           .map(s => `- ${s.name}: ${s.pts}/${s.max} pts`);
-        if (scoreLines.length) {
-          designInfo += `\nSITES v2 SCORES (higher score = more elements in that category):\n${scoreLines.join('\n')}\n`;
-        }
+        if (scoreLines.length) designInfo += `\nSITES v2 SCORES:\n${scoreLines.join('\n')}\n`;
       }
     }
 
-    const analysisPrompt = `You are a certified landscape cost estimator. All costs are RS Means 2024 Mid-Atlantic INSTALLED costs (materials + labor + equipment included).
+    // Build the valid IDs list from database
+    const validIds = COST_DB.getItemIds();
 
-Site: "${siteName}", Total Area: ${Math.round(areaSF)} SF.
+    // ── AI PROMPT: COUNT ONLY (no pricing!) ──
+    const analysisPrompt = `You are a landscape element counter. Your ONLY job is to count what you see in this image and what the design list specifies.
+
+Site: "${siteName}", Total Area: ${areaSF} SF.
 ${designInfo}
-CRITICAL: Every design element listed above MUST appear as a line item. Do NOT skip any.
+COUNT every element visible in the image AND mentioned in the design list above.
+For area-based items (pavers, gardens, groundcover), estimate the square footage from the image.
+For unit items (trees, benches, lights), count each one visible.
 
-SCAN THE IMAGE and the design list above. Include ALL of these (check each one):
-1. Paved areas (plazas, walkways, patios) — estimate SF from image
-2. Trees — COUNT EACH VISIBLE TREE (shade, ornamental, evergreen separately)
-3. Shrubs/hedges — count each visible cluster or hedge row
-4. Groundcover, perennials, garden beds — estimate SF of planted area
-5. Benches, chairs, tables, seating — count each piece
-6. Light fixtures (path, bollard, uplights) — count each visible
-7. Bioswales, rain gardens, stormwater — estimate SF
-8. Green/living walls — estimate SF of wall coverage
-9. Green roofs — estimate SF
-10. Signage, wayfinding, interpretive displays — count each
-11. Shade structures (pergolas, trellises, canopies) — count each
-12. Water features (fountains, streams) — count each
-13. Site grading/earthwork — full site area
-14. Demolition of existing — full site area
-15. Irrigation — all planted areas
-16. Electrical/conduit — for all lighting + tech
-17. Mobilization/general conditions — lump sum
+VALID ELEMENT IDS (use ONLY these):
+${validIds.join(', ')}
 
-INSTALLED UNIT COSTS (RS Means 2024, Mid-Atlantic):
-Concrete pavers $22/SF | Permeable pavers $32/SF | Stone walkway $35/SF
-Shade trees 3-4" cal $1,000/EA | Ornamental trees $650/EA | Evergreen $750/EA
-Shrubs 5gal $60/EA | Perennials $12/SF | Groundcover $10/SF | Sod $4/SF
-Bioswale/rain garden $28/SF | Green roof $35/SF | Living wall $120/SF
-Benches $2,500/EA | Tables $3,000/EA | Trash receptacles $1,200/EA
-LED path lights $3,000/EA | Bollard lights $2,000/EA | Uplights $1,000/EA
-Irrigation $3/SF | Site grading $5/SF | Demolition $6/SF
-Pergola/shade $150/SF | Retaining wall $55/SF face | Fencing $40/LF
-Signage/wayfinding $1,500/EA | Interpretive display $3,000/EA
-Soil amendment $2/SF | Mobilization 10% of construction
+RULES:
+- Return 15-25 elements. More is better.
+- Count each tree individually. Count each bench individually.
+- Estimate SF for paved areas, planted areas, and green infrastructure.
+- Include grading and demolition for the full site area (${areaSF} SF).
+- Include irrigation for all planted areas.
+- Include electrical for all lit areas.
+- If the design list mentions an element, INCLUDE IT even if hard to see.
+- ALL quantities must be whole numbers.
+- For mobilization, set qty to 1.
 
-You MUST return 15-20 line items covering ALL 6 categories. Fewer than 15 = FAIL.
-
-Return ONLY a JSON array, no markdown:
-[{"cat":"Hardscape","name":"Concrete Pavers","qty":1200,"unit":"SF","unitCost":22,"note":"main plaza"}]
-
-CATEGORIES: Hardscape, Stormwater, Planting, Structures, Technology, Site Prep
-All quantities must be whole numbers. Notes under 5 words.`;
+Return ONLY a JSON array, no markdown, no explanation:
+[{"id":"concrete-paver","qty":4000},{"id":"shade-tree","qty":12},{"id":"bench","qty":6}]`;
 
     const payload = {
       contents: [{
@@ -491,11 +475,11 @@ All quantities must be whole numbers. Notes under 5 words.`;
           { inlineData: { mimeType: 'image/jpeg', data: imageBase64 } }
         ]
       }],
-      generationConfig: { maxOutputTokens: 4096, temperature: 0 }
+      generationConfig: { maxOutputTokens: 2048, temperature: 0 }
     };
 
     const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-    const models = ['gemini-2.5-pro', 'gemini-2.5-flash'];  // Pro for accuracy, flash as fallback
+    const models = ['gemini-2.5-pro', 'gemini-2.5-flash'];
 
     for (const model of models) {
       try {
@@ -527,173 +511,137 @@ All quantities must be whole numbers. Notes under 5 words.`;
             continue;
           }
         }
-        if (!resp.ok) {
-          console.warn('[AVA Cost] Proxy response not OK:', resp.status, resp.statusText);
-          continue;
-        }
+        if (!resp.ok) { console.warn('[AVA Cost] Response not OK:', resp.status); continue; }
         const data = await resp.json();
-        
-        // Log the full response for debugging
-        if (data.error) {
-          console.warn('[AVA Cost] API error:', JSON.stringify(data.error).substring(0, 200));
-          continue;
-        }
-        if (!data.candidates || !data.candidates.length) {
-          console.warn('[AVA Cost] No candidates in response:', JSON.stringify(data).substring(0, 300));
-          continue;
-        }
-        
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (!text) {
-          console.warn('[AVA Cost] Empty text in response. Candidate:', JSON.stringify(data.candidates[0]).substring(0, 300));
-          continue;
-        }
+        if (data.error) { console.warn('[AVA Cost] API error:', JSON.stringify(data.error).substring(0, 200)); continue; }
+        if (!data.candidates?.length) { console.warn('[AVA Cost] No candidates'); continue; }
 
-        console.log('[AVA Cost] Vision analysis raw (full):', text);
+        const text = data.candidates[0]?.content?.parts?.[0]?.text || '';
+        if (!text) { console.warn('[AVA Cost] Empty response text'); continue; }
 
-        // Parse the JSON response — ultra-robust with verbose errors
-        let rawItems;
-        
-        // Strategy 1: Direct parse
+        console.log('[AVA Cost] AI element counts:', text.substring(0, 300));
+
+        // ── Parse AI counts ──
+        let aiCounts;
         try {
-          rawItems = JSON.parse(text);
+          aiCounts = JSON.parse(text);
         } catch (e1) {
-          console.log('[AVA Cost] Strategy 1 failed:', e1.message);
-        }
-
-        // Strategy 2: Extract and clean JSON array
-        if (!rawItems) {
           try {
-            let cleaned = text;
-            // Remove markdown code fences
-            cleaned = cleaned.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
-            // Replace literal newlines inside strings  
-            cleaned = cleaned.replace(/\n/g, ' ').replace(/\r/g, '');
-            // Extract array
+            let cleaned = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').replace(/\n/g, ' ');
             const m = cleaned.match(/\[[\s\S]*\]/);
             if (m) {
-              let arr = m[0];
-              // Fix trailing commas
-              arr = arr.replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
-              rawItems = JSON.parse(arr);
-              console.log('[AVA Cost] Strategy 2 succeeded');
+              let arr = m[0].replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
+              aiCounts = JSON.parse(arr);
             }
           } catch (e2) {
-            console.log('[AVA Cost] Strategy 2 failed:', e2.message);
+            // Strategy 3: repair truncated
+            try {
+              let repaired = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').replace(/\n/g, ' ');
+              const arrStart = repaired.indexOf('[');
+              repaired = repaired.substring(arrStart);
+              repaired = repaired.replace(/,\s*\{[^}]*$/, '').replace(/,\s*$/, '');
+              if (!repaired.includes(']')) repaired += ']';
+              repaired = repaired.replace(/,\s*]/g, ']');
+              aiCounts = JSON.parse(repaired);
+            } catch (e3) {
+              console.warn('[AVA Cost] All JSON parse strategies failed:', text.substring(0, 200));
+              continue;
+            }
           }
         }
 
-        // Strategy 3: Repair truncated JSON
-        if (!rawItems && text.includes('[')) {
-          try {
-            let repaired = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
-            repaired = repaired.replace(/\n/g, ' ').replace(/\r/g, '');
-            const arrStart = repaired.indexOf('[');
-            repaired = repaired.substring(arrStart);
-            // Remove incomplete last item (truncated mid-value)
-            repaired = repaired.replace(/,\s*\{[^}]*$/, '');
-            // Also handle truncated strings
-            repaired = repaired.replace(/,\s*"[^"]*$/, '');
-            // Remove trailing comma
-            repaired = repaired.replace(/,\s*$/, '');
-            // Close brackets
-            if (!repaired.includes(']')) repaired += ']';
-            // Fix trailing commas
-            repaired = repaired.replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
-            console.log('[AVA Cost] Strategy 3 attempting:', repaired.substring(0, 200));
-            rawItems = JSON.parse(repaired);
-            console.log('[AVA Cost] Strategy 3 succeeded (repaired truncated JSON)');
-          } catch (e3) {
-            console.log('[AVA Cost] Strategy 3 failed:', e3.message);
+        if (!Array.isArray(aiCounts) || !aiCounts.length) continue;
+
+        // ── LOCAL PRICING: Map AI counts → database prices ──
+        const items = [];
+        const usedIds = new Set();
+
+        for (const ai of aiCounts) {
+          const id = ai.id;
+          const qty = Math.max(1, Math.round(ai.qty || 1));
+          const dbItem = COST_DB.getItem(id);
+          
+          if (dbItem) {
+            // Mobilization is special: 10% of construction, calculated later
+            if (id === 'mobilization') {
+              items.push({
+                category: dbItem.cat, name: dbItem.name,
+                qty: 1, unit: 'LS', unitCost: 0, total: 0,
+                note: '10% of construction', _isMobilization: true
+              });
+            } else {
+              items.push({
+                category: dbItem.cat, name: dbItem.name,
+                qty, unit: dbItem.unit, unitCost: dbItem.unitCost,
+                total: qty * dbItem.unitCost,
+                note: ai.note || ''
+              });
+            }
+            usedIds.add(id);
+          } else {
+            console.log('[AVA Cost] Unknown item ID from AI:', id);
           }
         }
-
-        if (!rawItems) { console.warn('[AVA Cost] All strategies failed. Raw text:', text); continue; }
-
-        if (!Array.isArray(rawItems) || !rawItems.length) continue;
-
-        // Build cost estimate from Gemini's structured response
-        const items = rawItems.map(r => ({
-          category: r.cat || 'Other',
-          name: r.name || 'Unknown',
-          qty: Math.max(1, Math.round(r.qty || 1)),
-          unit: r.unit || 'EA',
-          unitCost: Math.round(r.unitCost || 0),
-          total: Math.max(1, Math.round(r.qty || 1)) * Math.round(r.unitCost || 0),
-          note: r.note || ''
-        })).filter(i => i.total > 0);
 
         if (!items.length) continue;
 
-        // ═══════ VALIDATION & BASELINE LAYER ═══════
-        // Enforce realistic minimums based on site area
-        const _has = (cat, nameMatch) => items.some(i => 
-          i.category === cat && i.name.toLowerCase().includes(nameMatch));
-        const _catTotal = (cat) => items.filter(i => i.category === cat).reduce((s, i) => s + i.qty, 0);
-        
-        // — Trees: minimum 1 per 1,500 SF (university campus standard)
-        const treeItems = items.filter(i => i.name.toLowerCase().includes('tree'));
-        const treeCount = treeItems.reduce((s, i) => s + i.qty, 0);
+        // ── VALIDATION & BASELINE LAYER ──
+        const _hasId = (id) => usedIds.has(id);
+        const _addIfMissing = (id, qty) => {
+          if (!_hasId(id)) {
+            const dbItem = COST_DB.getItem(id);
+            if (dbItem) {
+              items.push({
+                category: dbItem.cat, name: dbItem.name,
+                qty, unit: dbItem.unit, unitCost: dbItem.unitCost,
+                total: qty * dbItem.unitCost, note: 'baseline'
+              });
+              usedIds.add(id);
+            }
+          }
+        };
+
+        // Enforce minimum trees (1 per 1,500 SF)
+        const treeIds = ['shade-tree', 'ornamental-tree', 'evergreen-tree', 'large-shade-tree'];
+        const treeCount = items.filter(i => treeIds.some(tid => i.name.toLowerCase().includes(COST_DB.items[tid]?.name?.toLowerCase()?.split(' ')[0] || '___'))).reduce((s, i) => s + i.qty, 0);
         const minTrees = Math.max(4, Math.round(areaSF / 1500));
         if (treeCount < minTrees) {
-          const deficit = minTrees - treeCount;
-          if (treeItems.length) {
-            treeItems[0].qty += deficit;
-            treeItems[0].total = treeItems[0].qty * treeItems[0].unitCost;
-            treeItems[0].note = (treeItems[0].note + ' (adj)').trim();
+          const treeItem = items.find(i => i.name.toLowerCase().includes('shade tree'));
+          if (treeItem) {
+            treeItem.qty = minTrees;
+            treeItem.total = treeItem.qty * treeItem.unitCost;
           } else {
-            items.push({ category: 'Planting', name: 'Shade Trees 3-4" cal', qty: deficit, unit: 'EA', unitCost: 1000, total: deficit * 1000, note: 'campus canopy' });
+            _addIfMissing('shade-tree', minTrees);
           }
-          console.log(`[AVA Cost] Tree count adjusted: ${treeCount} → ${minTrees}`);
+          console.log(`[AVA Cost] Trees adjusted: ${treeCount} → ${minTrees}`);
         }
 
-        // — Shrubs: minimum 1 per 200 SF of planted area (~30% of site)
-        const shrubItems = items.filter(i => i.name.toLowerCase().includes('shrub'));
-        const shrubCount = shrubItems.reduce((s, i) => s + i.qty, 0);
-        const minShrubs = Math.max(20, Math.round((areaSF * 0.3) / 200));
-        if (shrubCount < minShrubs && shrubCount > 0) {
-          shrubItems[0].qty = minShrubs;
-          shrubItems[0].total = shrubItems[0].qty * shrubItems[0].unitCost;
-          console.log(`[AVA Cost] Shrub count adjusted: ${shrubCount} → ${minShrubs}`);
-        }
-
-        // — Lighting: minimum 1 per 800 SF
-        const lightItems = items.filter(i => i.name.toLowerCase().includes('light'));
-        const lightCount = lightItems.reduce((s, i) => s + i.qty, 0);
+        // Minimum lighting (1 per 800 SF)
         const minLights = Math.max(6, Math.round(areaSF / 800));
-        if (lightCount < minLights) {
-          if (lightItems.length) {
-            lightItems[0].qty = minLights;
-            lightItems[0].total = lightItems[0].qty * lightItems[0].unitCost;
-          } else {
-            items.push({ category: 'Technology', name: 'LED Path Lights', qty: minLights, unit: 'EA', unitCost: 3000, total: minLights * 3000, note: 'site lighting' });
-          }
+        const lightCount = items.filter(i => i.name.toLowerCase().includes('light')).reduce((s, i) => s + i.qty, 0);
+        if (lightCount < minLights) _addIfMissing('led-path-light', minLights);
+
+        // Baseline infrastructure
+        _addIfMissing('grading', areaSF);
+        _addIfMissing('demolition', areaSF);
+        _addIfMissing('electrical', areaSF);
+        _addIfMissing('irrigation', Math.round(areaSF * 0.4));
+        _addIfMissing('erosion-control', areaSF);
+
+        // Calculate mobilization as 10% of non-mobilization construction
+        const mobilItem = items.find(i => i._isMobilization);
+        const constructionBeforeMobil = items.filter(i => !i._isMobilization).reduce((s, i) => s + i.total, 0);
+        if (mobilItem) {
+          mobilItem.unitCost = Math.round(constructionBeforeMobil * 0.10);
+          mobilItem.total = mobilItem.unitCost;
+          delete mobilItem._isMobilization;
+        } else {
+          const mobilCost = Math.round(constructionBeforeMobil * 0.10);
+          items.push({ category: 'Site Prep', name: 'Mobilization & General Conditions', qty: 1, unit: 'LS', unitCost: mobilCost, total: mobilCost, note: '10% of construction' });
         }
 
-        // — BASELINE INFRASTRUCTURE (every real project needs these)
-        if (!_has('Site Prep', 'mobil') && !_has('Site Prep', 'general conditions')) {
-          const mobilCost = Math.round(areaSF * 5);  // $5/SF general conditions
-          items.push({ category: 'Site Prep', name: 'Mobilization & General Conditions', qty: 1, unit: 'LS', unitCost: mobilCost, total: mobilCost, note: 'contractor setup' });
-        }
-        if (!_has('Site Prep', 'demol') && !_has('Site Prep', 'removal')) {
-          const demoCost = Math.round(areaSF * 6);  // $6/SF demolition
-          items.push({ category: 'Site Prep', name: 'Demolition & Removal', qty: areaSF, unit: 'SF', unitCost: 6, total: demoCost, note: 'existing conditions' });
-        }
-        if (!_has('Technology', 'electric') && !_has('Technology', 'conduit')) {
-          const elecCost = Math.round(areaSF * 4);  // $4/SF electrical
-          items.push({ category: 'Technology', name: 'Electrical & Conduit', qty: areaSF, unit: 'SF', unitCost: 4, total: elecCost, note: 'power for lights' });
-        }
-        if (!_has('Technology', 'irrig') && !_has('Planting', 'irrig')) {
-          const irrigSF = Math.round(areaSF * 0.4);  // 40% of site irrigated
-          items.push({ category: 'Technology', name: 'Irrigation System', qty: irrigSF, unit: 'SF', unitCost: 3, total: irrigSF * 3, note: 'drip + spray zones' });
-        }
-        if (!_has('Stormwater', 'drainage') && !_has('Stormwater', 'storm')) {
-          const drainCost = Math.round(areaSF * 3);
-          items.push({ category: 'Stormwater', name: 'Storm Drainage Infrastructure', qty: areaSF, unit: 'SF', unitCost: 3, total: drainCost, note: 'pipes and inlets' });
-        }
-
-        // Recalculate totals after validation
-        items.forEach(i => { i.total = i.qty * i.unitCost; });
+        // Recalculate all totals
+        items.forEach(i => { if (!i.note?.includes('10% of')) i.total = i.qty * i.unitCost; });
 
         const byCategory = {};
         items.forEach(i => {
@@ -704,14 +652,14 @@ All quantities must be whole numbers. Notes under 5 words.`;
         const constructionTotal = items.reduce((s, i) => s + i.total, 0);
         const softCosts = Math.round(constructionTotal * SOFT_COST_RATE);
         const grandTotal = constructionTotal + softCosts;
-        // Confidence range: ±15% for vision-based estimates
         const confidenceLow = Math.round(grandTotal * 0.85);
         const confidenceHigh = Math.round(grandTotal * 1.15);
 
-        console.log('[AVA Cost] Vision estimate:', this.formatCurrency(grandTotal), `±15% (${items.length} line items, ${Object.keys(byCategory).length} categories)`);
-        return { items, byCategory, constructionTotal, softCosts, grandTotal, confidenceLow, confidenceHigh, areaSF, siteId, visionBased: true };
+        const regionLabel = COST_DB.regions[COST_DB.activeRegion]?.label || 'Southeast';
+        console.log(`[AVA Cost] ✅ ${regionLabel} estimate: ${this.formatCurrency(grandTotal)} ±15% (${items.length} items, ${Object.keys(byCategory).length} categories)`);
+        return { items, byCategory, constructionTotal, softCosts, grandTotal, confidenceLow, confidenceHigh, areaSF, siteId, region: regionLabel, visionBased: true };
       } catch (e) {
-        console.warn('[AVA Cost] Vision analysis failed:', e.message);
+        console.warn('[AVA Cost] Analysis failed:', e.message);
         continue;
       }
     }
