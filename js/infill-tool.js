@@ -359,15 +359,19 @@ const INFILL_TOOL = (() => {
         console.log('[AVA Infill] Region edit applied with mask compositing');
         if (typeof addChatMessage === 'function') addChatMessage('ava', `&#9989; Region updated! ${result.text || ''}`, true);
 
-        // Update cost estimate
-        if (typeof _updateCostEstimate === 'function') _updateCostEstimate();
-
-        // Add infill prompt to cumulative prompts for cost tracking
-        if (state.cumulativePrompts) state.cumulativePrompts += ' | ' + prompt;
-
-        // Deactivate infill mode
+        // Deactivate infill mode FIRST (before cost update can fail)
         deactivate();
         if (promptEl) promptEl.value = '';
+
+        // Update cost estimate (non-critical — don't let it break the flow)
+        try {
+          if (Array.isArray(state.cumulativePrompts)) {
+            state.cumulativePrompts.push(prompt);
+          }
+          if (typeof _updateCostEstimate === 'function') _updateCostEstimate();
+        } catch (costErr) {
+          console.warn('[AVA Infill] Cost update skipped:', costErr.message);
+        }
       } else {
         console.warn('[AVA Infill] No image returned');
         if (typeof addChatMessage === 'function') addChatMessage('ava', '&#9888; Could not generate the edit. Try a different description.', true);
