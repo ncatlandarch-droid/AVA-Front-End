@@ -14,7 +14,7 @@ let state = {
   gmapsKey:     localStorage.getItem('ava_gmaps_key')      || '',
   cesiumToken:  localStorage.getItem('ava_cesium_token')   || '',
   geminiKey:  localStorage.getItem('ava_gemini_key') || '',
-  geminiModel: localStorage.getItem('ava_gemini_model') || 'gemini-2.5-pro-preview-06-05',
+  geminiModel: localStorage.getItem('ava_gemini_model') || 'gemini-2.5-flash-image',
   firebaseConfig: null,
   currentScore: 0, sectionScores: [0,0,0,0,0,0,0,0,0,0], currentTier: 'none',
   currentPrompt: '', generatedImageBase64: null, generatedImageMimeType: 'image/png',
@@ -29,6 +29,12 @@ let state = {
 // ========== INIT ==========
 document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
+  // Force-clear any cached model that doesn't support image generation
+  const cachedModel = localStorage.getItem('ava_gemini_model');
+  if (cachedModel && !cachedModel.includes('flash-image')) {
+    localStorage.removeItem('ava_gemini_model');
+    state.geminiModel = 'gemini-2.5-flash-image';
+  }
   buildSitesList();
 
   // GALLERY.init() is called by community.js AFTER Firebase auth is confirmed.
