@@ -2,7 +2,7 @@
    Parses cumulative design prompts, matches known materials / plants / finishes,
    estimates quantities from site area, and produces a categorized breakdown. */
 
-const COST_DB = [
+const _LEGACY_COST_DB = [
   // ── HARDSCAPE ──
   { id:'permeable-pavers', cat:'Hardscape',
     name:'Permeable Pavers',
@@ -374,7 +374,7 @@ function _smartQty(item, areaSF, fullText) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 window.COST_ENGINE = {
-  COST_DB,
+  COST_DB: _LEGACY_COST_DB,
 
   estimate(siteId, prompts) {
     const config = SITE_CONFIGS[siteId];
@@ -384,7 +384,7 @@ window.COST_ENGINE = {
     const fullText = prompts.join(' ').toLowerCase();
     const items    = [];
 
-    COST_DB.forEach(item => {
+    _LEGACY_COST_DB.forEach(item => {
       const qty = _smartQty(item, areaSF, fullText);
       if (qty === null) return; // keyword not found
       const unitCost = Math.round((item.low + item.high) / 2);
