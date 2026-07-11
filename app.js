@@ -102,6 +102,12 @@ function switchView(view) {
   }
 }
 
+// ========== BUILD SITES LIST (handled by gallery-panel.js) ==========
+function buildSitesList() {
+  // Sites list rendering is handled by GALLERY.init() and the Projects tab.
+  // This stub prevents ReferenceError during init.
+}
+
 // ========== CANVAS / MAP INIT ==========
 async function initGeoMap() {
   if (!window.GEO) return;
