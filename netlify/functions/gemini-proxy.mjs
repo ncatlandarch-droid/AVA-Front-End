@@ -1,6 +1,5 @@
 // Netlify Function: Proxy Gemini API calls with server-side API key
 export default async (request) => {
-  // Only allow POST
   if (request.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405, headers: { 'Content-Type': 'application/json' }
@@ -9,34 +8,52 @@ export default async (request) => {
 
   try {
     const body = await request.json();
-
-    // Support separate API key for cost analysis to avoid rate limit competition
+    const model = body.model || 'gemini-2.5-flash';
     const useCostKey = body.useCostKey === true;
-    const GEMINI_KEY = useCostKey
-      ? (Netlify.env.get('GEMINI_COST_API_KEY') || Netlify.env.get('GEMINI_API_KEY'))
-      : Netlify.env.get('GEMINI_API_KEY');
 
-    if (!GEMINI_KEY) {
-      return new Response(JSON.stringify({ error: 'API key not configured' }), {
+    // Build list of keys to try
+    const keys = [];
+    if (useCostKey) {
+      const costKey = Netlify.env.get('GEMINI_COST_API_KEY');
+      if (costKey) keys.push(costKey);
+    }
+    const mainKey = Netlify.env.get('GEMINI_API_KEY');
+    if (mainKey) keys.push(mainKey);
+
+    if (!keys.length) {
+      return new Response(JSON.stringify({ error: 'No API key configured' }), {
         status: 500, headers: { 'Content-Type': 'application/json' }
       });
     }
 
-    const model = body.model || 'gemini-2.5-flash';
-    
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`;
-    
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body.payload)
-    });
+    // Try each key — if cost key fails, fallback to main key
+    let lastError = null;
+    for (const key of keys) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body.payload)
+        });
 
-    const data = await resp.json();
-    
-    return new Response(JSON.stringify(data), {
-      status: resp.status,
-      headers: { 'Content-Type': 'application/json' }
+        if (resp.ok) {
+          const data = await resp.json();
+          return new Response(JSON.stringify(data), {
+            status: 200, headers: { 'Content-Type': 'application/json' }
+          });
+        }
+        
+        // If rate-limited or error, try next key
+        lastError = `${resp.status} ${resp.statusText}`;
+        console.log(`[gemini-proxy] Key failed (${resp.status}), trying next...`);
+      } catch (e) {
+        lastError = e.message;
+      }
+    }
+
+    return new Response(JSON.stringify({ error: `All keys failed: ${lastError}` }), {
+      status: 502, headers: { 'Content-Type': 'application/json' }
     });
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message }), {

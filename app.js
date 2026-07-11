@@ -26,6 +26,37 @@ let state = {
   seasonalImages: {}       // P1: cached seasonal images { spring, summer, fall, winter }
 };
 
+// ========== DEBUG LOG CAPTURE ==========
+// Captures console errors/warnings for easy sharing (Ctrl+Shift+D to copy)
+const _debugLog = [];
+const _maxDebugEntries = 100;
+const _origConsole = { log: console.log, warn: console.warn, error: console.error };
+
+['log', 'warn', 'error'].forEach(level => {
+  console[level] = (...args) => {
+    _origConsole[level](...args);
+    const msg = args.map(a => typeof a === 'object' ? JSON.stringify(a, null, 0) : String(a)).join(' ');
+    // Only capture AVA-related logs
+    if (msg.includes('[AVA') || msg.includes('[Think') || level !== 'log') {
+      _debugLog.push({ t: new Date().toISOString().slice(11,19), l: level[0].toUpperCase(), m: msg.substring(0, 300) });
+      if (_debugLog.length > _maxDebugEntries) _debugLog.shift();
+    }
+  };
+});
+
+window.copyDebugLog = function() {
+  const header = `AVA Debug Log — ${new Date().toISOString()}\nModel: ${state.geminiModel}\nSite: ${state.activeSite || 'none'}\nScore: ${state.currentScore}/200 (${state.currentTier})\n${'─'.repeat(60)}\n`;
+  const lines = _debugLog.map(e => `[${e.t}] ${e.l} ${e.m}`).join('\n');
+  navigator.clipboard.writeText(header + lines).then(() => {
+    if (typeof showToast === 'function') showToast('Debug log copied to clipboard!', 'success');
+  });
+};
+
+// Ctrl+Shift+D shortcut
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.shiftKey && e.key === 'D') { e.preventDefault(); window.copyDebugLog(); }
+});
+
 // ========== INIT ==========
 document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
@@ -997,7 +1028,7 @@ function displayGeneratedImage(base64) {
   document.getElementById('canvasActions').style.display = 'flex';
   document.getElementById('generatedOverlay').style.clipPath = 'inset(0 0 0 50%)';
   document.getElementById('sliderHandle').style.left = '50%';
-  // Auto cost analysis — separate API key, no rate limit competition
+  // Cost: on-demand via button, cached results show instantly
   const costBtn = document.getElementById('btnCostEstimate');
   if (costBtn) costBtn.style.display = '';
   const costBadge = document.getElementById('costBadge');
@@ -1005,21 +1036,13 @@ function displayGeneratedImage(base64) {
   if (costBadge) {
     const hash = _imageHash(base64);
     if (hash && _visionCostCache.has(hash)) {
-      // Cached — instant restore
       const cached = _visionCostCache.get(hash);
       state.currentCostEstimate = cached;
       costBadgeTotal.textContent = COST_ENGINE.formatCurrency(cached.grandTotal);
       costBadge.style.display = 'flex';
     } else {
-      // Show "Analyzing..." and auto-fire vision analysis
       state.currentCostEstimate = null;
-      costBadge.style.display = 'flex';
-      costBadgeTotal.innerHTML = '<span style="opacity:0.7;font-size:0.8em">Analyzing...</span>';
-      
-      // 3 second delay — just enough for image to render, separate API key = no competition
-      const capturedHash = hash;
-      const capturedBase64 = base64;
-      setTimeout(() => _runOnDemandCostAnalysis(capturedBase64, capturedHash), 3000);
+      costBadge.style.display = 'none';
     }
   }
   _updateDesignPalette();
