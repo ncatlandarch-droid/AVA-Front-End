@@ -348,6 +348,78 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
   throw lastError || new Error('All models failed — please try again');
 }
 
+// ── Region Infill — mask-based editing ──
+async function callGeminiInfill(userPrompt, imageBase64, maskBase64) {
+  const models = ['gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
+  const sysPrompt = `You are an expert landscape architecture image editor performing a REGIONAL EDIT on a campus design visualization.
+
+TASK: Edit ONLY the region indicated by the white area in the MASK image. Everything in the black area of the mask MUST remain EXACTLY unchanged — pixel-for-pixel identical.
+
+RULES:
+- Modify ONLY the white-masked region according to the user's description
+- Maintain photorealistic quality matching the rest of the image
+- Blend the edited region seamlessly with surrounding unmasked areas
+- Preserve lighting, perspective, shadow direction, and color temperature
+- Keep the same camera angle and lens characteristics
+- The result must look like a single cohesive photograph
+
+USER'S EDIT REQUEST: ${userPrompt}`;
+
+  const payload = {
+    contents: [{
+      parts: [
+        { text: sysPrompt },
+        { text: 'CURRENT DESIGN IMAGE:' },
+        { inlineData: { mimeType: 'image/png', data: imageBase64 } },
+        { text: 'EDIT MASK (white = change this area, black = keep unchanged):' },
+        { inlineData: { mimeType: 'image/png', data: maskBase64 } }
+      ]
+    }],
+    generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+  };
+
+  const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+  let lastError = null;
+  for (const model of models) {
+    try {
+      let resp;
+      if (!isLocal) {
+        try {
+          resp = await fetch('/.netlify/functions/gemini-proxy', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model, payload })
+          });
+        } catch (proxyErr) { resp = null; }
+      }
+      if (!resp || !resp.ok) {
+        if (isLocal && state.geminiKey) {
+          resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        } else {
+          console.warn(`[AVA Infill] Model ${model} failed via proxy, trying next...`);
+          continue;
+        }
+      }
+      if (!resp.ok) { lastError = new Error(`${resp.status}`); continue; }
+      const data = await resp.json();
+      let img = null, mime = 'image/png', txt = '';
+      if (data.candidates?.[0]?.content?.parts) {
+        for (const p of data.candidates[0].content.parts) {
+          if (p.inlineData) { img = p.inlineData.data; mime = p.inlineData.mimeType || 'image/png'; }
+          if (p.text) txt = p.text;
+        }
+      }
+      if (!img) { lastError = new Error('No image returned'); continue; }
+      console.log(`[AVA Infill] Region edit generated with model: ${model}`);
+      return { imageBase64: img, mimeType: mime, text: txt };
+    } catch (e) { lastError = e; console.warn(`[AVA Infill] Model ${model} error:`, e.message); continue; }
+  }
+  throw lastError || new Error('Infill generation failed');
+}
+
 async function imageToBase64(src) {
   // Google Static Maps images need server-side proxy to bypass CORS
   if (src?.includes('maps.googleapis.com/maps/api/staticmap')) {

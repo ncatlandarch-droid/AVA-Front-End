@@ -185,6 +185,8 @@ function openDesignSheet(siteId) {
   document.getElementById('canvasActions').style.display = 'none';
   const btnUndo = document.getElementById('btnUndo'); if (btnUndo) btnUndo.style.display = 'none';
   const btnSeasonal = document.getElementById('btnSeasonal'); if (btnSeasonal) btnSeasonal.style.display = 'none';
+  const btnEditRegion = document.getElementById('btnEditRegion'); if (btnEditRegion) btnEditRegion.style.display = 'none';
+  if (typeof INFILL_TOOL !== 'undefined' && INFILL_TOOL.isActive) INFILL_TOOL.deactivate();
   const timeline = document.getElementById('historyTimeline'); if (timeline) { timeline.style.display = 'none'; timeline.innerHTML = ''; }
 
   if (window.AVA_TTS) AVA_TTS.stop();
@@ -449,6 +451,8 @@ async function handleDesign(override) {
       pushHistory();
       const seasonBtn = document.getElementById('btnSeasonal');
       if (seasonBtn) seasonBtn.style.display = '';
+      const editRegionBtn = document.getElementById('btnEditRegion');
+      if (editRegionBtn) editRegionBtn.style.display = '';
       if (newTier !== oldTier && newTier !== 'none') celebrateTier(newTier);
       if (result.text && window.DESIGN_CANVAS) {
         const elements = DESIGN_CANVAS.parseFromText(result.text);

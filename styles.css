@@ -510,6 +510,100 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
 .canvas-actions button.render-plan-btn:hover { background: #5a2d8c; border-color: #a060e0; }
 .canvas-actions button.save-btn { background: linear-gradient(135deg, var(--ava-gold), #e5a520); color: var(--think-black-deep); border-color: var(--ava-gold); }
 .canvas-actions button.save-btn:hover { box-shadow: 0 4px 16px rgba(253,185,39,0.35); }
+.canvas-actions button.infill-btn { background: rgba(0,100,180,0.85); border-color: rgba(0,160,255,0.4); }
+.canvas-actions button.infill-btn:hover { background: #0070b8; border-color: #00a0ff; }
+
+/* ── Infill Tool ── */
+.infill-overlay-canvas {
+  position: absolute;
+  top: 0; left: 0;
+  z-index: 10;
+  cursor: crosshair;
+  border-radius: 8px;
+}
+.beforeAfterView.infill-active,
+.canvas-viewport.infill-active {
+  position: relative;
+}
+.canvas-viewport.infill-active::after {
+  content: '✏️ Paint over the area to edit';
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.75); color: var(--ava-gold);
+  padding: 6px 16px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  z-index: 15; pointer-events: none; letter-spacing: 0.3px;
+  animation: infillHintPulse 2s ease-in-out infinite;
+}
+@keyframes infillHintPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+/* Infill Controls Bar */
+.infill-controls {
+  display: none; /* shown via .visible class */
+  padding: 8px 12px;
+  background: rgba(0,0,0,0.85);
+  border-radius: 10px;
+  margin-top: 6px;
+  border: 1px solid rgba(253,185,39,0.25);
+  animation: slideUp 0.25s ease-out;
+}
+.infill-controls.visible { display: block; }
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.infill-controls-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.infill-brush-group {
+  display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+}
+.infill-label {
+  color: rgba(255,255,255,0.6); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+}
+.infill-brush-btn {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: rgba(255,255,255,0.1); border: 1.5px solid rgba(255,255,255,0.25);
+  color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+  transition: all 0.15s; display: flex; align-items: center; justify-content: center;
+}
+.infill-brush-btn:hover { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.5); }
+.infill-brush-btn.active { background: var(--ava-gold); color: #000; border-color: var(--ava-gold); }
+.infill-clear-btn {
+  display: flex; align-items: center; gap: 4px; padding: 4px 10px;
+  background: rgba(200,50,50,0.3); border: 1px solid rgba(200,50,50,0.4);
+  border-radius: 6px; color: #ff8888; font-size: 11px; font-weight: 600;
+  cursor: pointer; transition: all 0.15s;
+}
+.infill-clear-btn:hover { background: rgba(200,50,50,0.5); }
+.infill-prompt-group {
+  display: flex; align-items: center; gap: 6px; flex: 1; min-width: 200px;
+}
+.infill-prompt-input {
+  flex: 1; padding: 8px 12px; border-radius: 8px;
+  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+  color: #fff; font-size: 13px; font-family: var(--font-family);
+  outline: none; transition: border-color 0.2s;
+}
+.infill-prompt-input::placeholder { color: rgba(255,255,255,0.4); }
+.infill-prompt-input:focus { border-color: var(--ava-gold); }
+.infill-apply-btn {
+  padding: 8px 18px; border-radius: 8px;
+  background: linear-gradient(135deg, var(--ava-gold), #e5a520);
+  border: none; color: #000; font-size: 13px; font-weight: 700;
+  cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  font-family: var(--font-family);
+}
+.infill-apply-btn:hover { box-shadow: 0 4px 16px rgba(253,185,39,0.4); transform: translateY(-1px); }
+.infill-apply-btn:disabled { opacity: 0.5; cursor: wait; }
+.infill-cancel-btn {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+  color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s;
+}
+.infill-cancel-btn:hover { background: rgba(200,50,50,0.4); border-color: rgba(200,50,50,0.6); }
 
 /* ── Design History Timeline ── */
 .history-timeline {

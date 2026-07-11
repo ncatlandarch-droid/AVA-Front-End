@@ -287,6 +287,29 @@
             </div>
             <span class="cost-badge-caret material-symbols-outlined">chevron_right</span>
           </div>
+          <!-- Infill Tool Canvas Overlay -->
+          <canvas id="infillCanvas" class="infill-overlay-canvas" style="display:none; pointer-events:none;"></canvas>
+        </div>
+        <!-- Infill Controls Bar (hidden until Edit Region activated) -->
+        <div class="infill-controls" id="infillControls">
+          <div class="infill-controls-row">
+            <div class="infill-brush-group">
+              <span class="infill-label">Brush:</span>
+              <button class="infill-brush-btn" data-size="small" onclick="INFILL_TOOL.setBrushSize('small')">S</button>
+              <button class="infill-brush-btn active" data-size="medium" onclick="INFILL_TOOL.setBrushSize('medium')">M</button>
+              <button class="infill-brush-btn" data-size="large" onclick="INFILL_TOOL.setBrushSize('large')">L</button>
+              <button class="infill-clear-btn" onclick="INFILL_TOOL.clearMask()" title="Clear painted area">
+                <span class="material-symbols-outlined" style="font-size:16px">delete_sweep</span> Clear
+              </button>
+            </div>
+            <div class="infill-prompt-group">
+              <input type="text" id="infillPrompt" class="infill-prompt-input" placeholder="Describe what you want in the selected area...">
+              <button class="infill-apply-btn" id="infillApplyBtn" onclick="INFILL_TOOL.applyInfill()">Apply Edit</button>
+              <button class="infill-cancel-btn" onclick="INFILL_TOOL.deactivate()" title="Cancel">
+                <span class="material-symbols-outlined" style="font-size:18px">close</span>
+              </button>
+            </div>
+          </div>
         </div>
         <!-- Draw Toolbar (Plan View only) -->
         <div class="draw-toolbar" id="drawToolbar" style="display:none">
@@ -334,6 +357,7 @@
         <div class="canvas-actions" id="canvasActions" style="display:none">
           <button onclick="undoDesign()" class="undo-btn" id="btnUndo" style="display:none"><span class="material-symbols-outlined">undo</span> Undo</button>
           <button onclick="downloadPNG()"><span class="material-symbols-outlined">download</span> Download</button>
+          <button onclick="INFILL_TOOL.toggle()" class="infill-btn" id="btnEditRegion" style="display:none"><span class="material-symbols-outlined">draw</span> Edit Region</button>
           <button onclick="openSeasonalViews()" class="seasonal-btn" id="btnSeasonal" style="display:none"><span class="material-symbols-outlined">park</span> Seasonal Views</button>
           <button onclick="openCostModal()" class="cost-btn" id="btnCostEstimate" style="display:none"><span class="material-symbols-outlined">request_quote</span> Cost Estimate</button>
           <button onclick="renderMasterPlan()" class="render-plan-btn" id="btnRenderPlan" style="display:none"><span class="material-symbols-outlined">brush</span> Render Plan</button>
@@ -739,6 +763,7 @@
   <script src="js/think-avatar-tts.js"></script>
   <script src="tts.js"></script>
   <script src="js/design-engine.js"></script>
+  <script src="js/infill-tool.js"></script>
   <script src="js/design-canvas.js"></script>
   <script src="js/cost-engine.js"></script>
   <script src="js/gallery-panel.js"></script>
