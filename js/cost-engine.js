@@ -450,9 +450,9 @@ Keep notes under 5 words. Return ONLY the JSON array.`;
         let resp;
         if (!isLocal) {
           try {
-            resp = await fetch('/.netlify/functions/cost-proxy', {
+            resp = await fetch('/.netlify/functions/gemini-proxy', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ model, payload })
+              body: JSON.stringify({ model, payload, useCostKey: true })
             });
           } catch (e) { resp = null; }
         }

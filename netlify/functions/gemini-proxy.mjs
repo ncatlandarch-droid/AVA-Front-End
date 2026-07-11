@@ -7,15 +7,21 @@ export default async (request) => {
     });
   }
 
-  const GEMINI_KEY = Netlify.env.get('GEMINI_API_KEY');
-  if (!GEMINI_KEY) {
-    return new Response(JSON.stringify({ error: 'API key not configured' }), {
-      status: 500, headers: { 'Content-Type': 'application/json' }
-    });
-  }
-
   try {
     const body = await request.json();
+
+    // Support separate API key for cost analysis to avoid rate limit competition
+    const useCostKey = body.useCostKey === true;
+    const GEMINI_KEY = useCostKey
+      ? (Netlify.env.get('GEMINI_COST_API_KEY') || Netlify.env.get('GEMINI_API_KEY'))
+      : Netlify.env.get('GEMINI_API_KEY');
+
+    if (!GEMINI_KEY) {
+      return new Response(JSON.stringify({ error: 'API key not configured' }), {
+        status: 500, headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
     const model = body.model || 'gemini-2.5-flash';
     
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`;
