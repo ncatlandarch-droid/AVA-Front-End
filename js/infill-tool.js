@@ -231,7 +231,7 @@ const INFILL_TOOL = (() => {
   }
 
   // ── Post-Processing Composite ──
-  // Ensures ONLY the masked region gets the AI edit, everything else stays original
+  // Ensures ONLY the masked region gets the AI edit, with soft feathered edges
   function _compositeWithMask(originalBase64, editedBase64, maskBase64) {
     return new Promise((resolve) => {
       const origImg = new Image();
@@ -255,21 +255,23 @@ const INFILL_TOOL = (() => {
         cx.drawImage(editImg, 0, 0, w, h);
         const editData = cx.getImageData(0, 0, w, h);
         
-        // Draw mask
+        // Draw mask WITH Gaussian blur for soft feathered edges
+        // This eliminates the hard seam between edited and original
         cx.clearRect(0, 0, w, h);
+        cx.filter = 'blur(25px)'; // Feather radius — smooth transition zone
         cx.drawImage(maskImg, 0, 0, w, h);
+        cx.filter = 'none';
         const maskData = cx.getImageData(0, 0, w, h);
         
-        // Composite: use edited pixels where mask is white, original elsewhere
-        // Add feathered blending at mask edges for smoother transitions
+        // Composite: smooth blend using feathered mask
         const result = cx.createImageData(w, h);
         for (let i = 0; i < origData.data.length; i += 4) {
-          const maskVal = maskData.data[i]; // R channel of mask (0=black=keep, 255=white=edit)
-          const blend = maskVal / 255; // 0.0 = full original, 1.0 = full edit
-          result.data[i]     = origData.data[i]     * (1 - blend) + editData.data[i]     * blend; // R
-          result.data[i + 1] = origData.data[i + 1] * (1 - blend) + editData.data[i + 1] * blend; // G
-          result.data[i + 2] = origData.data[i + 2] * (1 - blend) + editData.data[i + 2] * blend; // B
-          result.data[i + 3] = 255; // A
+          const maskVal = maskData.data[i]; // R channel (0=keep original, 255=use edit)
+          const blend = maskVal / 255;
+          result.data[i]     = origData.data[i]     * (1 - blend) + editData.data[i]     * blend;
+          result.data[i + 1] = origData.data[i + 1] * (1 - blend) + editData.data[i + 1] * blend;
+          result.data[i + 2] = origData.data[i + 2] * (1 - blend) + editData.data[i + 2] * blend;
+          result.data[i + 3] = 255;
         }
         cx.putImageData(result, 0, 0);
         resolve(c.toDataURL('image/png').split(',')[1]);
