@@ -216,6 +216,23 @@ const INFILL_TOOL = (() => {
       }
     }
 
+    // Dilate (expand) the mask slightly so Gemini has a transition zone to blend
+    const dilateRadius = 15;
+    maskCtx.filter = `blur(${dilateRadius}px)`;
+    maskCtx.globalCompositeOperation = 'source-over';
+    maskCtx.drawImage(maskCanvas, 0, 0);
+    maskCtx.filter = 'none';
+    // Re-threshold: anything above 10% becomes white to expand the mask
+    const dilated = maskCtx.getImageData(0, 0, maskCanvas.width, maskCanvas.height);
+    for (let i = 0; i < dilated.data.length; i += 4) {
+      const val = dilated.data[i] > 25 ? 255 : 0;
+      dilated.data[i] = val;
+      dilated.data[i + 1] = val;
+      dilated.data[i + 2] = val;
+      dilated.data[i + 3] = 255;
+    }
+    maskCtx.putImageData(dilated, 0, 0);
+
     // Return as base64 PNG (strip prefix)
     return maskCanvas.toDataURL('image/png').split(',')[1];
   }
@@ -258,7 +275,7 @@ const INFILL_TOOL = (() => {
         // Draw mask WITH Gaussian blur for soft feathered edges
         // This eliminates the hard seam between edited and original
         cx.clearRect(0, 0, w, h);
-        cx.filter = 'blur(25px)'; // Feather radius — smooth transition zone
+        cx.filter = 'blur(40px)'; // Wide feather for natural design-aware transitions
         cx.drawImage(maskImg, 0, 0, w, h);
         cx.filter = 'none';
         const maskData = cx.getImageData(0, 0, w, h);

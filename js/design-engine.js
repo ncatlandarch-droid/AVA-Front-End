@@ -353,15 +353,17 @@ async function callGeminiInfill(userPrompt, imageBase64, maskBase64) {
   const models = ['gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
   const sysPrompt = `You are an expert landscape architecture image editor performing a REGIONAL EDIT on a campus design visualization.
 
-TASK: Edit ONLY the region indicated by the white area in the MASK image. Everything in the black area of the mask MUST remain EXACTLY unchanged — pixel-for-pixel identical.
+TASK: Edit the region indicated by the white area in the MASK image according to the user's request. The surrounding context (black mask area) is your design reference.
 
-RULES:
-- Modify ONLY the white-masked region according to the user's description
-- Maintain photorealistic quality matching the rest of the image
-- Blend the edited region seamlessly with surrounding unmasked areas
-- Preserve lighting, perspective, shadow direction, and color temperature
-- Keep the same camera angle and lens characteristics
-- The result must look like a single cohesive photograph
+CRITICAL DESIGN INTEGRATION RULES:
+- Study the SURROUNDING CONTEXT of the masked area: materials, textures, planting palette, hardscape patterns, architectural style, and design language
+- Your edit MUST feel like it was part of the ORIGINAL design — same designer, same material palette, same era
+- Match the material vocabulary: if the surrounding area uses brick pavers, your edit should connect to that. If there are native plantings, continue that palette
+- Maintain continuity of lines: walkways, edges, borders, grade changes must flow naturally across the edit boundary
+- Match lighting direction, shadow softness, time of day, and atmospheric quality EXACTLY
+- Preserve the camera lens characteristics: depth of field, perspective distortion, focal length
+- At the EDGES of the masked area, create NATURAL TRANSITIONS — elements should extend seamlessly from the existing design into your edit
+- The final result must look like a SINGLE PHOTOGRAPH taken of a real place — no visible seams, no style breaks, no material mismatches
 
 USER'S EDIT REQUEST: ${userPrompt}`;
 
