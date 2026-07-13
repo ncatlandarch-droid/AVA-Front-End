@@ -1973,26 +1973,6 @@ function downloadPNG(targetSize) {
       ctx.fillText(scoreText, sx + spad, sy + sh / 2);
     }
 
-    // ── Print size label (for print exports) ──
-    if (targetSize) {
-      const dpi = 150;
-      const printW = (outW / dpi).toFixed(1);
-      const printH = (outH / dpi).toFixed(1);
-      const printLabel = `${printW}" × ${printH}" @ ${dpi} DPI`;
-      const plSize = Math.round(10 * scale);
-      ctx.font = `${plSize}px 'Inter', sans-serif`;
-      const plm = ctx.measureText(printLabel);
-      const plpad = Math.round(6 * scale);
-      const plw = plm.width + plpad * 2;
-      const plh = plSize + plpad * 2;
-      const plx = w - plw - Math.round(16 * scale);
-      const ply = h - plh - Math.round(50 * scale);
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.beginPath(); ctx.roundRect(plx, ply, plw, plh, Math.round(3 * scale)); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(printLabel, plx + plpad, ply + plh / 2);
-    }
 
     // ── Download with DPI metadata ──
     const sizeTag = targetSize ? `-${outW}x${outH}` : '';
