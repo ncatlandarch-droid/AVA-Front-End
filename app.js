@@ -1957,16 +1957,97 @@ function downloadPNG(targetSize) {
       ctx.fillText(scoreText, sx + spad, sy + sh / 2);
     }
 
-    // ── Download ──
-    const a = document.createElement('a');
-    a.href = c.toDataURL('image/png');
+    // ── Print size label (for print exports) ──
+    if (targetSize) {
+      const dpi = 150;
+      const printW = (outW / dpi).toFixed(1);
+      const printH = (outH / dpi).toFixed(1);
+      const printLabel = `${printW}" × ${printH}" @ ${dpi} DPI`;
+      const plSize = Math.round(10 * scale);
+      ctx.font = `${plSize}px 'Inter', sans-serif`;
+      const plm = ctx.measureText(printLabel);
+      const plpad = Math.round(6 * scale);
+      const plw = plm.width + plpad * 2;
+      const plh = plSize + plpad * 2;
+      const plx = w - plw - Math.round(16 * scale);
+      const ply = h - plh - Math.round(50 * scale);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.beginPath(); ctx.roundRect(plx, ply, plw, plh, Math.round(3 * scale)); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(printLabel, plx + plpad, ply + plh / 2);
+    }
+
+    // ── Download with DPI metadata ──
     const sizeTag = targetSize ? `-${outW}x${outH}` : '';
-    a.download = `${SITE_CONFIGS[state.activeSite]?.downloadPrefix || 'AVA'}-Iter${state.iterationCount}${sizeTag}-${new Date().toISOString().slice(0,10)}.png`;
-    a.click();
-    const sizeLabel = targetSize ? `${outW}×${outH}px` : `${origW}×${origH}px (original)`;
-    showToast(`Downloaded ${sizeLabel}`, 'success');
+    const fileName = `${SITE_CONFIGS[state.activeSite]?.downloadPrefix || 'AVA'}-Iter${state.iterationCount}${sizeTag}-${new Date().toISOString().slice(0,10)}.png`;
+
+    c.toBlob((blob) => {
+      if (!blob) { showToast('Download failed', 'warn'); return; }
+
+      // For print sizes, inject pHYs chunk with 150 DPI
+      if (targetSize) {
+        _injectPNGdpi(blob, 150).then(dpiBlob => {
+          _triggerDownload(dpiBlob, fileName);
+          const sizeLabel = `${outW}×${outH}px (${(outW/150).toFixed(0)}"×${(outH/150).toFixed(0)}" @ 150 DPI)`;
+          showToast(`Downloaded ${sizeLabel}`, 'success');
+        });
+      } else {
+        _triggerDownload(blob, fileName);
+        showToast(`Downloaded ${origW}×${origH}px (original)`, 'success');
+      }
+    }, 'image/png');
   };
   img.src = `data:image/png;base64,${state.generatedImageBase64}`;
+}
+
+// Helper: trigger blob download
+function _triggerDownload(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+// Helper: inject pHYs chunk into PNG for correct DPI
+async function _injectPNGdpi(blob, dpi) {
+  const buf = await blob.arrayBuffer();
+  const src = new Uint8Array(buf);
+
+  // Calculate pixels per meter: DPI / 0.0254
+  const ppm = Math.round(dpi / 0.0254);
+
+  // Build pHYs chunk: [length(4)] [type(4)] [data(9)] [crc(4)] = 21 bytes
+  const phys = new Uint8Array(21);
+  const dv = new DataView(phys.buffer);
+  dv.setUint32(0, 9); // data length
+  phys[4] = 0x70; phys[5] = 0x48; phys[6] = 0x59; phys[7] = 0x73; // "pHYs"
+  dv.setUint32(8, ppm);  // X pixels per unit
+  dv.setUint32(12, ppm); // Y pixels per unit
+  phys[16] = 1; // unit = meter
+
+  // CRC32 over type + data (bytes 4-16)
+  const crc = _crc32(phys.slice(4, 17));
+  dv.setUint32(17, crc);
+
+  // Insert after IHDR chunk (PNG signature=8 bytes, IHDR=25 bytes → offset 33)
+  const ihdrEnd = 33; // 8 (sig) + 4 (len) + 4 (type) + 13 (data) + 4 (crc)
+  const result = new Uint8Array(src.length + 21);
+  result.set(src.slice(0, ihdrEnd), 0);
+  result.set(phys, ihdrEnd);
+  result.set(src.slice(ihdrEnd), ihdrEnd + 21);
+
+  return new Blob([result], { type: 'image/png' });
+}
+
+// CRC32 for PNG chunks
+function _crc32(data) {
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < data.length; i++) {
+    crc ^= data[i];
+    for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+  }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
 }
 
 function publishToCRE() { showToast('CRE publishing coming soon', 'info'); }
