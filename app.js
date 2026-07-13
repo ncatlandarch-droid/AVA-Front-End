@@ -1863,27 +1863,19 @@ function downloadPNG(targetSize) {
     ctx.imageSmoothingQuality = 'high';
 
     if (targetSize) {
-      // ── Square print layout: blurred bg + centered image ──
-      // 1) Draw stretched blurred background fill
-      ctx.filter = 'blur(40px) brightness(0.4)';
-      ctx.drawImage(img, -40, -40, outW + 80, outH + 80);
-      ctx.filter = 'none';
-
-      // 2) Center the image (fit within square, preserving aspect ratio)
+      // ── Square print layout: "cover" fill (crop excess, no bands) ──
       const imgRatio = origW / origH;
-      let drawW, drawH, drawX, drawY;
+      let srcX = 0, srcY = 0, srcW = origW, srcH = origH;
       if (imgRatio >= 1) {
-        drawW = outW;
-        drawH = Math.round(outW / imgRatio);
-        drawX = 0;
-        drawY = Math.round((outH - drawH) / 2);
+        // Landscape: crop sides to make square
+        srcW = origH; // use height as the square dimension
+        srcX = Math.round((origW - srcW) / 2);
       } else {
-        drawH = outH;
-        drawW = Math.round(outH * imgRatio);
-        drawX = Math.round((outW - drawW) / 2);
-        drawY = 0;
+        // Portrait: crop top/bottom to make square
+        srcH = origW;
+        srcY = Math.round((origH - srcH) / 2);
       }
-      ctx.drawImage(img, drawX, drawY, drawW, drawH);
+      ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, outW, outH);
     } else {
       // Original size — no modification
       ctx.drawImage(img, 0, 0, outW, outH);
