@@ -323,6 +323,33 @@ function removeRefImage() {
   document.getElementById('refImageInput').value = '';
 }
 
+// ── Clipboard Paste → Reference/Inspiration Image ──
+// Ctrl+V or Cmd+V an image anywhere on the page to attach it as inspiration
+document.addEventListener('paste', (e) => {
+  const items = e.clipboardData?.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.type.startsWith('image/')) {
+      e.preventDefault();
+      const blob = item.getAsFile();
+      if (!blob) return;
+      if (blob.size > 10 * 1024 * 1024) { showToast('Image must be under 10 MB', 'warn'); return; }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = ev.target.result;
+        state.referenceImageBase64 = dataUrl.split(',')[1];
+        state.referenceImageMimeType = blob.type || 'image/png';
+        document.getElementById('refImageThumb').src = dataUrl;
+        document.getElementById('refImagePreview').style.display = 'flex';
+        showToast('📋 Inspiration image pasted from clipboard!', 'success');
+        console.log('[AVA] Clipboard image attached as reference (' + Math.round(blob.size / 1024) + ' KB)');
+      };
+      reader.readAsDataURL(blob);
+      return; // Only handle first image
+    }
+  }
+});
+
 async function handleDesign(override) {
   const input = document.getElementById('promptInput');
   const prompt = override || input.value.trim();
