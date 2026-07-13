@@ -356,7 +356,27 @@
         <!-- Canvas Actions -->
         <div class="canvas-actions" id="canvasActions" style="display:none">
           <button onclick="undoDesign()" class="undo-btn" id="btnUndo" style="display:none"><span class="material-symbols-outlined">undo</span> Undo</button>
-          <button onclick="downloadPNG()"><span class="material-symbols-outlined">download</span> Download</button>
+          <div class="download-dropdown" id="downloadDropdown">
+            <button onclick="document.getElementById('downloadDropdown').classList.toggle('open')"><span class="material-symbols-outlined">download</span> Download <span class="material-symbols-outlined" style="font-size:14px;margin-left:2px">expand_more</span></button>
+            <div class="download-dropdown-menu">
+              <button onclick="downloadPNG(); document.getElementById('downloadDropdown').classList.remove('open')">
+                <span class="material-symbols-outlined">photo_size_select_actual</span> Original Size
+                <span class="download-size-hint">~1024px • Screen/Web</span>
+              </button>
+              <button onclick="downloadPNG(3600); document.getElementById('downloadDropdown').classList.remove('open')">
+                <span class="material-symbols-outlined">aspect_ratio</span> 24" × 24" Print
+                <span class="download-size-hint">3600px • 150 DPI</span>
+              </button>
+              <button onclick="downloadPNG(5400); document.getElementById('downloadDropdown').classList.remove('open')">
+                <span class="material-symbols-outlined">fit_screen</span> 36" × 36" Print
+                <span class="download-size-hint">5400px • 150 DPI</span>
+              </button>
+              <button onclick="downloadPNG(6750); document.getElementById('downloadDropdown').classList.remove('open')">
+                <span class="material-symbols-outlined">panorama</span> 45" × 45" Hi-Res
+                <span class="download-size-hint">6750px • 150 DPI</span>
+              </button>
+            </div>
+          </div>
           <button onclick="INFILL_TOOL.toggle()" class="infill-btn" id="btnEditRegion" style="display:none"><span class="material-symbols-outlined">draw</span> Edit Region</button>
           <button onclick="openSeasonalViews()" class="seasonal-btn" id="btnSeasonal" style="display:none"><span class="material-symbols-outlined">park</span> Seasonal Views</button>
           <button onclick="openCostModal()" class="cost-btn" id="btnCostEstimate" style="display:none"><span class="material-symbols-outlined">request_quote</span> Cost Estimate</button>

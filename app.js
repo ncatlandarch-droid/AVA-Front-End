@@ -350,6 +350,12 @@ document.addEventListener('paste', (e) => {
   }
 });
 
+// Close download dropdown on outside click
+document.addEventListener('click', (e) => {
+  const dd = document.getElementById('downloadDropdown');
+  if (dd && !dd.contains(e.target)) dd.classList.remove('open');
+});
+
 async function handleDesign(override) {
   const input = document.getElementById('promptInput');
   const prompt = override || input.value.trim();
@@ -1833,16 +1839,31 @@ function buildHotTopics(designs) {
 }
 
 // ========== DOWNLOAD ==========
-function downloadPNG() {
+function downloadPNG(targetSize) {
   if (!state.generatedImageBase64) { showToast('No design to download', 'warn'); return; }
 
   const img = new Image();
   img.onload = () => {
+    const origW = img.naturalWidth;
+    const origH = img.naturalHeight;
+
+    // Determine output size — upscale if targetSize is larger
+    let outW = origW, outH = origH;
+    if (targetSize && targetSize > Math.max(origW, origH)) {
+      const ratio = origW / origH;
+      if (ratio >= 1) { outW = targetSize; outH = Math.round(targetSize / ratio); }
+      else { outH = targetSize; outW = Math.round(targetSize * ratio); }
+    }
+
     const c = document.createElement('canvas');
-    c.width = img.naturalWidth;
-    c.height = img.naturalHeight;
+    c.width = outW;
+    c.height = outH;
     const ctx = c.getContext('2d');
-    ctx.drawImage(img, 0, 0);
+
+    // High-quality upscale
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, outW, outH);
 
     const w = c.width, h = c.height;
     const scale = Math.max(1, w / 1024); // scale overlays for high-res images
@@ -1939,9 +1960,11 @@ function downloadPNG() {
     // ── Download ──
     const a = document.createElement('a');
     a.href = c.toDataURL('image/png');
-    a.download = `${SITE_CONFIGS[state.activeSite]?.downloadPrefix || 'AVA'}-Iter${state.iterationCount}-${new Date().toISOString().slice(0,10)}.png`;
+    const sizeTag = targetSize ? `-${outW}x${outH}` : '';
+    a.download = `${SITE_CONFIGS[state.activeSite]?.downloadPrefix || 'AVA'}-Iter${state.iterationCount}${sizeTag}-${new Date().toISOString().slice(0,10)}.png`;
     a.click();
-    showToast('Design downloaded with cost & credits', 'success');
+    const sizeLabel = targetSize ? `${outW}×${outH}px` : `${origW}×${origH}px (original)`;
+    showToast(`Downloaded ${sizeLabel}`, 'success');
   };
   img.src = `data:image/png;base64,${state.generatedImageBase64}`;
 }

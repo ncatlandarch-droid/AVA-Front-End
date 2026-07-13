@@ -513,6 +513,33 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
 .canvas-actions button.infill-btn { background: rgba(0,100,180,0.85); border-color: rgba(0,160,255,0.4); }
 .canvas-actions button.infill-btn:hover { background: #0070b8; border-color: #00a0ff; }
 
+/* ── Download Dropdown ── */
+.download-dropdown { position: relative; display: inline-block; }
+.download-dropdown > button { display: flex; align-items: center; gap: 4px; }
+.download-dropdown-menu {
+  display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  background: rgba(20, 22, 30, 0.95); backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.15); border-radius: 12px;
+  padding: 6px; min-width: 240px; z-index: 100;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  animation: dropdownFadeIn 0.15s ease;
+}
+@keyframes dropdownFadeIn { from { opacity: 0; transform: translateX(-50%) translateY(4px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+.download-dropdown.open .download-dropdown-menu { display: block; }
+.download-dropdown-menu button {
+  display: flex !important; flex-direction: row; align-items: center; gap: 8px;
+  width: 100%; padding: 10px 14px !important; border-radius: 8px !important;
+  background: transparent !important; border: none !important;
+  color: #e0e0e0 !important; font-size: 13px !important; text-align: left;
+  white-space: nowrap; position: relative;
+}
+.download-dropdown-menu button:hover { background: rgba(255,255,255,0.1) !important; }
+.download-dropdown-menu button .material-symbols-outlined { font-size: 18px; color: var(--aggie-gold, #FDB825); flex-shrink: 0; }
+.download-size-hint {
+  display: block; font-size: 10px; color: rgba(255,255,255,0.4);
+  margin-left: auto; padding-left: 12px;
+}
+
 /* ── Infill Tool ── */
 .infill-overlay-canvas {
   position: absolute;
