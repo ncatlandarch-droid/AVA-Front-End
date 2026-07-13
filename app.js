@@ -1847,23 +1847,47 @@ function downloadPNG(targetSize) {
     const origW = img.naturalWidth;
     const origH = img.naturalHeight;
 
-    // Determine output size — upscale if targetSize is larger
+    // Determine output size
     let outW = origW, outH = origH;
     if (targetSize && targetSize > Math.max(origW, origH)) {
-      const ratio = origW / origH;
-      if (ratio >= 1) { outW = targetSize; outH = Math.round(targetSize / ratio); }
-      else { outH = targetSize; outW = Math.round(targetSize * ratio); }
+      // Print sizes are square (e.g., 45"×45" = 6750×6750)
+      outW = targetSize;
+      outH = targetSize;
     }
 
     const c = document.createElement('canvas');
     c.width = outW;
     c.height = outH;
     const ctx = c.getContext('2d');
-
-    // High-quality upscale
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, outW, outH);
+
+    if (targetSize) {
+      // ── Square print layout: blurred bg + centered image ──
+      // 1) Draw stretched blurred background fill
+      ctx.filter = 'blur(40px) brightness(0.4)';
+      ctx.drawImage(img, -40, -40, outW + 80, outH + 80);
+      ctx.filter = 'none';
+
+      // 2) Center the image (fit within square, preserving aspect ratio)
+      const imgRatio = origW / origH;
+      let drawW, drawH, drawX, drawY;
+      if (imgRatio >= 1) {
+        drawW = outW;
+        drawH = Math.round(outW / imgRatio);
+        drawX = 0;
+        drawY = Math.round((outH - drawH) / 2);
+      } else {
+        drawH = outH;
+        drawW = Math.round(outH * imgRatio);
+        drawX = Math.round((outW - drawW) / 2);
+        drawY = 0;
+      }
+      ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    } else {
+      // Original size — no modification
+      ctx.drawImage(img, 0, 0, outW, outH);
+    }
 
     const w = c.width, h = c.height;
     const scale = Math.max(1, w / 1024); // scale overlays for high-res images
