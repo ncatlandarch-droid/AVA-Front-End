@@ -120,7 +120,7 @@ const COST_DB = {
     'water-feature':       { name: 'Water Feature/Fountain',    cat: 'Structures',  unit: 'EA', cost: 15000 },
 
     // ═══ TECHNOLOGY ══════════════════════════════════════
-    'led-path-light':      { name: 'LED Path Light',            cat: 'Technology',  unit: 'EA', cost: 3000 },
+    'led-path-light':      { name: 'LED Path Light',            cat: 'Technology',  unit: 'EA', cost: 1800 },
     'bollard-light':       { name: 'Bollard Light',             cat: 'Technology',  unit: 'EA', cost: 2000 },
     'uplight':             { name: 'Uplight/Accent Light',      cat: 'Technology',  unit: 'EA', cost: 1000 },
     'area-light':          { name: 'Area/Pole Light',           cat: 'Technology',  unit: 'EA', cost: 5500 },

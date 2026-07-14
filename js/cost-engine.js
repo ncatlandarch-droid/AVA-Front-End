@@ -461,9 +461,10 @@ RULES:
 - Return 15-25 elements. More is better.
 - Count each tree individually. Count each bench individually.
 - Estimate SF for paved areas, planted areas, and green infrastructure.
-- Include grading and demolition for the full site area (${areaSF} SF).
-- Include irrigation for all planted areas.
-- Include electrical for all lit areas.
+- For grading: estimate ONLY the area that needs regrading (NOT the full site unless it's all new construction).
+- For demolition: estimate ONLY existing surfaces being removed (old pavement, etc). If it's a new site, set qty to 0 or omit.
+- For irrigation: estimate SF of planted/landscaped areas only.
+- For electrical: estimate SF of lit areas + conduit runs only (typically 20-40% of site).
 - If the design list mentions an element, INCLUDE IT even if hard to see.
 - ALL quantities must be whole numbers.
 - For mobilization, set qty to 1.
@@ -630,17 +631,17 @@ Return ONLY a JSON array, no markdown, no explanation:
           console.log(`[AVA Cost] Trees adjusted: ${treeCount} → ${minTrees}`);
         }
 
-        // Minimum lighting (1 per 800 SF)
-        const minLights = Math.max(6, Math.round(areaSF / 800));
+        // Minimum lighting (1 per 1,200 SF)
+        const minLights = Math.max(4, Math.round(areaSF / 1200));
         const lightCount = items.filter(i => i.name.toLowerCase().includes('light')).reduce((s, i) => s + i.qty, 0);
         if (lightCount < minLights) _addIfMissing('led-path-light', minLights);
 
-        // Baseline infrastructure
-        _addIfMissing('grading', areaSF);
-        _addIfMissing('demolition', areaSF);
-        _addIfMissing('electrical', areaSF);
-        _addIfMissing('irrigation', Math.round(areaSF * 0.4));
-        _addIfMissing('erosion-control', areaSF);
+        // Baseline infrastructure (only add if AI missed them)
+        _addIfMissing('grading', Math.round(areaSF * 0.5));  // 50% baseline if AI missed
+        // Don't force demolition — let AI determine from image
+        _addIfMissing('electrical', Math.round(areaSF * 0.3));  // 30% — only lit/conduit areas
+        _addIfMissing('irrigation', Math.round(areaSF * 0.4));  // 40% — planted areas
+        _addIfMissing('erosion-control', Math.round(areaSF * 0.5));
 
         // Calculate mobilization as 10% of non-mobilization construction
         const mobilItem = items.find(i => i._isMobilization);
