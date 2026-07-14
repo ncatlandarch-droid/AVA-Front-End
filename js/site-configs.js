@@ -136,7 +136,20 @@ const SITE_CONFIGS = {
     id: 'inspiration-courtyard', name: 'Inspiration Courtyard', shortName: 'Inspiration Courtyard',
     college: 'College of Engineering', slogan: 'Digital Twin for Inspiration Courtyard',
     baselineImage: 'baselines/inspiration-courtyard.jpg',
-    metrics: { totalArea: 12196, totalAreaAcres: 0.28, elevationDrop: 18, soilType: 'Compacted Piedmont Clay', budget: 140000 }, baselineScore: 63,
+    metrics: {
+      totalArea: 12196, totalAreaAcres: 0.28, elevationDrop: 18,
+      soilType: 'Compacted Piedmont Clay', budget: 140000,
+      // ── SketchUp Takeoff (existing conditions) ──
+      existingHardscapeSF: 9292,     // total concrete/brick paved area
+      existingPlazaSF: 6238,          // core plaza brick pavers
+      existingSoftscapeSF: 2904,      // lawn/green areas (12196 - 9292)
+      buildingWallFace1SF: 4440,      // east/north building wall
+      buildingWallFace2SF: 3796,      // west/south building wall
+      totalAvailableWallSF: 8236,     // combined wall area for living walls
+      existingTrees: 1,               // large shade tree (6"+ cal)
+      existingSeatWalls: true,        // curved masonry seat walls present
+      existingFurniture: true         // metal table + seating cluster
+    }, baselineScore: 63,
     history: {
       title: 'Inspiration Courtyard — Monroe Hall Environs',
       summary: 'An institutional courtyard and pedestrian thoroughfare framed by Monroe Hall, McNair Hall, and Fort IRC Building. Currently in a transitional construction phase with newly poured concrete flatwork, empty angular planter beds, and severely compacted bare soil beneath mature oak canopy. A $140K SITES v2 renovation targets soil remediation, stormwater bioretention, and native Piedmont biodiversity restoration.'

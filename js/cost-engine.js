@@ -426,6 +426,7 @@ window.COST_ENGINE = {
 
     const areaSF = Math.round((config.metrics?.totalAreaAcres || 1) * 43560);
     const siteName = config.name || siteId;
+    const m = config.metrics || {};
 
     // Build design context for AI
     let designInfo = '';
@@ -442,6 +443,24 @@ window.COST_ENGINE = {
       }
     }
 
+    // Build takeoff context from SketchUp data (if available)
+    let takeoffInfo = '';
+    if (m.existingHardscapeSF) {
+      takeoffInfo = `
+EXISTING CONDITIONS (from SketchUp takeoff — use these as ground truth):
+- Existing hardscape (concrete/brick): ${m.existingHardscapeSF} SF
+- Core plaza pavers: ${m.existingPlazaSF || 'unknown'} SF
+- Existing softscape (lawn/green): ${m.existingSoftscapeSF || 'unknown'} SF
+- Building wall face 1: ${m.buildingWallFace1SF || 0} SF
+- Building wall face 2: ${m.buildingWallFace2SF || 0} SF
+- Total available wall area for living walls: ${m.totalAvailableWallSF || 0} SF
+- Existing trees: ${m.existingTrees || 0}
+
+IMPORTANT: For "living-wall", estimate what PERCENTAGE of the ${m.totalAvailableWallSF || 0} SF available wall area is covered with green/living wall in the image. Use that as your qty.
+For "demolition", use the existing hardscape area (${m.existingHardscapeSF} SF) as the maximum — only count surfaces being removed.
+`;
+    }
+
     // Build the valid IDs list from database
     const validIds = COST_DB.getItemIds();
 
@@ -449,7 +468,7 @@ window.COST_ENGINE = {
     const analysisPrompt = `You are a landscape element counter. Your ONLY job is to count what you see in this image and what the design list specifies.
 
 Site: "${siteName}", Total Area: ${areaSF} SF.
-${designInfo}
+${takeoffInfo}${designInfo}
 COUNT every element visible in the image AND mentioned in the design list above.
 For area-based items (pavers, gardens, groundcover), estimate the square footage from the image.
 For unit items (trees, benches, lights), count each one visible.
@@ -465,12 +484,13 @@ RULES:
 - For demolition: estimate ONLY existing surfaces being removed (old pavement, etc). If it's a new site, set qty to 0 or omit.
 - For irrigation: estimate SF of planted/landscaped areas only.
 - For electrical: estimate SF of lit areas + conduit runs only (typically 20-40% of site).
+- For living-wall: look at the building walls in the image and estimate what SF of wall has green/living wall coverage.
 - If the design list mentions an element, INCLUDE IT even if hard to see.
 - ALL quantities must be whole numbers.
 - For mobilization, set qty to 1.
 
 Return ONLY a JSON array, no markdown, no explanation:
-[{"id":"concrete-paver","qty":4000},{"id":"shade-tree","qty":12},{"id":"bench","qty":6}]`;
+[{"id":"concrete-paver","qty":4000},{"id":"shade-tree","qty":12},{"id":"living-wall","qty":3000},{"id":"bench","qty":6}]`;
 
     const payload = {
       contents: [{
