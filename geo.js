@@ -672,25 +672,34 @@ window.GEO = (() => {
         // Hide point cloud when mesh is available (mesh is higher quality)
         if (_droneLayers.pointCloud) _droneLayers.pointCloud.show = false;
         console.log(`[AVA GEO] ✅ 3D Mesh loaded (asset ${assets.mesh})`);
+        // Fly to mesh bounds so user can see it
+        try {
+          await meshTileset.readyPromise;
+          _cemViewer.flyTo(meshTileset, { duration: 2.0 });
+          console.log('[AVA GEO] 📍 Camera zoomed to mesh bounds');
+        } catch (flyErr) {
+          console.warn('[AVA GEO] Could not fly to mesh:', flyErr.message);
+        }
       } catch (e) {
         console.warn('[AVA GEO] 3D Mesh failed:', e.message);
       }
     }
 
-    // Orthomosaic (Imagery Layer)
-    if (assets.orthomosaic) {
-      try {
-        const provider = await Cesium.IonImageryProvider.fromAssetId(assets.orthomosaic);
-        const layer = _cemViewer.imageryLayers.addImageryProvider(provider);
-        layer.alpha = 0.85;  // Slightly transparent so terrain shows through
-        _droneLayers.orthomosaic = layer;
-        console.log(`[AVA GEO] ✅ Orthomosaic loaded (asset ${assets.orthomosaic})`);
-      } catch (e) {
-        console.warn('[AVA GEO] Orthomosaic failed:', e.message);
-      }
-    }
+    // Orthomosaic — disabled for now, tiles 404 at high zoom outside small coverage area
+    // TODO: Re-enable once we confirm geo-extent from Pix4D report
+    // if (assets.orthomosaic) {
+    //   try {
+    //     const provider = await Cesium.IonImageryProvider.fromAssetId(assets.orthomosaic);
+    //     const layer = _cemViewer.imageryLayers.addImageryProvider(provider);
+    //     layer.alpha = 0.85;
+    //     _droneLayers.orthomosaic = layer;
+    //     console.log(`[AVA GEO] ✅ Orthomosaic loaded (asset ${assets.orthomosaic})`);
+    //   } catch (e) {
+    //     console.warn('[AVA GEO] Orthomosaic failed:', e.message);
+    //   }
+    // }
 
-    if (_droneLayers.pointCloud || _droneLayers.mesh || _droneLayers.orthomosaic) {
+    if (_droneLayers.pointCloud || _droneLayers.mesh) {
       if (typeof showToast === 'function') showToast('Drone scan loaded — Pix4D May 2026', 'success');
     }
   }
