@@ -63,12 +63,14 @@ window.GEO = (() => {
   const PIX4D_ASSETS = {
     'inspiration-courtyard': {
       pointCloud:  5075855,   // 3D Tiles — dense point cloud
+      mesh:        5075914,   // 3D Tiles — textured photogrammetry mesh
       dsm:         5075858,   // Terrain — digital surface model
       orthomosaic: 5075860,   // Imagery — aerial orthomosaic
     }
   };
   let _droneLayers = {
     pointCloud:  null,   // Cesium3DTileset
+    mesh:        null,   // Cesium3DTileset (textured photogrammetry)
     orthomosaic: null,   // ImageryLayer
     dsm:         null,   // TerrainProvider (stored but not auto-swapped)
     visible:     false,
@@ -658,6 +660,23 @@ window.GEO = (() => {
       }
     }
 
+    // 3D Mesh (Textured Photogrammetry)
+    if (assets.mesh) {
+      try {
+        const meshResource = await Cesium.IonResource.fromAssetId(assets.mesh);
+        const meshTileset = await Cesium.Cesium3DTileset.fromUrl(meshResource, {
+          maximumScreenSpaceError: 4
+        });
+        _cemViewer.scene.primitives.add(meshTileset);
+        _droneLayers.mesh = meshTileset;
+        // Hide point cloud when mesh is available (mesh is higher quality)
+        if (_droneLayers.pointCloud) _droneLayers.pointCloud.show = false;
+        console.log(`[AVA GEO] ✅ 3D Mesh loaded (asset ${assets.mesh})`);
+      } catch (e) {
+        console.warn('[AVA GEO] 3D Mesh failed:', e.message);
+      }
+    }
+
     // Orthomosaic (Imagery Layer)
     if (assets.orthomosaic) {
       try {
@@ -671,7 +690,7 @@ window.GEO = (() => {
       }
     }
 
-    if (_droneLayers.pointCloud || _droneLayers.orthomosaic) {
+    if (_droneLayers.pointCloud || _droneLayers.mesh || _droneLayers.orthomosaic) {
       if (typeof showToast === 'function') showToast('Drone scan loaded — Pix4D May 2026', 'success');
     }
   }
@@ -680,10 +699,14 @@ window.GEO = (() => {
     if (_droneLayers.pointCloud && _cemViewer) {
       _cemViewer.scene.primitives.remove(_droneLayers.pointCloud);
     }
+    if (_droneLayers.mesh && _cemViewer) {
+      _cemViewer.scene.primitives.remove(_droneLayers.mesh);
+    }
     if (_droneLayers.orthomosaic && _cemViewer) {
       _cemViewer.imageryLayers.remove(_droneLayers.orthomosaic);
     }
     _droneLayers.pointCloud = null;
+    _droneLayers.mesh = null;
     _droneLayers.orthomosaic = null;
     _droneLayers.dsm = null;
     _droneLayers.visible = false;
@@ -695,6 +718,7 @@ window.GEO = (() => {
     if (_droneLayers.visible && _droneLayers.siteId === siteId) {
       // Toggle off
       if (_droneLayers.pointCloud) _droneLayers.pointCloud.show = false;
+      if (_droneLayers.mesh) _droneLayers.mesh.show = false;
       if (_droneLayers.orthomosaic) _droneLayers.orthomosaic.show = false;
       _droneLayers.visible = false;
       if (typeof showToast === 'function') showToast('Drone scan hidden', 'info');
@@ -702,6 +726,7 @@ window.GEO = (() => {
     } else if (_droneLayers.siteId === siteId) {
       // Toggle on
       if (_droneLayers.pointCloud) _droneLayers.pointCloud.show = true;
+      if (_droneLayers.mesh) _droneLayers.mesh.show = true;
       if (_droneLayers.orthomosaic) _droneLayers.orthomosaic.show = true;
       _droneLayers.visible = true;
       if (typeof showToast === 'function') showToast('Drone scan visible', 'success');
