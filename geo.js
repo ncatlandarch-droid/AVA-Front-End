@@ -58,6 +58,23 @@ window.GEO = (() => {
   let _lfMap      = null;
   let _lfMarkers  = {};
 
+  // ── Pix4D Drone Scan Layers (Cesium ion assets) ──────────
+  // Uploaded from Dr. Momtanu Chakraborty's May 30, 2026 drone flight
+  const PIX4D_ASSETS = {
+    'inspiration-courtyard': {
+      pointCloud:  5075855,   // 3D Tiles — dense point cloud
+      dsm:         5075858,   // Terrain — digital surface model
+      orthomosaic: 5075860,   // Imagery — aerial orthomosaic
+    }
+  };
+  let _droneLayers = {
+    pointCloud:  null,   // Cesium3DTileset
+    orthomosaic: null,   // ImageryLayer
+    dsm:         null,   // TerrainProvider (stored but not auto-swapped)
+    visible:     false,
+    siteId:      null
+  };
+
   /* ── Public API ───────────────────────────────────────── */
 
   function init(mapsKey, cesiumToken) {
@@ -614,6 +631,88 @@ window.GEO = (() => {
     _cemAddClickHandler();
   }
 
+  // ── Drone Scan Layers ──────────────────────────────────────
+  async function _cemLoadDroneLayers(siteId) {
+    if (!_cemViewer || _droneLayers.siteId === siteId) return;
+    _cemRemoveDroneLayers();
+
+    const assets = PIX4D_ASSETS[siteId];
+    if (!assets) return;
+
+    _droneLayers.siteId = siteId;
+    _droneLayers.visible = true;
+    console.log(`[AVA GEO] Loading drone scan for ${siteId}...`);
+
+    // Point Cloud (3D Tiles)
+    if (assets.pointCloud) {
+      try {
+        const resource = await Cesium.IonResource.fromAssetId(assets.pointCloud);
+        const tileset = await Cesium.Cesium3DTileset.fromUrl(resource, {
+          maximumScreenSpaceError: 8
+        });
+        _cemViewer.scene.primitives.add(tileset);
+        _droneLayers.pointCloud = tileset;
+        console.log(`[AVA GEO] ✅ Point cloud loaded (asset ${assets.pointCloud})`);
+      } catch (e) {
+        console.warn('[AVA GEO] Point cloud failed:', e.message);
+      }
+    }
+
+    // Orthomosaic (Imagery Layer)
+    if (assets.orthomosaic) {
+      try {
+        const provider = await Cesium.IonImageryProvider.fromAssetId(assets.orthomosaic);
+        const layer = _cemViewer.imageryLayers.addImageryProvider(provider);
+        layer.alpha = 0.85;  // Slightly transparent so terrain shows through
+        _droneLayers.orthomosaic = layer;
+        console.log(`[AVA GEO] ✅ Orthomosaic loaded (asset ${assets.orthomosaic})`);
+      } catch (e) {
+        console.warn('[AVA GEO] Orthomosaic failed:', e.message);
+      }
+    }
+
+    if (_droneLayers.pointCloud || _droneLayers.orthomosaic) {
+      if (typeof showToast === 'function') showToast('Drone scan loaded — Pix4D May 2026', 'success');
+    }
+  }
+
+  function _cemRemoveDroneLayers() {
+    if (_droneLayers.pointCloud && _cemViewer) {
+      _cemViewer.scene.primitives.remove(_droneLayers.pointCloud);
+    }
+    if (_droneLayers.orthomosaic && _cemViewer) {
+      _cemViewer.imageryLayers.remove(_droneLayers.orthomosaic);
+    }
+    _droneLayers.pointCloud = null;
+    _droneLayers.orthomosaic = null;
+    _droneLayers.dsm = null;
+    _droneLayers.visible = false;
+    _droneLayers.siteId = null;
+  }
+
+  function toggleDroneScan(siteId) {
+    if (!_cemViewer) return false;
+    if (_droneLayers.visible && _droneLayers.siteId === siteId) {
+      // Toggle off
+      if (_droneLayers.pointCloud) _droneLayers.pointCloud.show = false;
+      if (_droneLayers.orthomosaic) _droneLayers.orthomosaic.show = false;
+      _droneLayers.visible = false;
+      if (typeof showToast === 'function') showToast('Drone scan hidden', 'info');
+      return false;
+    } else if (_droneLayers.siteId === siteId) {
+      // Toggle on
+      if (_droneLayers.pointCloud) _droneLayers.pointCloud.show = true;
+      if (_droneLayers.orthomosaic) _droneLayers.orthomosaic.show = true;
+      _droneLayers.visible = true;
+      if (typeof showToast === 'function') showToast('Drone scan visible', 'success');
+      return true;
+    } else {
+      // Load for new site
+      _cemLoadDroneLayers(siteId);
+      return true;
+    }
+  }
+
   function _cemFocusSite(siteId) {
     const cfg = typeof SITE_CONFIGS !== 'undefined' ? SITE_CONFIGS[siteId] : null;
     if (!cfg?.lat || !_cemViewer) return;
@@ -623,6 +722,10 @@ window.GEO = (() => {
       duration: 2.0
     });
     setTimeout(() => _cemShowPopup(siteId), 2200);
+    // Auto-load drone layers if available for this site
+    if (PIX4D_ASSETS[siteId]) {
+      setTimeout(() => _cemLoadDroneLayers(siteId), 2500);
+    }
   }
 
   function _cemResetView() {
@@ -1160,8 +1263,9 @@ window.GEO = (() => {
   }
 
   return {
-    init, focusSite, resetView, isReady, searchNearby, refreshMarkers, switchMode,
+    init, focusSite, resetView, isReady, searchNearby, refreshMarkers, switchMode, toggleDroneScan,
     hidePopup: _cemHidePopup,
-    get mode() { return _mode; }
+    get mode() { return _mode; },
+    get droneScanActive() { return _droneLayers.visible; }
   };
 })();
