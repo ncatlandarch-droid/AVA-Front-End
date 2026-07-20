@@ -44,6 +44,7 @@ window.GEO = (() => {
 
   // Cesium
   let _cemViewer          = null;
+  let _cemGoogleTileset   = null;   // Google Photorealistic 3D Tiles reference
   let _cemEntities        = {};
   let _cemActivePopupSiteId = null;
 
@@ -341,6 +342,7 @@ window.GEO = (() => {
             `https://tile.googleapis.com/v1/3dtiles/root.json?key=${encodeURIComponent(mapsKey)}`
           );
           _cemViewer.scene.primitives.add(tileset);
+          _cemGoogleTileset = tileset;  // Store ref for drone scan toggle
           // Load Cesium World Terrain alongside 3D tiles so CLAMP_TO_GROUND
           // has accurate ellipsoid heights — without this, pins clamp to sea level.
           Cesium.createWorldTerrainAsync({ requestVertexNormals: false })
@@ -671,7 +673,9 @@ window.GEO = (() => {
         _droneLayers.mesh = meshTileset;
         // Hide point cloud when mesh is available (mesh is higher quality)
         if (_droneLayers.pointCloud) _droneLayers.pointCloud.show = false;
-        console.log(`[AVA GEO] ✅ 3D Mesh loaded (asset ${assets.mesh})`);
+        // Hide Google 3D Tiles so drone mesh is visible (they overlap)
+        if (_cemGoogleTileset) _cemGoogleTileset.show = false;
+        console.log(`[AVA GEO] ✅ 3D Mesh loaded — Google 3D Tiles hidden`);
         // Fly to mesh bounds so user can see it
         try {
           await meshTileset.readyPromise;
@@ -729,14 +733,18 @@ window.GEO = (() => {
       if (_droneLayers.pointCloud) _droneLayers.pointCloud.show = false;
       if (_droneLayers.mesh) _droneLayers.mesh.show = false;
       if (_droneLayers.orthomosaic) _droneLayers.orthomosaic.show = false;
+      // Restore Google 3D Tiles
+      if (_cemGoogleTileset) _cemGoogleTileset.show = true;
       _droneLayers.visible = false;
-      if (typeof showToast === 'function') showToast('Drone scan hidden', 'info');
+      if (typeof showToast === 'function') showToast('Drone scan hidden — Google 3D restored', 'info');
       return false;
     } else if (_droneLayers.siteId === siteId) {
       // Toggle on
       if (_droneLayers.pointCloud) _droneLayers.pointCloud.show = true;
       if (_droneLayers.mesh) _droneLayers.mesh.show = true;
       if (_droneLayers.orthomosaic) _droneLayers.orthomosaic.show = true;
+      // Hide Google 3D Tiles again
+      if (_cemGoogleTileset) _cemGoogleTileset.show = false;
       _droneLayers.visible = true;
       if (typeof showToast === 'function') showToast('Drone scan visible', 'success');
       return true;
