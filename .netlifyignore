@@ -7,3 +7,6 @@ baselines/ava-daughter-draft.png
 .firebaserc
 # Raw shapefiles (303 MB) — not needed at runtime; processed GeoJSON goes in data/guilford/processed/
 data/guilford/raw/
+# Pix4D photogrammetry outputs (400+ MB) — hosted on Cesium ion, not Netlify CDN
+Inspiration_courtyard_05302026_outputs_photogrammetry/
+scripts/cesium-upload.mjs
