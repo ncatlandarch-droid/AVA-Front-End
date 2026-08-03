@@ -61,26 +61,175 @@ const GALLERY = {
     }
   },
 
-  openImageLightbox(imageUrl, title) {
-    // Create full-screen lightbox overlay for image viewing & download
+  async downloadDesignWithWatermark(designId) {
+    const design = typeof designId === 'string' 
+      ? this.allDesigns.find(d => d.id === designId) 
+      : designId;
+    if (!design || !design.imageUrl) {
+      if (typeof showToast === 'function') showToast('Design image not found', 'warn');
+      return;
+    }
+
+    if (typeof showToast === 'function') showToast('Preparing tagged download...', 'info');
+
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = () => {
+          // Fallback: fetch blob via fetch API if crossOrigin direct load fails
+          fetch(design.imageUrl)
+            .then(res => res.blob())
+            .then(blob => {
+              const url = URL.createObjectURL(blob);
+              img.onload = () => { URL.revokeObjectURL(url); resolve(); };
+              img.onerror = reject;
+              img.src = url;
+            })
+            .catch(reject);
+        };
+        img.src = design.imageUrl;
+      });
+
+      const origW = img.naturalWidth || 1024;
+      const origH = img.naturalHeight || 1024;
+
+      const c = document.createElement('canvas');
+      c.width = origW;
+      c.height = origH;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, origW, origH);
+
+      const scale = Math.max(1, origW / 1024);
+
+      // ── Credit / Attribution (bottom-left) ──
+      const siteName = (window.SITE_CONFIGS && SITE_CONFIGS[design.siteId]?.name) || design.siteId || 'Site Design';
+      const author = design.authorName || 'Designer';
+      const creditText = `AVA V.4 | ${siteName} | Completed by ${author}`;
+      
+      const creditSize = Math.round(13 * scale);
+      ctx.font = `600 ${creditSize}px 'Inter', sans-serif`;
+      const cpad = Math.round(10 * scale);
+
+      const ctm = ctx.measureText(creditText);
+      const cw = ctm.width + cpad * 2;
+      const ch = creditSize + cpad * 2;
+      const cx = Math.round(16 * scale);
+      const cy = origH - ch - Math.round(16 * scale);
+
+      // Dark background badge
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(cx, cy, cw, ch, Math.round(6 * scale));
+      else ctx.rect(cx, cy, cw, ch);
+      ctx.fill();
+
+      // Gold border
+      ctx.strokeStyle = 'rgba(253, 185, 39, 0.9)';
+      ctx.lineWidth = Math.round(1.5 * scale);
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(cx, cy, cw, ch, Math.round(6 * scale));
+      else ctx.rect(cx, cy, cw, ch);
+      ctx.stroke();
+
+      // Text
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(creditText, cx + cpad, cy + ch / 2);
+
+      // ── SITES Score badge (top-right) ──
+      if (design.sitesScore > 0 || design.tier) {
+        const scoreVal = design.sitesScore || 0;
+        const tierVal = (design.tier || 'NONE').toUpperCase();
+        const scoreText = `SITES v2: ${scoreVal}/200 — ${tierVal}`;
+        
+        const sSize = Math.round(13 * scale);
+        ctx.font = `bold ${sSize}px 'Outfit', sans-serif`;
+        const stm = ctx.measureText(scoreText);
+        const spad = Math.round(10 * scale);
+        const sw = stm.width + spad * 2;
+        const sh = sSize + spad * 2;
+        const sx = origW - sw - Math.round(16 * scale);
+        const sy = Math.round(16 * scale);
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(sx, sy, sw, sh, Math.round(6 * scale));
+        else ctx.rect(sx, sy, sw, sh);
+        ctx.fill();
+
+        ctx.fillStyle = '#4CAF50';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(scoreText, sx + spad, sy + sh / 2);
+      }
+
+      // Export & Download
+      c.toBlob((blob) => {
+        if (!blob) {
+          if (typeof showToast === 'function') showToast('Download failed', 'warn');
+          return;
+        }
+        const fileName = `AVA-Community-${(siteName || 'Design').replace(/\s+/g, '-')}-${Date.now()}.png`;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        if (typeof showToast === 'function') showToast('Downloaded tagged design! 🎨', 'success');
+      }, 'image/png');
+
+    } catch (err) {
+      console.error('[AVA] Community download error:', err);
+      window.open(design.imageUrl, '_blank');
+    }
+  },
+
+  openImageLightbox(designOrUrl, title) {
     const existing = document.getElementById('imageLightbox');
     if (existing) existing.remove();
+
+    let imageUrl = designOrUrl;
+    let design = null;
+
+    if (typeof designOrUrl === 'object' && designOrUrl !== null) {
+      design = designOrUrl;
+      imageUrl = design.imageUrl;
+    } else if (typeof designOrUrl === 'string') {
+      design = this.allDesigns.find(d => d.imageUrl === designOrUrl || d.id === designOrUrl) || null;
+    }
+
     const overlay = document.createElement('div');
     overlay.id = 'imageLightbox';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.85);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:zoom-out;';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:zoom-out;padding:20px;';
     overlay.onclick = () => overlay.remove();
+
     const img = document.createElement('img');
     img.src = imageUrl;
     img.alt = title || 'Community Design';
-    img.style.cssText = 'max-width:90vw;max-height:80vh;object-fit:contain;border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,0.5);';
+    img.style.cssText = 'max-width:90vw;max-height:78vh;object-fit:contain;border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,0.6);';
     img.onclick = (e) => e.stopPropagation();
-    const dlBtn = document.createElement('a');
-    dlBtn.href = imageUrl;
-    dlBtn.download = (title || 'AVA-Design').replace(/\s+/g, '-') + '.png';
-    dlBtn.target = '_blank';
-    dlBtn.textContent = '⬇ Download Image';
-    dlBtn.style.cssText = 'margin-top:16px;padding:10px 24px;background:var(--aggie-gold,#FDB927);color:#002244;font-weight:700;font-size:14px;border-radius:99px;text-decoration:none;cursor:pointer;transition:transform 0.2s;';
-    dlBtn.onclick = (e) => e.stopPropagation();
+
+    const dlBtn = document.createElement('button');
+    dlBtn.textContent = '⬇ Download Tagged PNG';
+    dlBtn.style.cssText = 'margin-top:16px;padding:12px 28px;background:var(--aggie-gold,#FDB927);color:#002244;font-weight:700;font-size:14px;border:none;border-radius:99px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.3);';
+    dlBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (design) {
+        this.downloadDesignWithWatermark(design);
+      } else {
+        window.open(imageUrl, '_blank');
+      }
+    };
+
     overlay.appendChild(img);
     overlay.appendChild(dlBtn);
     document.body.appendChild(overlay);
@@ -136,7 +285,7 @@ const GALLERY = {
         : '';
       return `<div class="community-card">
         ${deleteBtn}
-        <div class="community-card-img" onclick="GALLERY.openImageLightbox('${d.imageUrl}','${escapeHTML(siteName)} Design')" style="cursor:zoom-in;" title="Click to enlarge">
+        <div class="community-card-img" onclick="GALLERY.openImageLightbox(GALLERY.allDesigns.find(d => d.id === '${d.id}'))" style="cursor:zoom-in;" title="Click to view & download">
           <img src="${d.imageUrl}" alt="Design" loading="lazy" onerror="this.style.display='none'">
           <div class="community-card-tier-badge ${d.tier || ''}">${tierMap[d.tier] || ''} ${(d.tier || 'none')}</div>
         </div>
@@ -150,6 +299,9 @@ const GALLERY = {
           <div class="community-card-actions">
             <button class="community-vote-btn ${hasVoted ? 'voted' : ''}" onclick="event.stopPropagation();GALLERY.vote('${d.id}').then(()=>GALLERY.render())" title="${hasVoted ? 'Click to remove vote' : 'Click to vote'}">
               ${hasVoted ? '\u2764\uFE0F' : '\u{1F90D}'} ${d.votes || 0}
+            </button>
+            <button class="community-vote-btn" onclick="event.stopPropagation();GALLERY.downloadDesignWithWatermark('${d.id}')" title="Download tagged image">
+              <span class="material-symbols-outlined" style="font-size:16px;vertical-align:middle;">download</span>
             </button>
             <span class="community-card-date">${d.createdAt?.toDate ? d.createdAt.toDate().toLocaleDateString() : ''}</span>
           </div>
