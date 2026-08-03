@@ -666,10 +666,10 @@ window.GEO_LAYERS = (() => {
           geom.getArray()[0].getArray().forEach(pt => parcelRing.push({ lat: pt.lat(), lng: pt.lng() }));
           imageBounds = { s: parseFloat(s), w: parseFloat(w), n: parseFloat(n), e: parseFloat(e) };
 
-          // Bake parcel boundary onto the image using Static Maps path parameter
+          // Bake parcel boundary onto the image using Static Maps path parameter (max 15 points to fit URL length limit)
           let ring = parcelRing;
-          if (ring.length > 100) {
-            const step = Math.ceil(ring.length / 100);
+          if (ring.length > 15) {
+            const step = Math.ceil(ring.length / 15);
             ring = ring.filter((_, i) => i % step === 0);
           }
           // Close the polygon
@@ -679,6 +679,10 @@ window.GEO_LAYERS = (() => {
           const pathCoords = ring.map(p => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('|');
           const pathParam = `&path=color:0xFDB927FF|weight:3|fillcolor:0xFDB92722|${pathCoords}`;
           baselineImage = `https://maps.googleapis.com/maps/api/staticmap?visible=${s},${w}|${n},${e}&size=800x600&scale=2&maptype=satellite${pathParam}&key=${_mapsKey}`;
+          if (baselineImage.length > 1800) {
+            // Clean fallback without path param if URL is still too long
+            baselineImage = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=17&size=800x600&scale=2&maptype=satellite&key=${_mapsKey}`;
+          }
         } else {
           baselineImage = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=18&size=800x600&maptype=satellite&key=${_mapsKey}`;
         }
