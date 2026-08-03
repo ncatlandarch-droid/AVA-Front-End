@@ -460,7 +460,7 @@ async function callGeminiTextOnly(prompt, imageBase64) {
   let lastError = null;
   for (const model of models) {
     try {
-      let resp;
+      let resp = null;
       if (!isLocal) {
         try {
           resp = await fetch('/.netlify/functions/gemini-proxy', {
@@ -469,21 +469,26 @@ async function callGeminiTextOnly(prompt, imageBase64) {
           });
         } catch (_) { resp = null; }
       }
-      if (!resp?.ok) {
-        if (!state.geminiKey) throw new Error('Design generation unavailable — contact the site administrator.');
-        resp = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`,
-          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mkPayload()) }
-        );
+      if (!resp || !resp.ok) {
+        if (isLocal && state.geminiKey) {
+          resp = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`,
+            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mkPayload()) }
+          );
+        } else {
+          console.warn(`[AVA] Model ${model} failed via proxy, trying next...`);
+          continue;
+        }
       }
-      if (!resp.ok) { const e = await resp.json().catch(()=>({})); throw new Error(e?.error?.message || `${resp.status}`); }
+      if (!resp.ok) { const e = await resp.json().catch(()=>({})); lastError = new Error(e?.error?.message || `${resp.status}`); continue; }
       const data = await resp.json();
       let txt = '';
       (data.candidates?.[0]?.content?.parts || []).forEach(p => { if (p.text) txt += p.text; });
+      if (!txt) { lastError = new Error('Empty AI response text'); continue; }
       return { text: txt };
-    } catch (e) { lastError = e; }
+    } catch (e) { lastError = e; console.warn(`[AVA] Model ${model} error:`, e.message); continue; }
   }
-  throw lastError || new Error('All Gemini models failed');
+  throw lastError || new Error('AI Vision analysis temporarily unavailable. Try again in a moment.');
 }
 
 function buildPlanViewPrompt(userPrompt) {
@@ -556,7 +561,11 @@ ALL coordinates must be strictly within the bounding box. Spread elements across
 async function analyzeParcelAerial(config) {
   if (!config.baselineImage) return null;
   try {
-    const imageBase64 = await imageToBase64(config.baselineImage);
+    let imageBase64 = null;
+    try {
+      imageBase64 = await imageToBase64(config.baselineImage);
+    } catch (_) { imageBase64 = null; }
+
     const acres = config.metrics?.totalAreaAcres || '?';
     const soil  = config.metrics?.soilType || 'unknown';
     const use   = config.metrics?.landUse ? `, current use: ${config.metrics.landUse}` : '';
@@ -564,7 +573,7 @@ async function analyzeParcelAerial(config) {
 
     const prompt = `You are an expert landscape architect and sustainability consultant performing an existing conditions analysis.
 
-Analyze this satellite aerial image of ${config.name} (${acres} acres, ${soil} soil${use}${zone}).
+Analyze this site of ${config.name} (${acres} acres, ${soil} soil${use}${zone}).
 
 Provide a professional site analysis in this exact structure:
 
@@ -587,11 +596,13 @@ LEED_ND_BASELINE: [0-110]
 LBC_BASELINE: [0-7]
 CARBON_BASELINE: [0-100]`;
 
+    const parts = [{ text: prompt }];
+    if (imageBase64) {
+      parts.push({ inlineData: { mimeType: 'image/jpeg', data: imageBase64 } });
+    }
+
     const payload = {
-      contents: [{ parts: [
-        { text: prompt },
-        { inlineData: { mimeType: 'image/jpeg', data: imageBase64 } }
-      ]}],
+      contents: [{ parts }],
       generationConfig: { responseModalities: ['TEXT'] }
     };
 

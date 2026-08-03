@@ -14,14 +14,15 @@ const ALLOWED_HOSTS = [
   'maps.gstatic.com',
   'firebasestorage.googleapis.com',
   'storage.googleapis.com',
-  'lh3.googleusercontent.com'
+  'lh3.googleusercontent.com',
+  'server.arcgisonline.com'
 ];
 
 export default async (request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
   const url = new URL(request.url);
-  const imageUrl = url.searchParams.get('url');
+  let imageUrl = url.searchParams.get('url');
   if (!imageUrl) {
     return new Response(JSON.stringify({ error: 'Missing url param' }), { status: 400, headers: CORS });
   }
@@ -31,8 +32,17 @@ export default async (request) => {
     return new Response(JSON.stringify({ error: 'Invalid url' }), { status: 400, headers: CORS });
   }
 
-  if (!ALLOWED_HOSTS.some(h => parsed.hostname === h)) {
+  if (!ALLOWED_HOSTS.some(h => parsed.hostname === h || parsed.hostname.endsWith('.' + h))) {
     return new Response(JSON.stringify({ error: 'Host not allowed' }), { status: 403, headers: CORS });
+  }
+
+  // Attach server-side Google Maps key if missing
+  if (parsed.hostname === 'maps.googleapis.com' && !parsed.searchParams.has('key')) {
+    const mapsKey = Netlify.env.get('GOOGLE_MAPS_KEY') || Netlify.env.get('GOOGLE_MAPS_API_KEY');
+    if (mapsKey) {
+      parsed.searchParams.set('key', mapsKey);
+      imageUrl = parsed.toString();
+    }
   }
 
   try {
