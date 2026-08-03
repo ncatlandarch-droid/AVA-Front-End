@@ -279,8 +279,8 @@ ${iterateInstruction}${jsonBlock}`;
 }
 
 async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeType, originalBaselineBase64) {
-  // Model cascade: ALWAYS try highest quality first, then fall back
-  const models = [...new Set(['gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'])];
+  // Model cascade: try gemini-2.5-flash and gemini-2.5-pro
+  const models = ['gemini-2.5-flash', 'gemini-2.5-pro'];
   const payload = () => {
     const parts = [
       { text: prompt },
@@ -350,7 +350,7 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
 
 // ── Region Infill — mask-based editing ──
 async function callGeminiInfill(userPrompt, imageBase64, maskBase64) {
-  const models = ['gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
+  const models = ['gemini-2.5-flash', 'gemini-2.5-pro'];
   const sysPrompt = `You are an expert landscape architecture image editor performing a REGIONAL EDIT on a campus design visualization.
 
 TASK: Edit the region indicated by the white area in the MASK image according to the user's request. The surrounding context (black mask area) is your design reference.

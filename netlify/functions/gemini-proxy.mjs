@@ -30,7 +30,9 @@ export default async (request) => {
     let lastError = null;
     for (const key of keys) {
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+        const isImagen = model.startsWith('imagen');
+        const endpoint = isImagen ? ':predict' : ':generateContent';
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}${endpoint}?key=${key}`;
         const resp = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
