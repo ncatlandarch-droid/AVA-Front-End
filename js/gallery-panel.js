@@ -324,7 +324,7 @@ const GALLERY = {
       <button class="btn-primary" onclick="GALLERY.toggleDownloadDropdown('${designId}')" style="padding:12px 28px;background:var(--aggie-gold,#FDB927);color:#002244;font-weight:700;font-size:14px;border:none;border-radius:99px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.3);display:flex;align-items:center;gap:6px;">
         <span class="material-symbols-outlined">download</span> Download Options <span class="material-symbols-outlined" style="font-size:16px">expand_more</span>
       </button>
-      <div class="download-dropdown-menu" style="bottom:auto;top:calc(100% + 8px);">
+      <div class="download-dropdown-menu" style="bottom:calc(100% + 12px);top:auto;left:50%;transform:translateX(-50%);z-index:10000;">
         <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', null);GALLERY.closeDownloadDropdown('${designId}')">
           <span class="material-symbols-outlined">photo_size_select_actual</span> Original Size
           <span class="download-size-hint">~1024px • Screen/Web</span>
