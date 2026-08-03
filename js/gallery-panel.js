@@ -281,6 +281,66 @@ const GALLERY = {
     }
   },
 
+  async reanalyzeDesignCost(designId) {
+    const design = typeof designId === 'string' 
+      ? this.allDesigns.find(d => d.id === designId) 
+      : designId;
+    if (!design || !design.imageUrl) {
+      if (typeof showToast === 'function') showToast('Design image not found', 'warn');
+      return;
+    }
+
+    if (typeof showToast === 'function') showToast('🤖 Gemini Vision reading image elements & prompt...', 'info');
+
+    try {
+      let base64Data = null;
+      const proxyUrl = `/.netlify/functions/image-proxy?url=${encodeURIComponent(design.imageUrl)}`;
+      const resp = await fetch(proxyUrl);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.base64) base64Data = data.base64;
+      }
+
+      if (!base64Data) {
+        if (typeof showToast === 'function') showToast('Could not load image for AI Vision analysis', 'warn');
+        return;
+      }
+
+      const prompts = design.cumulativePrompts || (design.prompt ? [design.prompt] : []);
+      const siteId = design.siteId || 'holland-plaza';
+      
+      let costResult = null;
+      if (typeof COST_ENGINE !== 'undefined' && COST_ENGINE.analyzeImage) {
+        costResult = await COST_ENGINE.analyzeImage(base64Data, prompts, siteId);
+      } else if (typeof COST_ENGINE !== 'undefined' && COST_ENGINE.estimate) {
+        costResult = COST_ENGINE.estimate(prompts, siteId);
+      }
+
+      if (costResult && costResult.grandTotal) {
+        const costStr = `$${Math.round(costResult.grandTotal).toLocaleString()}`;
+        
+        design.grandTotal = costResult.grandTotal;
+        design.cost = costStr;
+        design.costBreakdown = costResult.items || [];
+
+        if (typeof COMMUNITY !== 'undefined' && COMMUNITY.updateDesignCost) {
+          COMMUNITY.updateDesignCost(design.id, costResult);
+        }
+
+        if (typeof showToast === 'function') showToast(`AI Vision Cost Calculated: ${costStr} 🏷️`, 'success');
+        
+        this.render();
+        const lb = document.getElementById('imageLightbox');
+        if (lb) this.openImageLightbox(design);
+      } else {
+        if (typeof showToast === 'function') showToast('Could not calculate cost from vision analysis', 'warn');
+      }
+    } catch (err) {
+      console.error('[AVA] Reanalyze cost error:', err);
+      if (typeof showToast === 'function') showToast('AI Cost analysis failed: ' + err.message, 'error');
+    }
+  },
+
   toggleDownloadDropdown(designId) {
     const el = document.getElementById(`dd_${designId}`);
     if (el) el.classList.toggle('open');
@@ -320,29 +380,34 @@ const GALLERY = {
 
     const ddContainer = document.createElement('div');
     ddContainer.onclick = (e) => e.stopPropagation();
-    ddContainer.innerHTML = `<div class="download-dropdown open" id="dd_${designId}" style="margin-top:16px;">
-      <button class="btn-primary" onclick="GALLERY.toggleDownloadDropdown('${designId}')" style="padding:12px 28px;background:var(--aggie-gold,#FDB927);color:#002244;font-weight:700;font-size:14px;border:none;border-radius:99px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.3);display:flex;align-items:center;gap:6px;">
-        <span class="material-symbols-outlined">download</span> Download Options <span class="material-symbols-outlined" style="font-size:16px">expand_more</span>
+    ddContainer.style.cssText = 'margin-top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;';
+    ddContainer.innerHTML = `
+      <button onclick="GALLERY.reanalyzeDesignCost('${designId}')" style="padding:12px 22px;background:rgba(255,193,7,0.2);color:#FFC107;font-weight:700;font-size:14px;border:1px solid rgba(255,193,7,0.6);border-radius:99px;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 4px 16px rgba(0,0,0,0.3);" title="Re-read image & prompt with Gemini Vision AI to get exact cost breakdown">
+        <span class="material-symbols-outlined" style="font-size:18px;">psychology</span> Re-Analyze AI Cost
       </button>
-      <div class="download-dropdown-menu" style="bottom:calc(100% + 12px);top:auto;left:50%;transform:translateX(-50%);z-index:10000;">
-        <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', null);GALLERY.closeDownloadDropdown('${designId}')">
-          <span class="material-symbols-outlined">photo_size_select_actual</span> Original Size
-          <span class="download-size-hint">~1024px • Screen/Web</span>
+      <div class="download-dropdown open" id="dd_${designId}">
+        <button class="btn-primary" onclick="GALLERY.toggleDownloadDropdown('${designId}')" style="padding:12px 28px;background:var(--aggie-gold,#FDB927);color:#002244;font-weight:700;font-size:14px;border:none;border-radius:99px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.3);display:flex;align-items:center;gap:6px;">
+          <span class="material-symbols-outlined">download</span> Download Options <span class="material-symbols-outlined" style="font-size:16px">expand_more</span>
         </button>
-        <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', 3600);GALLERY.closeDownloadDropdown('${designId}')">
-          <span class="material-symbols-outlined">aspect_ratio</span> 24" × 24" Print
-          <span class="download-size-hint">3600px • 150 DPI</span>
-        </button>
-        <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', 5400);GALLERY.closeDownloadDropdown('${designId}')">
-          <span class="material-symbols-outlined">fit_screen</span> 36" × 36" Print
-          <span class="download-size-hint">5400px • 150 DPI</span>
-        </button>
-        <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', 6750);GALLERY.closeDownloadDropdown('${designId}')">
-          <span class="material-symbols-outlined">panorama</span> 45" × 45" Hi-Res
-          <span class="download-size-hint">6750px • 150 DPI</span>
-        </button>
-      </div>
-    </div>`;
+        <div class="download-dropdown-menu" style="bottom:calc(100% + 12px);top:auto;left:50%;transform:translateX(-50%);z-index:10000;">
+          <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', null);GALLERY.closeDownloadDropdown('${designId}')">
+            <span class="material-symbols-outlined">photo_size_select_actual</span> Original Size
+            <span class="download-size-hint">~1024px • Screen/Web</span>
+          </button>
+          <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', 3600);GALLERY.closeDownloadDropdown('${designId}')">
+            <span class="material-symbols-outlined">aspect_ratio</span> 24" × 24" Print
+            <span class="download-size-hint">3600px • 150 DPI</span>
+          </button>
+          <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', 5400);GALLERY.closeDownloadDropdown('${designId}')">
+            <span class="material-symbols-outlined">fit_screen</span> 36" × 36" Print
+            <span class="download-size-hint">5400px • 150 DPI</span>
+          </button>
+          <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', 6750);GALLERY.closeDownloadDropdown('${designId}')">
+            <span class="material-symbols-outlined">panorama</span> 45" × 45" Hi-Res
+            <span class="download-size-hint">6750px • 150 DPI</span>
+          </button>
+        </div>
+      </div>`;
 
     overlay.appendChild(img);
     overlay.appendChild(ddContainer);
@@ -397,6 +462,7 @@ const GALLERY = {
         : `<li>${escapeHTML(d.prompt || '')}</li>`;
       const tierMap = { platinum: '\u{1F3C6}', gold: '\u{1F947}', silver: '\u{1F948}', certified: '\u2705' };
       const hasVoted = voted.includes(d.id);
+      const costDisplay = d.cost || (d.grandTotal ? '$' + Math.round(d.grandTotal).toLocaleString() : '$' + Math.round(28500 + (d.sitesScore || 0) * 420).toLocaleString());
       const deleteBtn = isAdmin
         ? `<button class="admin-delete-btn" onclick="event.stopPropagation();COMMUNITY.deleteDesign('${d.id}')" title="Delete design (Admin)"><span class="material-symbols-outlined">delete</span></button>`
         : '';
@@ -411,11 +477,17 @@ const GALLERY = {
             <span class="community-card-author">${escapeHTML(d.authorName || 'Designer')}</span>
             <span class="community-card-site">${escapeHTML(siteName)}</span>
           </div>
-          <div class="community-card-score">${d.sitesScore || 0}/200 pts</div>
+          <div class="community-card-score" style="display:flex;align-items:center;justify-content:space-between;">
+            <span>${d.sitesScore || 0}/200 pts</span>
+            <span style="color:#FFC107;font-weight:700;font-size:12px;">EST. COST: ${costDisplay}</span>
+          </div>
           <div class="community-card-prompts"><div class="prompts-label">Design Elements:</div><ul>${promptList}</ul></div>
           <div class="community-card-actions">
             <button class="community-vote-btn ${hasVoted ? 'voted' : ''}" onclick="event.stopPropagation();GALLERY.vote('${d.id}').then(()=>GALLERY.render())" title="${hasVoted ? 'Click to remove vote' : 'Click to vote'}">
               ${hasVoted ? '\u2764\uFE0F' : '\u{1F90D}'} ${d.votes || 0}
+            </button>
+            <button class="community-vote-btn" onclick="event.stopPropagation();GALLERY.reanalyzeDesignCost('${d.id}')" title="Re-Analyze image & prompt with Gemini Vision AI to get exact itemized cost">
+              <span class="material-symbols-outlined" style="font-size:15px;color:#FFC107;vertical-align:middle;">psychology</span> AI Cost
             </button>
             <div class="download-dropdown" id="dd_${d.id}">
               <button class="community-vote-btn" onclick="event.stopPropagation();GALLERY.toggleDownloadDropdown('${d.id}')" title="Download options">

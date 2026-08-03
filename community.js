@@ -219,8 +219,21 @@ const COMMUNITY = {
       } else if (e.code === 'permission-denied') {
         showToast('Save failed: Firestore permission denied. Try refreshing the page.', 'error');
       } else {
-        showToast('Failed to save: ' + e.message, 'error');
       }
+    }
+  },
+
+  async updateDesignCost(designId, costData) {
+    if (!this.initialized || !designId) return;
+    try {
+      await this.db.collection('designs').doc(designId).update({
+        grandTotal: costData.grandTotal,
+        cost: `$${Math.round(costData.grandTotal).toLocaleString()}`,
+        costBreakdown: costData.items || []
+      });
+      console.log('[AVA] 🏷️ Firestore design cost updated:', designId);
+    } catch (e) {
+      console.warn('[AVA] Could not update design cost in Firestore:', e.message);
     }
   },
 
