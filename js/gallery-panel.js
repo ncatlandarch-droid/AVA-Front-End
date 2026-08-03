@@ -364,10 +364,13 @@ const GALLERY = {
     </div>`;
   },
 
-  render() {
+  render(designs) {
     const grid = document.getElementById('communityGrid');
     if (!grid) return;
-    const designs = this.getFilteredDesigns();
+    if (Array.isArray(designs)) {
+      this.allDesigns = designs;
+    }
+    const designsToRender = this.getFilteredDesigns();
     const voted = JSON.parse(localStorage.getItem('ava_voted') || '[]');
 
     const toolbar = document.getElementById('galleryToolbar');
@@ -376,17 +379,17 @@ const GALLERY = {
       toolbar.dataset.initialized = 'true';
     }
 
-    if (!designs.length) {
+    if (!designsToRender.length) {
       grid.innerHTML = `<div class="community-empty">
         <span class="material-symbols-outlined" style="font-size:48px;opacity:0.3">landscape</span>
-        <p>No designs yet. Be the first!</p>
+        <p>No community designs yet. Be the first — design a space and click "Publish to Gallery"!</p>
       </div>`;
       return;
     }
 
     const isAdmin = typeof COMMUNITY !== 'undefined' && COMMUNITY.isAdmin();
 
-    grid.innerHTML = designs.map(d => {
+    grid.innerHTML = designsToRender.map(d => {
       const siteName = SITE_CONFIGS[d.siteId]?.shortName || d.siteId;
       const prompts = d.cumulativePrompts || [];
       const promptList = prompts.length > 0
@@ -442,8 +445,10 @@ const GALLERY = {
           </div>
         </div>
       </div>`;
-    if (typeof AGGREGATE !== 'undefined') AGGREGATE.analyze(designs);
-    this._buildHotTopics(designs);
+    }).join('');
+
+    if (typeof AGGREGATE !== 'undefined') AGGREGATE.analyze(designsToRender);
+    this._buildHotTopics(designsToRender);
   },
 
   _buildHotTopics(designs) {
