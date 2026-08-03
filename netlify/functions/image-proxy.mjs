@@ -9,7 +9,13 @@ const CORS = {
   'Cache-Control': 'public, max-age=3600',
 };
 
-const ALLOWED_HOSTS = ['maps.googleapis.com', 'maps.gstatic.com'];
+const ALLOWED_HOSTS = [
+  'maps.googleapis.com',
+  'maps.gstatic.com',
+  'firebasestorage.googleapis.com',
+  'storage.googleapis.com',
+  'lh3.googleusercontent.com'
+];
 
 export default async (request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
