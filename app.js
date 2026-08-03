@@ -762,6 +762,10 @@ function initScorePanel() {
   document.querySelectorAll('.metrics-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.metrics === (state.activeMetrics || 'sites'));
   });
+
+  if (window.SITES_BASELINE) {
+    SITES_BASELINE.renderNetLiftBadge(baselineScore, config);
+  }
 }
 
 const TIER_MEDAL_MAP = {
@@ -818,6 +822,10 @@ function updateScoreDisplay(total, scores) {
     if (fill) fill.style.width = `${(s / sec.maxPts) * 100}%`;
     if (pts) pts.textContent = `${s}/${sec.maxPts}`;
   });
+
+  if (window.SITES_BASELINE) {
+    SITES_BASELINE.renderNetLiftBadge(total, config);
+  }
 }
 
 // ========== PARCEL COMPOSITING ==========
