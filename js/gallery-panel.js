@@ -61,7 +61,7 @@ const GALLERY = {
     }
   },
 
-  async downloadDesignWithWatermark(designId) {
+  async downloadDesignWithWatermark(designId, targetSize = null) {
     const design = typeof designId === 'string' 
       ? this.allDesigns.find(d => d.id === designId) 
       : designId;
@@ -70,7 +70,10 @@ const GALLERY = {
       return;
     }
 
-    if (typeof showToast === 'function') showToast('Preparing tagged download...', 'info');
+    const sizeLabel = targetSize 
+      ? `${(targetSize/150).toFixed(0)}"×${(targetSize/150).toFixed(0)}" Print` 
+      : 'Original Size';
+    if (typeof showToast === 'function') showToast(`Preparing ${sizeLabel} tagged download...`, 'info');
 
     try {
       // ── Step 1: Load image via server proxy or direct blob to bypass CORS ──
@@ -94,7 +97,6 @@ const GALLERY = {
       await new Promise((resolve, reject) => {
         img.onload = resolve;
         img.onerror = () => {
-          // Direct fetch fallback
           fetch(design.imageUrl)
             .then(res => res.blob())
             .then(blob => {
@@ -111,15 +113,37 @@ const GALLERY = {
       const origW = img.naturalWidth || 1024;
       const origH = img.naturalHeight || 1024;
 
+      // Determine output dimensions
+      let outW = origW, outH = origH;
+      if (targetSize && targetSize > Math.max(origW, origH)) {
+        outW = targetSize;
+        outH = targetSize;
+      }
+
       const c = document.createElement('canvas');
-      c.width = origW;
-      c.height = origH;
+      c.width = outW;
+      c.height = outH;
       const ctx = c.getContext('2d');
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, origW, origH);
 
-      const scale = Math.max(1, origW / 1024);
+      if (targetSize) {
+        // Square print cover crop
+        const imgRatio = origW / origH;
+        let srcX = 0, srcY = 0, srcW = origW, srcH = origH;
+        if (imgRatio >= 1) {
+          srcW = origH;
+          srcX = Math.round((origW - srcW) / 2);
+        } else {
+          srcH = origW;
+          srcY = Math.round((origH - srcH) / 2);
+        }
+        ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, outW, outH);
+      } else {
+        ctx.drawImage(img, 0, 0, outW, outH);
+      }
+
+      const scale = Math.max(1, outW / 1024);
 
       // ── Step 2: Credit / Author Tag (bottom-left) ──
       const siteConfig = window.SITE_CONFIGS ? SITE_CONFIGS[design.siteId] : null;
@@ -135,16 +159,14 @@ const GALLERY = {
       const cw = ctm.width + cpad * 2;
       const ch = creditSize + cpad * 2;
       const cx = Math.round(16 * scale);
-      const cy = origH - ch - Math.round(16 * scale);
+      const cy = outH - ch - Math.round(16 * scale);
 
-      // Dark glass background
       ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(cx, cy, cw, ch, Math.round(6 * scale));
       else ctx.rect(cx, cy, cw, ch);
       ctx.fill();
 
-      // Gold border
       ctx.strokeStyle = 'rgba(253, 185, 39, 0.9)';
       ctx.lineWidth = Math.round(1.5 * scale);
       ctx.beginPath();
@@ -152,7 +174,6 @@ const GALLERY = {
       else ctx.rect(cx, cy, cw, ch);
       ctx.stroke();
 
-      // Text
       ctx.fillStyle = '#FFFFFF';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -169,7 +190,7 @@ const GALLERY = {
       const spad = Math.round(10 * scale);
       const sw = stm.width + spad * 2;
       const sh = sSize + spad * 2;
-      const sx = origW - sw - Math.round(16 * scale);
+      const sx = outW - sw - Math.round(16 * scale);
       const sy = Math.round(16 * scale);
 
       ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
@@ -190,7 +211,6 @@ const GALLERY = {
       } else if (design.grandTotal) {
         costValText = `$${Math.round(design.grandTotal).toLocaleString()}`;
       } else {
-        // Compute realistic baseline estimate range for older images
         const estNum = 28500 + (scoreVal * 420);
         costValText = `$${Math.round(estNum).toLocaleString()}`;
       }
@@ -202,8 +222,8 @@ const GALLERY = {
       const kpad = Math.round(10 * scale);
       const kw = ktm.width + kpad * 2;
       const kh = kSize + kpad * 2;
-      const kx = origW - kw - Math.round(16 * scale);
-      const ky = origH - kh - Math.round(16 * scale);
+      const kx = outW - kw - Math.round(16 * scale);
+      const ky = outH - kh - Math.round(16 * scale);
 
       ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
       ctx.beginPath();
@@ -223,28 +243,52 @@ const GALLERY = {
       ctx.textBaseline = 'middle';
       ctx.fillText(costText, kx + kpad, ky + kh / 2);
 
-      // ── Step 5: Export PNG & Trigger Download ──
+      // ── Step 5: Export PNG & Inject 150 DPI Metadata if Print Size ──
+      const sizeTag = targetSize ? `-${outW}x${outH}` : '';
+      const fileName = `AVA-Community-${(siteName || 'Design').replace(/\s+/g, '-')}${sizeTag}-${Date.now()}.png`;
+
       c.toBlob((blob) => {
         if (!blob) {
           if (typeof showToast === 'function') showToast('Download failed', 'warn');
           return;
         }
-        const fileName = `AVA-Community-${(siteName || 'Design').replace(/\s+/g, '-')}-${Date.now()}.png`;
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        if (typeof showToast === 'function') showToast('Downloaded tagged design! 🎨', 'success');
+
+        const trigger = (dlBlob) => {
+          const url = URL.createObjectURL(dlBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          const msg = targetSize 
+            ? `Downloaded ${outW}×${outH}px (${(outW/150).toFixed(0)}"×${(outH/150).toFixed(0)}" @ 150 DPI) 🎨` 
+            : `Downloaded ${origW}×${origH}px (Original) 🎨`;
+          if (typeof showToast === 'function') showToast(msg, 'success');
+        };
+
+        if (targetSize && typeof _injectPNGdpi === 'function') {
+          _injectPNGdpi(blob, 150).then(trigger).catch(() => trigger(blob));
+        } else {
+          trigger(blob);
+        }
       }, 'image/png');
 
     } catch (err) {
       console.error('[AVA] Community download error:', err);
       window.open(design.imageUrl, '_blank');
     }
+  },
+
+  toggleDownloadDropdown(designId) {
+    const el = document.getElementById(`dd_${designId}`);
+    if (el) el.classList.toggle('open');
+  },
+
+  closeDownloadDropdown(designId) {
+    const el = document.getElementById(`dd_${designId}`);
+    if (el) el.classList.remove('open');
   },
 
   openImageLightbox(designOrUrl, title) {
@@ -272,20 +316,36 @@ const GALLERY = {
     img.style.cssText = 'max-width:90vw;max-height:78vh;object-fit:contain;border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,0.6);';
     img.onclick = (e) => e.stopPropagation();
 
-    const dlBtn = document.createElement('button');
-    dlBtn.textContent = '⬇ Download Tagged PNG';
-    dlBtn.style.cssText = 'margin-top:16px;padding:12px 28px;background:var(--aggie-gold,#FDB927);color:#002244;font-weight:700;font-size:14px;border:none;border-radius:99px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.3);';
-    dlBtn.onclick = (e) => {
-      e.stopPropagation();
-      if (design) {
-        this.downloadDesignWithWatermark(design);
-      } else {
-        window.open(imageUrl, '_blank');
-      }
-    };
+    const designId = design ? design.id : 'lightbox';
+
+    const ddContainer = document.createElement('div');
+    ddContainer.onclick = (e) => e.stopPropagation();
+    ddContainer.innerHTML = `<div class="download-dropdown open" id="dd_${designId}" style="margin-top:16px;">
+      <button class="btn-primary" onclick="GALLERY.toggleDownloadDropdown('${designId}')" style="padding:12px 28px;background:var(--aggie-gold,#FDB927);color:#002244;font-weight:700;font-size:14px;border:none;border-radius:99px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.3);display:flex;align-items:center;gap:6px;">
+        <span class="material-symbols-outlined">download</span> Download Options <span class="material-symbols-outlined" style="font-size:16px">expand_more</span>
+      </button>
+      <div class="download-dropdown-menu" style="bottom:auto;top:calc(100% + 8px);">
+        <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', null);GALLERY.closeDownloadDropdown('${designId}')">
+          <span class="material-symbols-outlined">photo_size_select_actual</span> Original Size
+          <span class="download-size-hint">~1024px • Screen/Web</span>
+        </button>
+        <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', 3600);GALLERY.closeDownloadDropdown('${designId}')">
+          <span class="material-symbols-outlined">aspect_ratio</span> 24" × 24" Print
+          <span class="download-size-hint">3600px • 150 DPI</span>
+        </button>
+        <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', 5400);GALLERY.closeDownloadDropdown('${designId}')">
+          <span class="material-symbols-outlined">fit_screen</span> 36" × 36" Print
+          <span class="download-size-hint">5400px • 150 DPI</span>
+        </button>
+        <button onclick="GALLERY.downloadDesignWithWatermark('${designId}', 6750);GALLERY.closeDownloadDropdown('${designId}')">
+          <span class="material-symbols-outlined">panorama</span> 45" × 45" Hi-Res
+          <span class="download-size-hint">6750px • 150 DPI</span>
+        </button>
+      </div>
+    </div>`;
 
     overlay.appendChild(img);
-    overlay.appendChild(dlBtn);
+    overlay.appendChild(ddContainer);
     document.body.appendChild(overlay);
   },
 
@@ -354,15 +414,34 @@ const GALLERY = {
             <button class="community-vote-btn ${hasVoted ? 'voted' : ''}" onclick="event.stopPropagation();GALLERY.vote('${d.id}').then(()=>GALLERY.render())" title="${hasVoted ? 'Click to remove vote' : 'Click to vote'}">
               ${hasVoted ? '\u2764\uFE0F' : '\u{1F90D}'} ${d.votes || 0}
             </button>
-            <button class="community-vote-btn" onclick="event.stopPropagation();GALLERY.downloadDesignWithWatermark('${d.id}')" title="Download tagged image">
-              <span class="material-symbols-outlined" style="font-size:16px;vertical-align:middle;">download</span>
-            </button>
+            <div class="download-dropdown" id="dd_${d.id}">
+              <button class="community-vote-btn" onclick="event.stopPropagation();GALLERY.toggleDownloadDropdown('${d.id}')" title="Download options">
+                <span class="material-symbols-outlined" style="font-size:16px;vertical-align:middle;">download</span>
+                <span class="material-symbols-outlined" style="font-size:12px">expand_more</span>
+              </button>
+              <div class="download-dropdown-menu">
+                <button onclick="event.stopPropagation();GALLERY.downloadDesignWithWatermark('${d.id}', null);GALLERY.closeDownloadDropdown('${d.id}')">
+                  <span class="material-symbols-outlined">photo_size_select_actual</span> Original Size
+                  <span class="download-size-hint">~1024px</span>
+                </button>
+                <button onclick="event.stopPropagation();GALLERY.downloadDesignWithWatermark('${d.id}', 3600);GALLERY.closeDownloadDropdown('${d.id}')">
+                  <span class="material-symbols-outlined">aspect_ratio</span> 24" × 24" Print
+                  <span class="download-size-hint">3600px • 150 DPI</span>
+                </button>
+                <button onclick="event.stopPropagation();GALLERY.downloadDesignWithWatermark('${d.id}', 5400);GALLERY.closeDownloadDropdown('${d.id}')">
+                  <span class="material-symbols-outlined">fit_screen</span> 36" × 36" Print
+                  <span class="download-size-hint">5400px • 150 DPI</span>
+                </button>
+                <button onclick="event.stopPropagation();GALLERY.downloadDesignWithWatermark('${d.id}', 6750);GALLERY.closeDownloadDropdown('${d.id}')">
+                  <span class="material-symbols-outlined">panorama</span> 45" × 45" Hi-Res
+                  <span class="download-size-hint">6750px • 150 DPI</span>
+                </button>
+              </div>
+            </div>
             <span class="community-card-date">${d.createdAt?.toDate ? d.createdAt.toDate().toLocaleDateString() : ''}</span>
           </div>
         </div>
       </div>`;
-    }).join('');
-
     if (typeof AGGREGATE !== 'undefined') AGGREGATE.analyze(designs);
     this._buildHotTopics(designs);
   },
