@@ -20,3 +20,12 @@
 
 [functions."master-plan-render"]
   timeout = 26
+
+[functions."gemini-proxy"]
+  timeout = 26
+
+[functions."image-proxy"]
+  timeout = 26
+
+[functions."gemini-tts-proxy"]
+  timeout = 26

@@ -1551,7 +1551,17 @@ function handleAuth() {
 
 // ========== VOICE (delegates to tts.js module) ==========
 function toggleVoice() { if (window.AVA_TTS) AVA_TTS.toggleMute(); }
-function speakAVA(text) { if (window.AVA_TTS) AVA_TTS.speak(text); }
+function speakAVA(text) {
+  if (!window.AVA_TTS || !text) return;
+  // Clean markdown syntax and bullet symbols for natural spoken TTS
+  let cleanText = text.replace(/[\*\#\•\-\_]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (cleanText.length > 220) {
+    const sentences = cleanText.match(/[^.!?]+[.!?]+/g) || [cleanText.slice(0, 200)];
+    cleanText = sentences.slice(0, 2).join(' ');
+    if (cleanText.length > 220) cleanText = cleanText.slice(0, 215) + '...';
+  }
+  AVA_TTS.speak(cleanText);
+}
 // ========== VOICE INPUT (P4 — Web Speech API) ==========
 let _speechRecognition = null;
 function toggleMic() {
