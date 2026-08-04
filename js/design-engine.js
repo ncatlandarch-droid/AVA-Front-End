@@ -279,8 +279,8 @@ ${iterateInstruction}${jsonBlock}`;
 }
 
 async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeType, originalBaselineBase64) {
-  // Model cascade: try gemini-2.5-flash and gemini-2.5-pro
-  const models = ['gemini-2.5-flash', 'gemini-2.5-pro'];
+  // Model cascade: Nano Banana image generation models (support responseModalities: ['TEXT','IMAGE'])
+  const models = ['gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
   const payload = () => {
     const parts = [
       { text: prompt },
@@ -304,33 +304,39 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
 
   const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 
+  // Image generation models take 30-60s, exceeding Netlify's 26s function timeout.
+  // Fetch API key and call Gemini directly from the client.
+  let apiKey = state.geminiKey;
+  if (!apiKey && !isLocal) {
+    try {
+      const keyResp = await fetch('/.netlify/functions/gemini-image-key', { method: 'POST' });
+      if (keyResp.ok) {
+        const keyData = await keyResp.json();
+        apiKey = keyData.key;
+      }
+    } catch (_) {}
+  }
+
+  if (!apiKey) {
+    throw new Error('Image generation key unavailable. Please try again.');
+  }
+
   let lastError = null;
   for (const model of models) {
     try {
-      let resp;
-      if (!isLocal) {
-        try {
-          resp = await fetch('/.netlify/functions/gemini-proxy', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model, payload: payload() })
-          });
-        } catch (proxyErr) { resp = null; }
+      console.log(`[AVA] Trying image generation with model: ${model}`);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload())
+      });
+      if (!resp.ok) {
+        const e = await resp.json().catch(() => ({}));
+        lastError = new Error(e?.error?.message || `${resp.status}`);
+        console.warn(`[AVA] Model ${model} failed: ${lastError.message}`);
+        continue;
       }
-      // If proxy failed or returned error, try next model (don't throw immediately)
-      if (!resp || !resp.ok) {
-        if (isLocal && state.geminiKey) {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`;
-          resp = await fetch(url, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload())
-          });
-        } else if (!resp || !resp.ok) {
-          console.warn(`[AVA] Model ${model} failed via proxy, trying next...`);
-          lastError = new Error(`Model ${model} unavailable`);
-          continue; // Try next model instead of throwing
-        }
-      }
-      if (!resp.ok) { const e = await resp.json().catch(()=>({})); lastError = new Error(e?.error?.message || `${resp.status}`); continue; }
       const data = await resp.json();
       let img = null, mime = 'image/png', txt = '';
       if (data.candidates?.[0]?.content?.parts) {
@@ -350,7 +356,7 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
 
 // ── Region Infill — mask-based editing ──
 async function callGeminiInfill(userPrompt, imageBase64, maskBase64) {
-  const models = ['gemini-2.5-flash', 'gemini-2.5-pro'];
+  const models = ['gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
   const sysPrompt = `You are an expert landscape architecture image editor performing a REGIONAL EDIT on a campus design visualization.
 
 TASK: Edit the region indicated by the white area in the MASK image according to the user's request. The surrounding context (black mask area) is your design reference.
@@ -382,30 +388,27 @@ USER'S EDIT REQUEST: ${userPrompt}`;
 
   const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 
+  // Image generation models take 30-60s, exceeding Netlify's 26s function timeout.
+  let apiKey = state.geminiKey;
+  if (!apiKey && !isLocal) {
+    try {
+      const keyResp = await fetch('/.netlify/functions/gemini-image-key', { method: 'POST' });
+      if (keyResp.ok) { apiKey = (await keyResp.json()).key; }
+    } catch (_) {}
+  }
+  if (!apiKey) throw new Error('Image generation key unavailable.');
+
   let lastError = null;
   for (const model of models) {
     try {
-      let resp;
-      if (!isLocal) {
-        try {
-          resp = await fetch('/.netlify/functions/gemini-proxy', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model, payload })
-          });
-        } catch (proxyErr) { resp = null; }
-      }
-      if (!resp || !resp.ok) {
-        if (isLocal && state.geminiKey) {
-          resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-        } else {
-          console.warn(`[AVA Infill] Model ${model} failed via proxy, trying next...`);
-          continue;
-        }
-      }
-      if (!resp.ok) { lastError = new Error(`${resp.status}`); continue; }
+      console.log(`[AVA Infill] Trying model: ${model}`);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!resp.ok) { const e = await resp.json().catch(()=>({})); lastError = new Error(e?.error?.message || `${resp.status}`); continue; }
       const data = await resp.json();
       let img = null, mime = 'image/png', txt = '';
       if (data.candidates?.[0]?.content?.parts) {
