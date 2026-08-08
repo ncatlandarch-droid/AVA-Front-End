@@ -77,6 +77,12 @@ function handleHashNavigation() {
   if (typeof switchView === 'function') switchView('map');
   openDesignSheet(siteId);
 
+  // Show welcome overlay for QR code visitors (unless they've been onboarded)
+  if (!localStorage.getItem('ava_onboarded')) {
+    const config = SITE_CONFIGS[siteId];
+    setTimeout(() => showWelcomeOverlay(config?.name || siteId), 1000);
+  }
+
   // Poll until map is ready, then fly to the site
   let attempts = 0;
   const maxAttempts = 50; // 10 seconds
@@ -133,6 +139,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // Deep link navigation (QR code project entry)
   handleHashNavigation();
   window.addEventListener('hashchange', handleHashNavigation);
+
+  // Show welcome for first-time visitors (no deep link)
+  if (!window.location.hash && !localStorage.getItem('ava_onboarded')) {
+    setTimeout(() => showWelcomeOverlay(null), 2000);
+  }
 });
 
 // ========== HEADER SCOREBOARD ==========
@@ -559,6 +570,8 @@ async function handleDesign(override) {
       generateMission(scores, totalScore);
       generateScoreFeedback(oldScores, scores, totalScore, finalPrompt);
       pushHistory();
+      // Prompt first-time designers to save to community
+      setTimeout(() => showSavePrompt(), 3000);
       const seasonBtn = document.getElementById('btnSeasonal');
       if (seasonBtn) seasonBtn.style.display = '';
       const editRegionBtn = document.getElementById('btnEditRegion');
@@ -1596,6 +1609,79 @@ function handleAuth() {
     COMMUNITY.signOut();
   } else {
     COMMUNITY.signIn();
+  }
+}
+
+// ========== QR ONBOARDING + COMMUNITY SAVE PROMPT ==========
+function showWelcomeOverlay(projectName) {
+  const overlay = document.getElementById('avaWelcomeOverlay');
+  if (!overlay) return;
+  const nameEl = document.getElementById('avaWelcomeProjectName');
+  if (nameEl && projectName) {
+    nameEl.textContent = 'You are viewing: ' + projectName;
+  }
+  overlay.classList.add('visible');
+  // Speak welcome after a brief delay
+  setTimeout(() => {
+    const msg = projectName
+      ? `Welcome to AVA! You are viewing ${projectName}. Describe what you would like to see and I will bring your design vision to life.`
+      : 'Welcome to AVA! I help you redesign real world sites using AI with sustainability scoring. Pick a project and describe your design vision.';
+    speakAVA(msg);
+  }, 500);
+}
+
+function dismissWelcome(startDesigning) {
+  const overlay = document.getElementById('avaWelcomeOverlay');
+  if (overlay) overlay.classList.remove('visible');
+  localStorage.setItem('ava_onboarded', 'true');
+  if (startDesigning) {
+    // Focus the prompt input
+    const input = document.getElementById('promptInput');
+    if (input) { input.focus(); input.placeholder = 'Try: Add a native rain garden with stone seating...'; }
+  }
+}
+
+function showSavePrompt() {
+  // Only show once per session, and only if there's a generated design
+  if (sessionStorage.getItem('ava_save_prompted') || !state.generatedImageBase64) return;
+  sessionStorage.setItem('ava_save_prompted', 'true');
+  const prompt = document.getElementById('avaSavePrompt');
+  if (prompt) {
+    prompt.classList.add('visible');
+    speakAVA('Nice design! Would you like to save it to the community gallery?');
+    // Auto-dismiss after 15 seconds
+    setTimeout(() => dismissSavePrompt(), 15000);
+  }
+}
+
+function dismissSavePrompt() {
+  const prompt = document.getElementById('avaSavePrompt');
+  if (prompt) prompt.classList.remove('visible');
+}
+
+function handleSavePrompt() {
+  dismissSavePrompt();
+  // Check if user is logged in (not anonymous)
+  if (!COMMUNITY.user || COMMUNITY.user.isAnonymous) {
+    // Prompt login first
+    addChatMessage('ava', 'Sign in with Google to save your design and add your name to your work!');
+    speakAVA('Sign in with Google to save your design and add your name to your work.');
+    COMMUNITY.signIn();
+    // After sign-in completes, auto-save
+    const checkAuth = setInterval(() => {
+      if (COMMUNITY.user && !COMMUNITY.user.isAnonymous) {
+        clearInterval(checkAuth);
+        saveToCloud();
+        showToast('Design saved to community!', 'success');
+        speakAVA('Your design has been saved to the community gallery. Others can now see and build on your work!');
+      }
+    }, 500);
+    setTimeout(() => clearInterval(checkAuth), 30000); // 30s timeout
+  } else {
+    // Already logged in — save directly
+    saveToCloud();
+    showToast('Design saved to community!', 'success');
+    speakAVA('Your design has been saved to the community gallery!');
   }
 }
 
