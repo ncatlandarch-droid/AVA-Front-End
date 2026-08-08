@@ -1203,7 +1203,7 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
   .sheet-content { grid-template-columns: 1fr; }
   .sheet-col-canvas { order: 1; min-height: 45vh; }
   .sheet-col-chat   { order: 2; max-height: 40vh; overflow-y: auto; }
-  .sheet-col-score  { order: 3; }
+  .sheet-col-score  { order: 3; max-height: 50vh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 24px; }
   .map-workspace { grid-template-columns: 1fr; }
   .map-col-ava { display: none; }
   .view-toggle { left: 10px; transform: none; }
@@ -2674,7 +2674,24 @@ body.workspace-active .projects-gallery-view { display: none !important; }
   /* Design workspace stacked */
   .sheet-content { grid-template-columns: 1fr; }
   .sheet-col-chat { max-height: 40vh; overflow-y: auto; }
-  .sheet-col-score { max-height: 250px; overflow-y: auto; }
+  .sheet-col-score {
+    max-height: none;
+    overflow-y: auto;
+    padding-bottom: 32px;
+  }
+  .sheet-col-score .score-ring-container {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface-card, rgba(30,30,40,0.95));
+    padding: 8px 0 4px;
+  }
+  .score-categories-list {
+    font-size: 13px;
+  }
+  .score-categories-list .cat-row {
+    padding: 6px 8px;
+  }
 
   /* Avatar — compact on phone */
   .ava-avatar-wrapper, .ava-portrait-img { width: 160px !important; height: 160px !important; }
@@ -2880,4 +2897,122 @@ body.workspace-active .projects-gallery-view { display: none !important; }
   color: rgba(253,185,39,0.6);
   font-weight: 600;
   flex-shrink: 0;
+}
+
+/* ── Welcome Overlay (QR code onboarding) ── */
+.ava-welcome-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(8px);
+  z-index: 10000;
+  align-items: center; justify-content: center;
+  animation: fadeIn 0.3s ease;
+}
+.ava-welcome-overlay.visible { display: flex; }
+
+.ava-welcome-card {
+  background: linear-gradient(135deg, rgba(30,30,50,0.98), rgba(20,20,35,0.98));
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px;
+  max-width: 480px; width: 90vw;
+  padding: 32px;
+  text-align: center;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+  animation: slideUp 0.4s ease;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.ava-welcome-header { margin-bottom: 20px; }
+.ava-welcome-logo { width: 64px; height: 64px; border-radius: 50%; margin-bottom: 12px; border: 2px solid var(--aggie-gold, #FDB927); }
+.ava-welcome-card h2 { font-family: 'Outfit', sans-serif; font-size: 28px; color: #fff; margin: 0 0 4px; }
+.ava-welcome-subtitle { font-family: 'Inter', sans-serif; font-size: 13px; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 2px; margin: 0; }
+
+.ava-welcome-project {
+  font-family: 'Outfit', sans-serif;
+  font-size: 18px; font-weight: 600;
+  color: var(--aggie-gold, #FDB927);
+  margin: 0 0 16px;
+}
+.ava-welcome-project:empty { display: none; }
+
+.ava-welcome-body p { font-family: 'Inter', sans-serif; font-size: 14px; color: rgba(255,255,255,0.75); line-height: 1.6; margin: 0 0 20px; }
+
+.ava-welcome-steps {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  margin-bottom: 24px;
+}
+.ava-welcome-step {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 12px; padding: 10px 12px;
+  font-family: 'Inter', sans-serif; font-size: 12px; color: rgba(255,255,255,0.8);
+}
+.ava-welcome-step .material-symbols-outlined { font-size: 20px; color: var(--aggie-gold, #FDB927); }
+
+.ava-welcome-actions { display: flex; flex-direction: column; gap: 10px; }
+.ava-welcome-btn {
+  padding: 14px 24px; border-radius: 12px; border: none;
+  font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.ava-welcome-btn.primary {
+  background: linear-gradient(135deg, #FDB927, #E5A520);
+  color: #004684;
+}
+.ava-welcome-btn.primary:hover { transform: scale(1.02); box-shadow: 0 4px 20px rgba(253,185,39,0.3); }
+.ava-welcome-btn.secondary {
+  background: transparent; color: rgba(255,255,255,0.5);
+  font-size: 13px;
+}
+.ava-welcome-btn.secondary:hover { color: rgba(255,255,255,0.8); }
+
+/* ── Save Prompt Toast ── */
+.ava-save-prompt {
+  display: none;
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+  background: linear-gradient(135deg, rgba(30,30,50,0.95), rgba(20,20,35,0.95));
+  border: 1px solid rgba(253,185,39,0.3);
+  border-radius: 16px; padding: 16px 24px;
+  z-index: 9000;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+  animation: slideUp 0.3s ease;
+  max-width: 400px; width: 90vw;
+  text-align: center;
+}
+.ava-save-prompt.visible { display: block; }
+.ava-save-prompt h3 {
+  font-family: 'Outfit', sans-serif; font-size: 16px; color: #fff;
+  margin: 0 0 4px;
+}
+.ava-save-prompt p {
+  font-family: 'Inter', sans-serif; font-size: 12px;
+  color: rgba(255,255,255,0.6); margin: 0 0 12px;
+}
+.ava-save-prompt-actions { display: flex; gap: 8px; justify-content: center; }
+.ava-save-prompt-btn {
+  padding: 8px 16px; border-radius: 8px; border: none;
+  font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+}
+.ava-save-prompt-btn.save {
+  background: linear-gradient(135deg, #FDB927, #E5A520);
+  color: #004684;
+}
+.ava-save-prompt-btn.later {
+  background: rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.6);
+}
+
+@media (max-width: 480px) {
+  .ava-welcome-steps { grid-template-columns: 1fr; }
+  .ava-welcome-card { padding: 24px 20px; }
+  .ava-welcome-card h2 { font-size: 22px; }
+  .ava-save-prompt { bottom: 70px; }
 }
