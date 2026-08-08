@@ -65,6 +65,11 @@
     </div>
 
     <div class="top-bar-right">
+      <!-- Submit to ISLA Validation (Phase 2 Ecosystem) -->
+      <button class="top-btn" id="btnIslaValidation" onclick="window.open('http://localhost:5173', '_blank')" title="Submit Design to ISLA for LARE Accreditation" style="background:#FDB927; color:#004684; border-radius:20px; padding:0 12px; font-weight:800; font-size:12px; font-family:'Inter',sans-serif; text-transform:uppercase; letter-spacing:0.5px; border:none; margin-right:8px; cursor:pointer;">
+        Submit to ISLA 🛡️
+      </button>
+
       <!-- Community Gallery -->
       <button class="top-btn" id="btnCommunity" onclick="openModal('communityModal')" title="Community Gallery">
         <span class="material-symbols-outlined">groups</span>
@@ -775,27 +780,27 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts — Load order: i18n → configs → geo → community → modules → app (orchestrator) -->
-  <script src="js/i18n.js"></script>
-  <script src="js/site-configs.js"></script>
-  <script src="geo.js"></script>
-  <script src="js/geo-layers.js"></script>
-  <script src="community.js"></script>
-  <script src="js/think-avatar-tts.js"></script>
-  <script src="tts.js"></script>
-  <script src="js/design-engine.js"></script>
-  <script src="js/infill-tool.js"></script>
-  <script src="js/design-canvas.js"></script>
-  <script src="js/cost-database.js"></script>
-  <script src="js/cost-engine.js"></script>
-  <script src="js/sites-baseline.js"></script>
-  <script src="js/parcel-boundary.js"></script>
-  <script src="js/gallery-panel.js"></script>
-  <script src="js/aggregate-engine.js"></script>
-  <script src="js/admin-panel.js"></script>
-  <script src="js/master-plan-studio.js"></script>
-  <script src="js/ava-commands.js"></script>
-  <script src="app.js"></script>
-  <script src="cre-publish.js"></script>
+  <script src="js/i18n.js?v=20260808"></script>
+  <script src="js/site-configs.js?v=20260808"></script>
+  <script src="geo.js?v=20260808"></script>
+  <script src="js/geo-layers.js?v=20260808"></script>
+  <script src="community.js?v=20260808"></script>
+  <script src="js/think-avatar-tts.js?v=20260808"></script>
+  <script src="tts.js?v=20260808"></script>
+  <script src="js/design-engine.js?v=20260808"></script>
+  <script src="js/infill-tool.js?v=20260808"></script>
+  <script src="js/design-canvas.js?v=20260808"></script>
+  <script src="js/cost-database.js?v=20260808"></script>
+  <script src="js/cost-engine.js?v=20260808"></script>
+  <script src="js/sites-baseline.js?v=20260808"></script>
+  <script src="js/parcel-boundary.js?v=20260808"></script>
+  <script src="js/gallery-panel.js?v=20260808"></script>
+  <script src="js/aggregate-engine.js?v=20260808"></script>
+  <script src="js/admin-panel.js?v=20260808"></script>
+  <script src="js/master-plan-studio.js?v=20260808"></script>
+  <script src="js/ava-commands.js?v=20260808"></script>
+  <script src="app.js?v=20260808"></script>
+  <script src="cre-publish.js?v=20260808"></script>
   <!-- Mobile AVA Chat FAB + Slide-up Panel -->
   <button class="ava-mobile-fab" id="avaMobileFab" onclick="toggleMobileChat()" aria-label="Chat with AVA">
     <span class="material-symbols-outlined">chat</span>

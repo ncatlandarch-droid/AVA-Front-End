@@ -57,6 +57,42 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey && e.shiftKey && e.key === 'D') { e.preventDefault(); window.copyDebugLog(); }
 });
 
+// ── Deep Link Navigation — QR code project entry ──
+function handleHashNavigation() {
+  const raw = window.location.hash.replace(/^#\/?/, '').split('&')[0].trim();
+  if (!raw || !window.SITE_CONFIGS) return;
+
+  // Find matching project (exact match or case-insensitive)
+  const siteId = Object.keys(SITE_CONFIGS).find(id => 
+    id === raw || id.toLowerCase() === raw.toLowerCase()
+  );
+  if (!siteId) {
+    console.warn(`[AVA Deep Link] No project found for hash: ${raw}`);
+    return;
+  }
+
+  console.log(`[AVA Deep Link] Opening project: ${siteId}`);
+  
+  // Switch to map view and open the project
+  if (typeof switchView === 'function') switchView('map');
+  openDesignSheet(siteId);
+
+  // Poll until map is ready, then fly to the site
+  let attempts = 0;
+  const maxAttempts = 50; // 10 seconds
+  const checkGeo = setInterval(() => {
+    attempts++;
+    if (window.GEO && GEO.isReady && GEO.isReady()) {
+      GEO.focusSite(siteId);
+      clearInterval(checkGeo);
+      console.log(`[AVA Deep Link] Map focused on ${siteId}`);
+    } else if (attempts >= maxAttempts) {
+      clearInterval(checkGeo);
+      console.warn(`[AVA Deep Link] Map not ready after 10s, skipping fly-to`);
+    }
+  }, 200);
+}
+
 // ========== INIT ==========
 document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
@@ -93,6 +129,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (langSel) langSel.value = AVA_I18N.getLang();
     });
   }
+
+  // Deep link navigation (QR code project entry)
+  handleHashNavigation();
+  window.addEventListener('hashchange', handleHashNavigation);
 });
 
 // ========== HEADER SCOREBOARD ==========
@@ -197,6 +237,11 @@ function openDesignSheet(siteId) {
   const config = SITE_CONFIGS[siteId];
   if (!config) return;
 
+  // Update URL hash for deep linking / sharing
+  if (window.location.hash !== '#' + siteId) {
+    history.replaceState(null, '', '#' + siteId);
+  }
+
   state.currentScore = 0; state.sectionScores = [0,0,0,0,0,0,0,0,0,0]; state.currentTier = 'none';
   state.iterationCount = 0; state.cumulativePrompts = [];
   state.workingBaselineBase64 = null; state.originalBaselineBase64 = null;
@@ -296,6 +341,11 @@ function closeDesignSheet() {
   document.getElementById('designSheet').classList.remove('open');
   document.body.classList.remove('workspace-active');
   if (window.GEO?.isReady()) GEO.resetView();
+
+  // Clear deep link hash
+  if (window.location.hash) {
+    history.replaceState(null, '', window.location.pathname);
+  }
 }
 
 // ========== DESIGN PIPELINE ==========
