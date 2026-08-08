@@ -256,8 +256,14 @@ function openDesignSheet(siteId) {
   state.currentScore = 0; state.sectionScores = [0,0,0,0,0,0,0,0,0,0]; state.currentTier = 'none';
   state.iterationCount = 0; state.cumulativePrompts = [];
   state.workingBaselineBase64 = null; state.originalBaselineBase64 = null;
-  state.generatedImageBase64 = null;
+  state.generatedImageBase64 = null; state.currentCostEstimate = null;
   state.designHistory = []; state.seasonalImages = {};
+  if (typeof _visionCostCache !== 'undefined') _visionCostCache.clear();
+
+  const costBadge = document.getElementById('costBadge');
+  if (costBadge) costBadge.style.display = 'none';
+  const costBadgeTotal = document.getElementById('costBadgeTotal');
+  if (costBadgeTotal) costBadgeTotal.textContent = '';
 
   document.getElementById('sheetSiteName').textContent = config.shortName;
   document.getElementById('iterationBadge').textContent = 'Iteration 0';
@@ -411,11 +417,70 @@ document.addEventListener('paste', (e) => {
   }
 });
 
-// Close download dropdown on outside click
-document.addEventListener('click', (e) => {
-  const dd = document.getElementById('downloadDropdown');
-  if (dd && !dd.contains(e.target)) dd.classList.remove('open');
-});
+// Conversational Q&A handler for user questions & help requests in Design view
+async function answerUserQuestion(question) {
+  const typingEl = addTypingIndicator();
+  const config = SITE_CONFIGS[state.activeSite] || {};
+  const promptText = question.trim();
+  
+  const siteName = config.name || state.activeSite || 'this site';
+  const siteHistory = config.history?.summary || '';
+  const currentScore = state.currentScore || 0;
+  const currentTier = state.currentTier || 'none';
+  const cumulative = (state.cumulativePrompts || []).join('; ');
+
+  const systemPrompt = `You are AVA (Adaptive Visualization Assistant), an AI landscape architecture and GIS assistant by Think! Design and Planning, LLC.
+You are helping a designer working on the project site: "${siteName}".
+Site Background: ${siteHistory}
+Current SITES v2 Score: ${currentScore}/200 (${currentTier} tier).
+Current Design Elements: ${cumulative || 'None yet'}.
+
+The user asked you a question or requested help.
+Give a warm, highly knowledgeable, and concise answer (2-3 sentences max).
+Explain landscape architecture concepts, SITES v2 sustainability credits, site details, cost estimation, or how to use AVA if asked.`;
+
+  try {
+    const payload = {
+      contents: [{ parts: [{ text: `User Question: "${promptText}"` }] }],
+      system_instruction: { parts: [{ text: systemPrompt }] }
+    };
+    
+    let answerText = '';
+    const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    let apiKey = state.geminiKey;
+    if (!apiKey && !isLocal) {
+      try {
+        const keyResp = await fetch('/.netlify/functions/gemini-image-key', { method: 'POST' });
+        if (keyResp.ok) { apiKey = (await keyResp.json()).key; }
+      } catch (_) {}
+    }
+
+    if (apiKey) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+      const resp = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        answerText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+    }
+
+    if (!answerText) {
+      answerText = `I'm AVA, your design assistant for ${siteName}. You can type design requests like "add a reflection pool", "add native rain gardens", or click ✨ Auto-Design to generate a complete SITES v2 landscape plan!`;
+    }
+
+    typingEl.remove();
+    addChatMessage('ava', answerText);
+    speakAVA(answerText);
+  } catch (err) {
+    typingEl.remove();
+    const fallback = `I'm here to help! Describe what you'd like to add to ${siteName} (such as trees, stone paths, or rain gardens), or click ✨ Auto-Design to start.`;
+    addChatMessage('ava', fallback);
+    speakAVA(fallback);
+  }
+}
 
 async function handleDesign(override) {
   const input = document.getElementById('promptInput');
@@ -424,6 +489,17 @@ async function handleDesign(override) {
   if (!override) input.value = '';
 
   addChatMessage('user', escapeHTML(prompt));
+
+  // Detect if user prompt is a Q&A question / help request instead of a design command
+  const lowerPrompt = prompt.toLowerCase().trim();
+  const isQuestion = lowerPrompt.endsWith('?') ||
+    /^(how|what|why|where|who|can you|could you|help|tell me|explain|is there|are there|does|do i|should i)\b/.test(lowerPrompt);
+
+  if (isQuestion) {
+    answerUserQuestion(prompt);
+    return;
+  }
+
   const DE_ref = window.DESIGN_ENGINE || {};
   const finalPrompt = (prompt === 'boost') ? (DE_ref.getBoostPrompt ? DE_ref.getBoostPrompt() : '') : (prompt === 'make something beautiful') ? (DE_ref.getAutoDesignPrompt ? DE_ref.getAutoDesignPrompt() : '') : prompt;
   state.currentPrompt = finalPrompt;

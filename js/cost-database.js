@@ -118,6 +118,9 @@ const COST_DB = {
     'stairs':              { name: 'Concrete/Stone Steps',      cat: 'Structures',  unit: 'LF', cost: 120 },
     'amphitheater':        { name: 'Amphitheater Seating',      cat: 'Structures',  unit: 'LF', cost: 200 },
     'water-feature':       { name: 'Water Feature/Fountain',    cat: 'Structures',  unit: 'EA', cost: 15000 },
+    'reflection-pool':     { name: 'Reflection Pool / Water Basin', cat: 'Structures', unit: 'SF', cost: 140 },
+    'decorative-fountain': { name: 'Decorative Fountain',        cat: 'Structures',  unit: 'EA', cost: 12000 },
+    'water-wall':          { name: 'Cascading Water Wall',       cat: 'Structures',  unit: 'SF', cost: 180 },
 
     // ═══ TECHNOLOGY ══════════════════════════════════════
     'led-path-light':      { name: 'LED Path Light',            cat: 'Technology',  unit: 'EA', cost: 1800 },

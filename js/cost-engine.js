@@ -77,10 +77,17 @@ const _LEGACY_COST_DB = [
 
   { id:'water-channel', cat:'Stormwater & Water',
     name:'Decorative Water Channel',
-    keywords:['water channel','linear water channel','water flow','decorative channel','water feature'],
+    keywords:['water channel','linear water channel','water flow','decorative channel'],
     unit:'LF', low:350, high:650,
     qty:(sf)=>Math.max(10, Math.round(Math.sqrt(sf)*0.5)),
     note:'Concrete channel, recirculating pump, edge plantings' },
+
+  { id:'reflection-pool', cat:'Stormwater & Water',
+    name:'Reflection Pool / Water Basin',
+    keywords:['reflection pool','reflecting pool','water basin','water pond','decorative pool','mirror pool','reflection pond','plunge pool'],
+    unit:'SF', low:110, high:180,
+    qty:(sf)=>Math.max(100, Math.round(sf*0.04)),
+    note:'Concrete basin, recirculating pump, underwater LED lighting' },
 
   { id:'constructed-wetland', cat:'Stormwater & Water',
     name:'Constructed Wetland',
@@ -477,17 +484,14 @@ VALID ELEMENT IDS (use ONLY these):
 ${validIds.join(', ')}
 
 RULES:
-- Return 15-25 elements. More is better.
+- Count ONLY elements that are visible in the image or explicitly requested in the design list above.
+- DO NOT invent unrequested items (e.g. do NOT add trees or perennials unless they are visible in the image or requested in the prompt).
 - Count each tree individually. Count each bench individually.
-- Estimate SF for paved areas, planted areas, and green infrastructure.
-- For grading: estimate ONLY the area that needs regrading (NOT the full site unless it's all new construction).
-- For demolition: estimate ONLY existing surfaces being removed (old pavement, etc). If it's a new site, set qty to 0 or omit.
-- For irrigation: estimate SF of planted/landscaped areas only.
-- For electrical: estimate SF of lit areas + conduit runs only (typically 20-40% of site).
-- For living-wall: look at the building walls in the image and estimate what SF of wall has green/living wall coverage.
-- If the design list mentions an element, INCLUDE IT even if hard to see.
+- Estimate SF for paved areas, planted areas, and water features from the image or prompt.
+- For grading: estimate ONLY the area that needs regrading.
+- For demolition: estimate ONLY existing surfaces being removed. If none, set qty to 0 or omit.
+- For living-wall: estimate what SF of wall has green/living wall coverage.
 - ALL quantities must be whole numbers.
-- For mobilization, set qty to 1.
 
 Return ONLY a JSON array, no markdown, no explanation:
 [{"id":"concrete-paver","qty":4000},{"id":"shade-tree","qty":12},{"id":"living-wall","qty":3000},{"id":"bench","qty":6}]`;
