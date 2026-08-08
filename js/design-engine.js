@@ -460,29 +460,26 @@ async function callGeminiTextOnly(prompt, imageBase64) {
     return { contents: [{ parts }], generationConfig: { responseModalities: ['TEXT'] } };
   };
   const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+  // Fetch API key — vision analysis with images can take 15-20s, exceeding Netlify's 10s default timeout
+  let apiKey = state.geminiKey;
+  if (!apiKey && !isLocal) {
+    try {
+      const keyResp = await fetch('/.netlify/functions/gemini-image-key', { method: 'POST' });
+      if (keyResp.ok) { apiKey = (await keyResp.json()).key; }
+    } catch (_) {}
+  }
+  if (!apiKey) throw new Error('API key unavailable. Please try again.');
+
   let lastError = null;
   for (const model of models) {
     try {
-      let resp = null;
-      if (!isLocal) {
-        try {
-          resp = await fetch('/.netlify/functions/gemini-proxy', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model, payload: mkPayload() })
-          });
-        } catch (_) { resp = null; }
-      }
-      if (!resp || !resp.ok) {
-        if (isLocal && state.geminiKey) {
-          resp = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`,
-            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mkPayload()) }
-          );
-        } else {
-          console.warn(`[AVA] Model ${model} failed via proxy, trying next...`);
-          continue;
-        }
-      }
+      console.log(`[AVA] Calling ${model} directly (text-only)...`);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const resp = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(mkPayload())
+      });
       if (!resp.ok) { const e = await resp.json().catch(()=>({})); lastError = new Error(e?.error?.message || `${resp.status}`); continue; }
       const data = await resp.json();
       let txt = '';
@@ -610,21 +607,25 @@ CARBON_BASELINE: [0-100]`;
     };
 
     const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+    // Fetch API key — bypass Netlify proxy timeout for vision analysis
+    let apiKey = state.geminiKey;
+    if (!apiKey && !isLocal) {
+      try {
+        const keyResp = await fetch('/.netlify/functions/gemini-image-key', { method: 'POST' });
+        if (keyResp.ok) { apiKey = (await keyResp.json()).key; }
+      } catch (_) {}
+    }
+    if (!apiKey) return null;
+
     for (const model of ['gemini-2.5-flash']) {
       try {
-        let resp;
-        if (!isLocal) {
-          try {
-            resp = await fetch('/.netlify/functions/gemini-proxy', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ model, payload })
-            });
-          } catch (_) { resp = null; }
-        }
-        if (!resp?.ok && state.geminiKey) {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`;
-          resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        }
+        console.log(`[AVA Aerial] Calling ${model} directly...`);
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const resp = await fetch(url, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
         if (!resp?.ok) continue;
         const data = await resp.json();
         const raw = data.candidates?.[0]?.content?.parts?.find(p => p.text)?.text;
