@@ -23,44 +23,34 @@
   <!-- Leaflet (campus map — no API key required) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
   <!-- Styles -->
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20260809">
   <!-- Favicons -->
   <link rel="icon" type="image/png" href="favicon.png" sizes="512x512" />
-  <link rel="shortcut icon" href="favicon.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="favicon.png" />
-  <meta name="apple-mobile-web-app-title" content="AVA" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="manifest" href="site.webmanifest" />
-  <meta name="theme-color" content="#002B52" />
 </head>
 <body>
 
-  <!-- ============ TOP HEADER BAR ============ -->
+  <!-- ============ TOP BAR ============ -->
   <header class="top-bar">
     <div class="top-bar-left">
-      <img src="ncat-logo-white.png" alt="North Carolina A&T State University" class="top-bar-at-logo">
-      <span class="top-bar-logo-separator"></span>
-      <img src="ava-logo.png" alt="AVA" class="top-bar-ava-logo">
-      <div class="top-bar-brand">
-        <div class="top-bar-brand-name">
-          <span class="ava-letter">A</span><span class="ava-word">daptive&nbsp;</span><span class="ava-letter">V</span><span class="ava-word">isualization&nbsp;</span><span class="ava-letter">A</span><span class="ava-word">ssistant</span>
-        </div>
-        <span class="top-bar-subtitle" data-i18n="header.subtitle">3D AI · SITES v2 DESIGN ENGINE · NC A&amp;T STATE UNIVERSITY</span>
+      <img src="ncat-logo-white.png" alt="NC A&T State University" class="top-bar-at-logo">
+      <div class="top-bar-logo-separator"></div>
+      <div class="top-bar-title-block">
+        <h1 class="top-bar-brand-name">
+          <span class="ava-word">AVA</span>
+        </h1>
+        <span class="top-bar-subtitle">Adaptive Visualization Assistant</span>
       </div>
     </div>
 
-    <!-- SITES v2 Scoreboard (center) — populated by JS from SITE_CONFIGS -->
-    <div class="top-bar-center">
-      <div class="sites-scoreboard-pill" onclick="switchView('projects')" title="Browse all project sites">
-        <span class="material-symbols-outlined">emoji_events</span>
-        <span class="scoreboard-label" data-i18n="header.scoreboard.label">SITES v2</span>
-        <span class="scoreboard-divider">·</span>
-        <span class="scoreboard-stats" id="scoreboardStats">
-          <span id="scoreboardSiteCount">—</span> sites
-          &nbsp;·&nbsp;
-          Avg: <strong id="scoreboardTopScore">—</strong>/200
-        </span>
+    <!-- SITES v2 Certification Pill -->
+    <div class="sites-v2-header-pill" onclick="switchView('projects')" title="Click to view all SITES v2 project scorecards">
+      <span class="material-symbols-outlined sites-pill-icon">workspace_premium</span>
+      <div class="sites-pill-text">
+        <span class="sites-pill-label">SITES v2</span>
+        <span class="sites-pill-val" id="headerSitesSummary">5 sites · Avg: 68/200</span>
       </div>
     </div>
 
@@ -71,24 +61,24 @@
           <span class="material-symbols-outlined" style="font-size:20px; color:#FDB927;">apps</span>
           <span class="ecosystem-btn-label" style="font-size:12px; font-weight:600; font-family:'Outfit',sans-serif;">Ecosystem</span>
         </button>
-        <div class="ecosystem-dropdown" id="ecosystemDropdown">
+        <div class="ecosystem-dropdown" id="ecosystemDropdown" style="display:none;">
           <div class="ecosystem-dropdown-header">Think! Platform Ecosystem</div>
           <a href="https://thinkava.app" class="ecosystem-card active" onclick="event.preventDefault(); toggleEcosystemMenu(event);">
-            <img src="ava-logo.png" alt="AVA" class="eco-avatar">
+            <img src="ava-logo.png" alt="AVA" class="eco-avatar" style="width:40px; height:40px; max-width:40px; max-height:40px; border-radius:10px; object-fit:cover;">
             <div class="eco-info">
               <div class="eco-title">AVA <span class="eco-current-badge">Active</span></div>
               <div class="eco-desc">3D AI Visualization & SITES v2 Engine</div>
             </div>
           </a>
           <a href="https://thinkisla.app" target="_blank" rel="noopener" class="ecosystem-card">
-            <img src="isla-avatar.jpg" alt="ISLA" class="eco-avatar">
+            <img src="isla-avatar.jpg" alt="ISLA" class="eco-avatar" style="width:40px; height:40px; max-width:40px; max-height:40px; border-radius:10px; object-fit:cover;">
             <div class="eco-info">
               <div class="eco-title">ISLA 🐶</div>
               <div class="eco-desc">LARE Accreditation & Exam Prep</div>
             </div>
           </a>
           <a href="https://thinkemma.app" target="_blank" rel="noopener" class="ecosystem-card">
-            <img src="emma-avatar.png" alt="EMMA" class="eco-avatar">
+            <img src="emma-avatar.png" alt="EMMA" class="eco-avatar" style="width:40px; height:40px; max-width:40px; max-height:40px; border-radius:10px; object-fit:cover;">
             <div class="eco-info">
               <div class="eco-title">EMMA 👩‍🎓</div>
               <div class="eco-desc">Experiential Major Mapping & Portfolio Hub</div>
