@@ -32,34 +32,40 @@
 </head>
 <body>
 
-  <!-- ============ TOP BAR ============ -->
+  <!-- ============ TOP HEADER BAR ============ -->
   <header class="top-bar">
     <div class="top-bar-left">
-      <img src="ncat-logo-white.png" alt="NC A&T State University" class="top-bar-at-logo">
-      <div class="top-bar-logo-separator"></div>
-      <div class="top-bar-title-block">
-        <h1 class="top-bar-brand-name">
-          <span class="ava-word">AVA</span>
-        </h1>
-        <span class="top-bar-subtitle">Adaptive Visualization Assistant</span>
+      <img src="ncat-logo-white.png" alt="North Carolina A&T State University" class="top-bar-at-logo">
+      <span class="top-bar-logo-separator"></span>
+      <img src="ava-logo.png" alt="AVA" class="top-bar-ava-logo">
+      <div class="top-bar-brand">
+        <div class="top-bar-brand-name">
+          <span class="ava-letter">A</span><span class="ava-word">daptive&nbsp;</span><span class="ava-letter">V</span><span class="ava-word">isualization&nbsp;</span><span class="ava-letter">A</span><span class="ava-word">ssistant</span>
+        </div>
+        <span class="top-bar-subtitle" data-i18n="header.subtitle">3D AI · SITES v2 DESIGN ENGINE · NC A&amp;T STATE UNIVERSITY</span>
       </div>
     </div>
 
-    <!-- SITES v2 Certification Pill -->
-    <div class="sites-v2-header-pill" onclick="switchView('projects')" title="Click to view all SITES v2 project scorecards">
-      <span class="material-symbols-outlined sites-pill-icon">workspace_premium</span>
-      <div class="sites-pill-text">
-        <span class="sites-pill-label">SITES v2</span>
-        <span class="sites-pill-val" id="headerSitesSummary">5 sites · Avg: 68/200</span>
+    <!-- SITES v2 Scoreboard (center) — populated by JS from SITE_CONFIGS -->
+    <div class="top-bar-center">
+      <div class="sites-scoreboard-pill" onclick="switchView('projects')" title="Browse all project sites">
+        <span class="material-symbols-outlined">emoji_events</span>
+        <span class="scoreboard-label" data-i18n="header.scoreboard.label">SITES v2</span>
+        <span class="scoreboard-divider">·</span>
+        <span class="scoreboard-stats" id="scoreboardStats">
+          <span id="scoreboardSiteCount">5</span> sites
+          &nbsp;·&nbsp;
+          Avg: <strong id="scoreboardTopScore">68</strong>/200
+        </span>
       </div>
     </div>
 
     <div class="top-bar-right">
       <!-- Think! Platform Ecosystem Grid -->
       <div style="position:relative;">
-        <button class="top-btn" id="btnEcosystemMenu" onclick="toggleEcosystemMenu(event)" title="Think! Platform Ecosystem" style="background:rgba(255,255,255,0.08); border:1px solid rgba(253,185,39,0.35); border-radius:20px; padding:3px 12px 3px 4px; height:36px; display:flex; align-items:center; gap:8px; cursor:pointer; color:#fff;">
-          <img src="ava-logo.png" alt="AVA" style="width:26px; height:26px; border-radius:50%; object-fit:cover; border:1.5px solid #FDB927;">
-          <span class="ecosystem-btn-label" style="font-size:12px; font-weight:700; font-family:'Outfit',sans-serif; color:#fff;">Ecosystem</span>
+        <button id="btnEcosystemMenu" onclick="toggleEcosystemMenu(event)" title="Think! Platform Ecosystem" style="background:rgba(255,255,255,0.08); border:1px solid rgba(253,185,39,0.35); border-radius:20px; padding:3px 12px 3px 10px; height:36px; display:flex; align-items:center; gap:6px; cursor:pointer; color:#fff; font-family:'Outfit',sans-serif; flex-shrink:0;">
+          <span class="material-symbols-outlined" style="font-size:20px; color:#FDB927;">apps</span>
+          <span class="ecosystem-btn-label" style="font-size:12px; font-weight:700; color:#fff;">Ecosystem</span>
           <span class="material-symbols-outlined" style="font-size:16px; color:rgba(255,255,255,0.6); margin-left:-2px;">expand_more</span>
         </button>
         <div class="ecosystem-dropdown" id="ecosystemDropdown" style="display:none;">
