@@ -179,12 +179,6 @@ MATERIALS: Natural stone, FSC-certified timber, decomposed granite, reclaimed lo
 EDUCATION: Interpretive signage about forest ecology, tree species identification, QR codes linking to AVA digital twin research data.
 INNOVATION: IoT soil moisture and temperature sensors, wildlife camera traps, microclimate weather station, digital twin data collection kiosk, acoustic bird monitoring.`
   };
-  if (siteSpecific[state.activeSite]) return siteSpecific[state.activeSite];
-
-  // Parcel-mode: generate a site-specific auto-design using actual parcel data
-  const m = config.metrics || {};
-  const acres = m.totalAreaAcres || '?';
-  const soil  = m.soilType || 'Piedmont clay';
   const use   = m.landUse  ? `, currently ${m.landUse}` : '';
   const zone  = m.zone     ? `, zoned ${m.zone}` : '';
   return `Design a complete SITES v2 Platinum-targeting sustainable landscape master plan for ${config.name} (${acres} acres, ${soil} soil${use}${zone}). Target ≥135/200 points.
@@ -536,10 +530,11 @@ NW=${p[0].lat},${p[0].lng}  N=${p[1].lat},${p[1].lng}  NE=${p[2].lat},${p[2].lng
  W=${p[3].lat},${p[3].lng}  C=${p[4].lat},${p[4].lng}   E=${p[5].lat},${p[5].lng}
 SW=${p[6].lat},${p[6].lng}  S=${p[7].lat},${p[7].lng}  SE=${p[8].lat},${p[8].lng}
 
-Write a 2–3 paragraph design concept. Then output EXACTLY this line:
+REQUIRED OUTPUT FORMAT (CRITICAL — YOU MUST INCLUDE THE DESIGN_ELEMENTS LINE):
+Write a 1-paragraph design summary. Then output EXACTLY this line on its own line:
 DESIGN_ELEMENTS: [...]
 
-Include 20–30 elements spread across the FULL parcel grid. Element formats (use the anchor coordinates above — vary them slightly to spread across the site):
+Include 20–30 elements spread across the FULL parcel grid. Element formats:
 {"type":"tree","lat":${p[4].lat},"lng":${p[4].lng},"radiusFt":20,"label":"Willow Oak"}
 {"type":"shrub","lat":${p[1].lat},"lng":${p[1].lng},"radiusFt":8,"label":"Inkberry Holly"}
 {"type":"rain_garden","lat":${p[3].lat},"lng":${p[3].lng},"radiusFt":25,"label":"North Bioretention"}

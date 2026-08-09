@@ -435,9 +435,26 @@ window.DESIGN_CANVAS = (() => {
 
   // ── Utilities ────────────────────────────────────────────────────
   function parseFromText(text) {
-    const match = text?.match(/DESIGN_ELEMENTS:\s*(\[[\s\S]*?\])/);
-    if (!match) return [];
-    try { return JSON.parse(match[1]); } catch { return []; }
+    if (!text) return [];
+    // Strategy 1: Match DESIGN_ELEMENTS: [...]
+    const match = text.match(/DESIGN_ELEMENTS:\s*(\[[\s\S]*?\])/i);
+    if (match) {
+      try {
+        const cleaned = match[1].replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
+        const parsed = JSON.parse(cleaned);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (_) {}
+    }
+    // Strategy 2: Extract any array containing JSON elements with "type"
+    const arrayMatch = text.match(/\[\s*\{[\s\S]*?"type"[\s\S]*?\}\s*\]/);
+    if (arrayMatch) {
+      try {
+        const cleaned = arrayMatch[0].replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
+        const parsed = JSON.parse(cleaned);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (_) {}
+    }
+    return [];
   }
 
   function getSummary() {
