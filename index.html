@@ -291,6 +291,19 @@
 
       <!-- Column 2: Canvas -->
       <div class="sheet-col sheet-col-canvas">
+        <!-- Studio Mode Switcher: 2D Master Plan vs 3D Perspective -->
+        <div class="studio-mode-bar" id="studioModeBar">
+          <button class="studio-mode-btn active" id="btnModeMasterPlan" onclick="switchStudioMode('masterplan')">
+            <span class="material-symbols-outlined">map</span> 2D Master Plan
+          </button>
+          <button class="studio-mode-btn" id="btnModePerspective" onclick="switchStudioMode('perspective')">
+            <span class="material-symbols-outlined">visibility</span> 3D Perspective
+          </button>
+          <button class="studio-sync-btn" id="btnSyncPerspective" style="display:none;" onclick="syncPerspectiveFromMasterPlan()" title="Generate photorealistic 3D perspective from current master plan">
+            <span class="material-symbols-outlined">auto_awesome</span> Render 3D Perspective
+          </button>
+        </div>
+
         <!-- Baseline View -->
         <div class="canvas-viewport" id="baselineView">
           <img id="baselineImg" src="" alt="Site Baseline">

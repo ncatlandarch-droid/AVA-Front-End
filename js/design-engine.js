@@ -485,6 +485,29 @@ async function callGeminiTextOnly(prompt, imageBase64) {
   throw lastError || new Error('AI Vision analysis temporarily unavailable. Try again in a moment.');
 }
 
+// ---------------------------------------------------------------------------
+// 2D Aerial Master Plan Prompt Builder (top-down image rendering)
+// ---------------------------------------------------------------------------
+function build2DMasterPlanImagePrompt(userPrompt, siteId) {
+  const config = SITE_CONFIGS[siteId] || {};
+  const m = config.metrics || {};
+  const siteName = config.name || 'Landscape Parcel';
+  
+  return `Professional 2D top-down landscape architecture master plan aerial rendering for ${siteName}.
+SITE SPECS: ${m.totalAreaAcres || 1} acres, ${m.soilType || 'Piedmont clay'} soil, USDA Zone 7b.
+
+DESIGN ELEMENTS REQUESTED:
+${userPrompt}
+
+VISUAL STYLE & RENDERING RULES:
+- Orthographic 90-degree top-down vertical aerial view (plan view).
+- Architectural master plan illustration with clean graphic clarity.
+- Vibrant green native tree canopy crowns, textured permeable paver plazas, blue bio-retention rain gardens, curving gravel pathways, and manicured native meadow drifts.
+- High-contrast site boundary with clear environmental landscape zoning.
+- Photorealistic aerial lighting, soft shadow drops under tree canopies, crisp water reflections.
+- NO 3D perspective horizon, NO side walls, NO text labels in the image. Pure top-down master plan rendering.`;
+}
+
 function buildPlanViewPrompt(userPrompt) {
   const config = SITE_CONFIGS[state.activeSite];
   const bounds = config.imageBounds;
@@ -704,4 +727,4 @@ document.addEventListener('ava:planViewCapture', async (evt) => {
   }
 });
 
-window.DESIGN_ENGINE={scoreSITESv2,getTier,getBoostPrompt,getAutoDesignPrompt,buildGeminiPrompt,callGeminiAPI,callGeminiTextOnly,buildPlanViewPrompt,imageToBase64,computePenalties,getScoringReasons,analyzeParcelAerial};
+window.DESIGN_ENGINE={scoreSITESv2,getTier,getBoostPrompt,getAutoDesignPrompt,buildGeminiPrompt,build2DMasterPlanImagePrompt,callGeminiAPI,callGeminiTextOnly,buildPlanViewPrompt,imageToBase64,computePenalties,getScoringReasons,analyzeParcelAerial};

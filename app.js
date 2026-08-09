@@ -242,11 +242,42 @@ function buildProjectsGallery() {
     </div>`).join('');
 }
 
+// ========== DUAL STUDIO MODE (2D Master Plan vs 3D Perspective) ==========
+function switchStudioMode(mode) {
+  state.designMode = mode;
+  const btnMP = document.getElementById('btnModeMasterPlan');
+  const btnP = document.getElementById('btnModePerspective');
+  if (btnMP) btnMP.classList.toggle('active', mode === 'masterplan');
+  if (btnP) btnP.classList.toggle('active', mode === 'perspective');
+
+  const syncBtn = document.getElementById('btnSyncPerspective');
+  if (syncBtn) {
+    const hasPrompts = state.cumulativePrompts && state.cumulativePrompts.length > 0;
+    syncBtn.style.display = (mode === 'perspective' && hasPrompts) ? 'flex' : 'none';
+  }
+}
+
+async function syncPerspectiveFromMasterPlan() {
+  if (!state.cumulativePrompts || !state.cumulativePrompts.length) {
+    if (typeof showToast === 'function') showToast('Create a Master Plan first!', 'warn');
+    return;
+  }
+  switchStudioMode('perspective');
+  addChatMessage('ava', '✨ Generating photorealistic 3D Perspective from your Master Plan design...', false);
+  if (typeof speakAVA === 'function') speakAVA('Rendering photorealistic 3D perspective from your master plan.');
+  
+  const promptSummary = state.cumulativePrompts.join('; ');
+  handleDesign(promptSummary);
+}
+
 // ========== DESIGN SHEET ==========
 function openDesignSheet(siteId) {
   state.activeSite = siteId;
   const config = SITE_CONFIGS[siteId];
   if (!config) return;
+
+  const defaultMode = siteId.startsWith('parcel_') ? 'masterplan' : 'perspective';
+  switchStudioMode(defaultMode);
 
   // Update URL hash for deep linking / sharing
   if (window.location.hash !== '#' + siteId) {
@@ -544,13 +575,15 @@ async function handleDesign(override) {
     const baselineBase64 = useIterate ? state.workingBaselineBase64 : state.originalBaselineBase64;
 
     let result;
-    if (isParcel) {
-      // PLAN VIEW MODE: text-only Gemini → DESIGN_ELEMENTS JSON → SVG canvas
+    if (isParcel && state.designMode === 'masterplan' && window.DESIGN_CANVAS) {
+      // PLAN VIEW VECTOR MODE: text-only Gemini → DESIGN_ELEMENTS JSON → SVG canvas
       const planPrompt = DE.buildPlanViewPrompt ? DE.buildPlanViewPrompt(finalPrompt) : finalPrompt;
       result = await (DE.callGeminiTextOnly ? DE.callGeminiTextOnly(planPrompt, baselineBase64) : { text: '' });
     } else {
-      // VISUALIZATION MODE: img2img Gemini → photorealistic perspective render
-      const systemPrompt = DE.buildGeminiPrompt ? DE.buildGeminiPrompt(finalPrompt, useIterate) : buildGeminiPrompt(finalPrompt, useIterate);
+      // VISUALIZATION MODE: img2img Gemini → photorealistic perspective or 2D master plan aerial render
+      const systemPrompt = (state.designMode === 'masterplan' && DE.build2DMasterPlanImagePrompt)
+        ? DE.build2DMasterPlanImagePrompt(finalPrompt, state.activeSite)
+        : (DE.buildGeminiPrompt ? DE.buildGeminiPrompt(finalPrompt, useIterate) : buildGeminiPrompt(finalPrompt, useIterate));
       const refImg = state.referenceImageBase64 || null;
       const refMime = state.referenceImageMimeType || 'image/png';
       result = await (DE.callGeminiAPI ? DE.callGeminiAPI(systemPrompt, baselineBase64, refImg, refMime, state.originalBaselineBase64) : callGeminiAPI(systemPrompt, baselineBase64, refImg, refMime, state.originalBaselineBase64));
