@@ -339,7 +339,32 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
           if (p.text) txt = p.text;
         }
       }
-      if (!img) { lastError = new Error(`Model ${model} returned no image`); continue; }
+      if (!img) {
+        console.log('[AVA] Gemini 2.5 Flash returned no inline image — trying Imagen 3 predict endpoint...');
+        try {
+          const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+          const imagenResp = await fetch(imagenUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              instances: [{ prompt: prompt }],
+              parameters: { sampleCount: 1, aspectRatio: '4:3' }
+            })
+          });
+          if (imagenResp.ok) {
+            const imagenData = await imagenResp.json();
+            const b64 = imagenData.predictions?.[0]?.bytesBase64Encoded;
+            if (b64) {
+              console.log('[AVA] Image generated successfully with Imagen 3!');
+              return { imageBase64: b64, mimeType: 'image/png', text: txt || 'Rendered with Imagen 3' };
+            }
+          }
+        } catch (imgErr) {
+          console.warn('[AVA] Imagen 3 fallback error:', imgErr.message);
+        }
+        lastError = new Error(`Model ${model} returned no image`);
+        continue;
+      }
       if (model !== state.geminiModel) { state.geminiModel = model; localStorage.setItem('ava_gemini_model', model); }
       console.log(`[AVA] Image generated successfully with model: ${model}`);
       return { imageBase64: img, mimeType: mime, text: txt };

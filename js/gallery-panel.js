@@ -414,32 +414,19 @@ const GALLERY = {
 
     const prompts = d.cumulativePrompts || (d.prompt ? [d.prompt] : []);
 
-    // 1. Compute prompt-driven estimate using new intervention-capped engine whenever prompts exist
-    if (typeof COST_ENGINE !== 'undefined' && COST_ENGINE.estimate && prompts.length > 0) {
-      const est = COST_ENGINE.estimate(siteId, prompts);
+    if (window.COST_MODULE) {
+      const est = COST_MODULE.calculate(prompts, siteId);
       if (est && est.grandTotal) {
-        const estStr = `$${Math.round(est.grandTotal).toLocaleString()}`;
-        // Auto-heal old inflated costs in Firestore in background
-        const numericStored = d.cost ? parseInt(d.cost.replace(/[^0-9]/g, ''), 10) : (d.grandTotal || 0);
-        if ((numericStored > 70000 || !d.cost || d.cost.includes('889') || d.cost.includes('127')) && typeof COMMUNITY !== 'undefined' && COMMUNITY.updateDesignCost && d.id) {
-          d.grandTotal = est.grandTotal;
-          d.cost = estStr;
-          COMMUNITY.updateDesignCost(d.id, est);
-        }
-        return estStr;
+        return est.formattedTotal;
       }
     }
 
-    // 2. Parse stored cost integer — ignore anything over $70k from old inflated formulas
-    const storedNum = d.cost ? parseInt(d.cost.replace(/[^0-9]/g, ''), 10) : (d.grandTotal || 0);
+    const storedNum = d.cost ? parseInt(String(d.cost).replace(/[^0-9]/g, ''), 10) : (d.grandTotal || 0);
     if (storedNum >= 5000 && storedNum <= 70000) {
       return `$${Math.round(storedNum).toLocaleString()}`;
     }
 
-    // 3. Fallback for designs with minimal/empty prompts: realistic scale based on SITES score ($18.5k - $38k)
-    const scoreVal = d.sitesScore || 80;
-    const estNum = 18500 + (scoreVal * 120);
-    return `$${Math.round(estNum).toLocaleString()}`;
+    return '$18,500';
   },
 
   renderFilterBar() {

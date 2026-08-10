@@ -1325,40 +1325,18 @@ function _imageHash(base64) {
   return `${base64.length}_${base64.substring(0, 100)}_${base64.substring(base64.length - 100)}`;
 }
 
-async function _updateCostEstimate() {
-  if (typeof COST_ENGINE === 'undefined') return;
-
-  const imgHash = _imageHash(state.generatedImageBase64);
-
-  // Check cache first — instant restore on undo/history
-  if (imgHash && _visionCostCache.has(imgHash)) {
-    const cached = _visionCostCache.get(imgHash);
-    state.currentCostEstimate = cached;
+function _updateCostEstimate() {
+  if (typeof window.COST_MODULE !== 'undefined') {
+    const est = window.COST_MODULE.calculate(state.cumulativePrompts || [], state.activeSite);
+    state.currentCostEstimate = est;
     const badge = document.getElementById('costBadge');
     const badgeTotal = document.getElementById('costBadgeTotal');
     const costBtn = document.getElementById('btnCostEstimate');
-    badgeTotal.textContent = COST_ENGINE.formatCurrency(cached.grandTotal);
-    badge.style.display = 'flex';
+    if (badgeTotal) badgeTotal.textContent = est.formattedTotal;
+    if (badge) badge.style.display = 'flex';
     if (costBtn) costBtn.style.display = '';
-    console.log('[AVA Cost] ✅ Restored cached vision estimate:', COST_ENGINE.formatCurrency(cached.grandTotal));
+    console.log('[AVA Cost] ✅ Instant cost estimate calculated:', est.formattedTotal);
     return;
-  }
-
-  // Show badge in "analyzing" state
-  const badge = document.getElementById('costBadge');
-  const badgeTotal = document.getElementById('costBadgeTotal');
-  const costBtn = document.getElementById('btnCostEstimate');
-  badge.style.display = 'flex';
-  if (costBtn) costBtn.style.display = '';
-  badgeTotal.innerHTML = `<span style="opacity:0.7;font-size:0.8em">Analyzing...</span>`;
-
-  // Only show REAL cost from vision analysis — no fake estimates
-  if (state.generatedImageBase64 && COST_ENGINE.analyzeImage) {
-    const capturedHash = imgHash;
-    const capturedBase64 = state.generatedImageBase64;
-    
-    // Wait 15 seconds to let image generation fully settle
-    setTimeout(() => _runVisionCostAnalysis(capturedBase64, capturedHash, 0), 15000);
   }
 }
 
