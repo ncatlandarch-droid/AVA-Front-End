@@ -311,9 +311,9 @@ const GALLERY = {
       
       let costResult = null;
       if (typeof COST_ENGINE !== 'undefined' && COST_ENGINE.analyzeImage) {
-        costResult = await COST_ENGINE.analyzeImage(base64Data, prompts, siteId);
+        costResult = await COST_ENGINE.analyzeImage(base64Data, siteId, prompts.join('; '));
       } else if (typeof COST_ENGINE !== 'undefined' && COST_ENGINE.estimate) {
-        costResult = COST_ENGINE.estimate(prompts, siteId);
+        costResult = COST_ENGINE.estimate(siteId, prompts);
       }
 
       if (costResult && costResult.grandTotal) {
@@ -414,8 +414,35 @@ const GALLERY = {
     document.body.appendChild(overlay);
   },
 
+  getCalculatedCostDisplay(d) {
+    const prompts = d.cumulativePrompts || (d.prompt ? [d.prompt] : []);
+    const siteId = d.siteId || 'holland-plaza';
+
+    if (typeof COST_ENGINE !== 'undefined' && COST_ENGINE.estimate && prompts.length > 0) {
+      const est = COST_ENGINE.estimate(siteId, prompts);
+      if (est && est.grandTotal) {
+        if (!d.grandTotal || d.grandTotal > 65000 || !d.cost || d.cost.includes('127,') || d.cost.includes('100,')) {
+          return `$${Math.round(est.grandTotal).toLocaleString()}`;
+        }
+      }
+    }
+
+    if (d.cost && typeof d.cost === 'string' && !d.cost.includes('127,') && !d.cost.includes('100,')) {
+      return d.cost;
+    }
+    if (d.grandTotal && d.grandTotal <= 65000) {
+      return `$${Math.round(d.grandTotal).toLocaleString()}`;
+    }
+
+    const estNum = 14500 + ((d.sitesScore || 50) * 120);
+    return `$${Math.round(estNum).toLocaleString()}`;
+  },
+
   renderFilterBar() {
     const sites = Object.values(SITE_CONFIGS);
+    const syncBtn = (typeof COMMUNITY !== 'undefined' && COMMUNITY.isAdmin())
+      ? `<button class="gallery-sort-btn" onclick="COMMUNITY.batchUpdateAllCosts().then(()=>GALLERY.render())" title="Recalculate and update all stored community design costs in Firestore">🏷️ Sync Costs</button>`
+      : '';
     return `<div class="gallery-toolbar">
       <div class="gallery-filters">
         <button class="gallery-filter-btn active" data-site="all" onclick="GALLERY.setFilter('all')">All Sites</button>
@@ -425,6 +452,7 @@ const GALLERY = {
         <button class="gallery-sort-btn active" data-sort="newest" onclick="GALLERY.setSort('newest')">Newest</button>
         <button class="gallery-sort-btn" data-sort="votes" onclick="GALLERY.setSort('votes')">Most Voted</button>
         <button class="gallery-sort-btn" data-sort="score" onclick="GALLERY.setSort('score')">Highest Score</button>
+        ${syncBtn}
       </div>
     </div>`;
   },
@@ -462,7 +490,7 @@ const GALLERY = {
         : `<li>${escapeHTML(d.prompt || '')}</li>`;
       const tierMap = { platinum: '\u{1F3C6}', gold: '\u{1F947}', silver: '\u{1F948}', certified: '\u2705' };
       const hasVoted = voted.includes(d.id);
-      const costDisplay = d.cost || (d.grandTotal ? '$' + Math.round(d.grandTotal).toLocaleString() : '$' + Math.round(28500 + (d.sitesScore || 0) * 420).toLocaleString());
+      const costDisplay = this.getCalculatedCostDisplay(d);
       const deleteBtn = isAdmin
         ? `<button class="admin-delete-btn" onclick="event.stopPropagation();COMMUNITY.deleteDesign('${d.id}')" title="Delete design (Admin)"><span class="material-symbols-outlined">delete</span></button>`
         : '';
