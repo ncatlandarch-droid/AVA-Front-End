@@ -422,25 +422,31 @@ const GALLERY = {
 
     const prompts = d.cumulativePrompts || (d.prompt ? [d.prompt] : []);
 
-    // 1. Compute prompt-driven estimate using new engine whenever prompts exist
+    // 1. Compute prompt-driven estimate using new intervention-capped engine whenever prompts exist
     if (typeof COST_ENGINE !== 'undefined' && COST_ENGINE.estimate && prompts.length > 0) {
       const est = COST_ENGINE.estimate(siteId, prompts);
       if (est && est.grandTotal) {
-        return `$${Math.round(est.grandTotal).toLocaleString()}`;
+        const estStr = `$${Math.round(est.grandTotal).toLocaleString()}`;
+        // Auto-heal old inflated costs in Firestore in background
+        const numericStored = d.cost ? parseInt(d.cost.replace(/[^0-9]/g, ''), 10) : (d.grandTotal || 0);
+        if ((numericStored > 70000 || !d.cost || d.cost.includes('889') || d.cost.includes('127')) && typeof COMMUNITY !== 'undefined' && COMMUNITY.updateDesignCost && d.id) {
+          d.grandTotal = est.grandTotal;
+          d.cost = estStr;
+          COMMUNITY.updateDesignCost(d.id, est);
+        }
+        return estStr;
       }
     }
 
-    // 2. Check if stored cost is a valid custom estimate (not old inflated $80k/$127k formulas)
-    const costStr = d.cost || '';
-    const isOldInflated = costStr.includes('80,8') || costStr.includes('80,5') || costStr.includes('127,') || costStr.includes('100,') || (d.grandTotal > 75000);
-
-    if (d.grandTotal && !isOldInflated && d.grandTotal >= 5000 && d.grandTotal <= 75000) {
-      return `$${Math.round(d.grandTotal).toLocaleString()}`;
+    // 2. Parse stored cost integer — ignore anything over $70k from old inflated formulas
+    const storedNum = d.cost ? parseInt(d.cost.replace(/[^0-9]/g, ''), 10) : (d.grandTotal || 0);
+    if (storedNum >= 5000 && storedNum <= 70000) {
+      return `$${Math.round(storedNum).toLocaleString()}`;
     }
 
-    // 3. Fallback for designs with minimal prompts: realistic scale based on SITES score ($18.5k - $42k)
+    // 3. Fallback for designs with minimal/empty prompts: realistic scale based on SITES score ($18.5k - $38k)
     const scoreVal = d.sitesScore || 80;
-    const estNum = 18500 + (scoreVal * 180);
+    const estNum = 18500 + (scoreVal * 120);
     return `$${Math.round(estNum).toLocaleString()}`;
   },
 
