@@ -8,35 +8,35 @@ const _LEGACY_COST_DB = [
     name:'Permeable Pavers',
     keywords:['permeable paver','permeable paving','pervious concrete','porous paving','permeable concrete'],
     unit:'SF', low:18, high:26,
-    qty:(sf)=>Math.round(sf*0.12),
+    qty:(sf)=>Math.min(600, Math.max(150, Math.round(sf*0.08))),
     note:'Subbase, installation, edge restraint' },
 
   { id:'reclaimed-brick', cat:'Hardscape',
     name:'Reclaimed Brick Pathways',
     keywords:['reclaimed brick','reclaimed stone','salvaged stone','salvaged brick','herringbone brick','brick path','brick walkway'],
     unit:'SF', low:22, high:32,
-    qty:(sf)=>Math.round(sf*0.08),
+    qty:(sf)=>Math.min(400, Math.max(100, Math.round(sf*0.05))),
     note:'Salvaged brick, sand-set base' },
 
   { id:'decomposed-granite', cat:'Hardscape',
     name:'Decomposed Granite Paths',
     keywords:['decomposed granite','gravel path','dg path','natural path','wood chip path'],
     unit:'SF', low:4, high:8,
-    qty:(sf)=>Math.round(sf*0.06),
+    qty:(sf)=>Math.min(400, Math.max(100, Math.round(sf*0.05))),
     note:'Stabilized DG, 4" compacted depth' },
 
   { id:'flagstone', cat:'Hardscape',
     name:'Natural Stone Flagstone',
     keywords:['flagstone','natural stone','stepping stone','local stone','piedmont granite','stone stepping'],
     unit:'SF', low:28, high:45,
-    qty:(sf)=>Math.round(sf*0.05),
+    qty:(sf)=>Math.min(300, Math.max(80, Math.round(sf*0.04))),
     note:'Locally sourced stone, mortar or sand-set' },
 
   { id:'timber-boardwalk', cat:'Hardscape',
     name:'Timber Boardwalk',
     keywords:['boardwalk','elevated walkway','timber boardwalk','elevated path','elevated boardwalk'],
     unit:'SF', low:38, high:58,
-    qty:(sf)=>Math.round(sf*0.03),
+    qty:(sf)=>Math.min(300, Math.max(80, Math.round(sf*0.03))),
     note:'FSC-certified timber, elevated over root zones' },
 
   // ── STORMWATER & WATER ──
@@ -44,14 +44,14 @@ const _LEGACY_COST_DB = [
     name:'Bioswale (Linear)',
     keywords:['bioswale','drainage swale','bio-swale','bioretention swale','green infrastructure drainage'],
     unit:'LF', low:175, high:325,
-    qty:(sf)=>Math.max(20, Math.round(Math.sqrt(sf)*1.2)),
+    qty:(sf)=>Math.min(80, Math.max(20, Math.round(Math.sqrt(sf)*1.2))),
     note:'Excavation, native edge plantings, underdrain' },
 
   { id:'rain-garden', cat:'Stormwater & Water',
     name:'Rain Gardens',
     keywords:['rain garden','rain-garden','stormwater garden','rain gardens'],
     unit:'EA', low:2500, high:5500,
-    qty:(sf)=>Math.max(1, Math.round(sf/7000)),
+    qty:()=>1,
     note:'Amended soil, native plantings, overflow structure' },
 
   { id:'cistern', cat:'Stormwater & Water',
@@ -72,21 +72,21 @@ const _LEGACY_COST_DB = [
     name:'Infiltration Planters at Downspouts',
     keywords:['infiltration planter','downspout planter','building downspout','at downspout'],
     unit:'EA', low:2000, high:4000,
-    qty:(sf)=>Math.max(2, Math.round(sf/8000)),
+    qty:()=>2,
     note:'Amended soil, overflow to grade' },
 
   { id:'water-channel', cat:'Stormwater & Water',
     name:'Decorative Water Channel',
     keywords:['water channel','linear water channel','water flow','decorative channel'],
     unit:'LF', low:350, high:650,
-    qty:(sf)=>Math.max(10, Math.round(Math.sqrt(sf)*0.5)),
+    qty:(sf)=>Math.min(50, Math.max(10, Math.round(Math.sqrt(sf)*0.5))),
     note:'Concrete channel, recirculating pump, edge plantings' },
 
   { id:'reflection-pool', cat:'Stormwater & Water',
     name:'Reflection Pool / Water Basin',
     keywords:['reflection pool','reflecting pool','water basin','water pond','decorative pool','mirror pool','reflection pond','plunge pool'],
     unit:'SF', low:110, high:180,
-    qty:(sf)=>Math.max(100, Math.round(sf*0.04)),
+    qty:(sf)=>Math.min(250, Math.max(80, Math.round(sf*0.02))),
     note:'Concrete basin, recirculating pump, underwater LED lighting' },
 
   { id:'constructed-wetland', cat:'Stormwater & Water',
@@ -100,7 +100,7 @@ const _LEGACY_COST_DB = [
     name:'Bioretention Cell',
     keywords:['bioretention cell','bioretention','bioretention basin'],
     unit:'SF', low:22, high:38,
-    qty:(sf)=>Math.round(sf*0.04),
+    qty:(sf)=>Math.min(300, Math.max(100, Math.round(sf*0.03))),
     note:'Engineered media, underdrain, native plantings' },
 
   // ── PLANTING ──
@@ -108,70 +108,70 @@ const _LEGACY_COST_DB = [
     name:'Canopy Trees (2–3" caliper)',
     keywords:['canopy tree','red oak','sweetgum','eastern redbud','willow oak','canopy','shade tree','native tree','tree canopy','native canopy'],
     unit:'EA', low:400, high:650,
-    qty:(sf)=>Math.max(2, Math.round(sf/2500)),
+    qty:(sf)=>Math.min(6, Math.max(2, Math.round(sf/1200))),
     note:'B&B, planting pit, mulch ring, 1-yr staking' },
 
   { id:'understory-trees', cat:'Planting',
     name:'Understory / Small Trees (6–8 ft)',
     keywords:['understory','dogwood','spicebush','serviceberry','witch hazel','flowering dogwood','fringe tree'],
     unit:'EA', low:225, high:375,
-    qty:(sf)=>Math.max(1, Math.round(sf/3500)),
+    qty:(sf)=>Math.min(4, Math.max(1, Math.round(sf/1500))),
     note:'6–8 ft B&B, planting pit, mulch ring' },
 
   { id:'shrubs', cat:'Planting',
     name:'Native Shrubs (5-gal)',
     keywords:['shrub','beautyberry','inkberry','winterberry','native shrub','viburnum','wax myrtle','holly','hydrangea','sweetspire','mountain laurel','native azalea','oakleaf hydrangea'],
     unit:'EA', low:50, high:80,
-    qty:(sf)=>Math.max(5, Math.round(sf/400)),
+    qty:(sf)=>Math.min(25, Math.max(5, Math.round(sf/200))),
     note:'5-gal container, 3\' o.c. typical' },
 
   { id:'ornamental-grasses', cat:'Planting',
     name:'Native Grasses & Sedges',
     keywords:['native grass','ornamental grass','carex','sedge','festuca','panicum','switchgrass','rush','native sedge'],
     unit:'EA', low:14, high:22,
-    qty:(sf)=>Math.max(10, Math.round(sf/200)),
+    qty:(sf)=>Math.min(50, Math.max(10, Math.round(sf/100))),
     note:'1-gal container, 18–24" o.c.' },
 
   { id:'groundcover', cat:'Planting',
     name:'Groundcover (flat of 18)',
     keywords:['groundcover','ground cover','wild ginger','pachysandra','partridge berry','foamflower','creeping phlox','virginia creeper'],
     unit:'FLAT', low:75, high:130,
-    qty:(sf)=>Math.max(2, Math.round(sf/1200)),
+    qty:(sf)=>Math.min(10, Math.max(2, Math.round(sf/500))),
     note:'18-count flat, 12" o.c.' },
 
   { id:'wildflower-meadow', cat:'Planting',
     name:'Wildflower / Pollinator Meadow',
     keywords:['wildflower','pollinator meadow','pollinator','meadow','native wildflower','black-eyed susan','purple coneflower','goldenrod','milkweed','aster','joe-pye'],
     unit:'SF', low:3, high:5.50,
-    qty:(sf)=>Math.round(sf*0.15),
+    qty:(sf)=>Math.min(600, Math.max(150, Math.round(sf*0.08))),
     note:'Seed mix + plugs, site prep, 3-yr establishment' },
 
   { id:'ferns', cat:'Planting',
     name:'Native Ferns',
     keywords:['fern','christmas fern','maidenhair fern','cinnamon fern','wood fern','fern grove','fern garden'],
     unit:'EA', low:15, high:28,
-    qty:(sf)=>Math.max(5, Math.round(sf/800)),
+    qty:(sf)=>Math.min(20, Math.max(5, Math.round(sf/300))),
     note:'1-gal container, 18–24" o.c.' },
 
   { id:'woodland-wildflowers', cat:'Planting',
     name:'Woodland Wildflower Plugs',
     keywords:['trillium','bloodroot','virginia bluebells','hepatica','mayapple','solomon\'s seal','jack-in-the-pulpit','woodland floor','forest floor'],
     unit:'EA', low:8, high:18,
-    qty:(sf)=>Math.max(20, Math.round(sf/100)),
+    qty:(sf)=>Math.min(40, Math.max(15, Math.round(sf/100))),
     note:'Potted plugs, 6" o.c.' },
 
   { id:'living-wall', cat:'Planting',
     name:'Living Green Wall System',
     keywords:['living wall','green wall','vertical wall','living wall system','vertical garden','wall vegetation','heuchera','tradescantia','wall planting','vertical living'],
     unit:'SF', low:220, high:400,
-    qty:(sf)=>Math.max(50, Math.round(sf*0.02)),
+    qty:(sf)=>Math.min(150, Math.max(40, Math.round(sf*0.01))),
     note:'Modular panels, drip irrigation, growing media, installation' },
 
   { id:'topsoil', cat:'Planting',
     name:'Topsoil & Soil Amendment',
     keywords:['topsoil','soil amendment','compost','mycorrhizal','organic amendment','deep tilled','soil health','soil remediation','engineered topsoil','organic topsoil','soil restoration'],
     unit:'SF', low:1.75, high:3.25,
-    qty:(sf)=>Math.round(sf*0.35),
+    qty:(sf)=>Math.min(1000, Math.max(200, Math.round(sf*0.10))),
     note:'4" amended topsoil, compost, mycorrhizal inoculant' },
 
   { id:'green-roof', cat:'Planting',
@@ -332,6 +332,10 @@ const SCALE_DOWN = /\b(small|minor|simple|minimal|few|little|modest|compact|basi
 const SCALE_MED  = /\b(medium|moderate|some|additional|a few|couple|standard|typical|normal|average)\b/;
 
 function _smartQty(item, areaSF, fullText) {
+  // Cap effective site area to 4,000 SF max for targeted campus plaza interventions
+  // Prevents 1.5-acre site footprints (65,340 SF) from multiplying items into massive quantities
+  const effectiveSF = Math.min(areaSF, 4000);
+
   // 1. Collect all context windows around each keyword hit
   const windows = [];
   let totalHits = 0;
@@ -374,8 +378,8 @@ function _smartQty(item, areaSF, fullText) {
   if (totalHits >= 4)      scale *= 1.15;
   else if (totalHits >= 2) scale *= 1.05;
 
-  // 5. Apply to base heuristic (site-area-derived)
-  const base = item.qty(areaSF);
+  // 5. Apply to base heuristic using effectiveSF (intervention area)
+  const base = item.qty(effectiveSF);
   return Math.max(1, Math.round(base * scale));
 }
 // ─────────────────────────────────────────────────────────────────────────────
