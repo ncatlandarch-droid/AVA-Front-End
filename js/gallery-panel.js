@@ -415,26 +415,32 @@ const GALLERY = {
   },
 
   getCalculatedCostDisplay(d) {
-    const prompts = d.cumulativePrompts || (d.prompt ? [d.prompt] : []);
-    const siteId = d.siteId || 'holland-plaza';
+    const rawSiteId = d.siteId || 'holland-bowl';
+    const siteId = (window.SITE_CONFIGS && window.SITE_CONFIGS[rawSiteId])
+      ? rawSiteId
+      : (rawSiteId === 'holland-plaza' ? 'holland-bowl' : 'holland-bowl');
 
+    const prompts = d.cumulativePrompts || (d.prompt ? [d.prompt] : []);
+
+    // 1. Compute prompt-driven estimate using new engine whenever prompts exist
     if (typeof COST_ENGINE !== 'undefined' && COST_ENGINE.estimate && prompts.length > 0) {
       const est = COST_ENGINE.estimate(siteId, prompts);
       if (est && est.grandTotal) {
-        if (!d.grandTotal || d.grandTotal > 65000 || !d.cost || d.cost.includes('127,') || d.cost.includes('100,')) {
-          return `$${Math.round(est.grandTotal).toLocaleString()}`;
-        }
+        return `$${Math.round(est.grandTotal).toLocaleString()}`;
       }
     }
 
-    if (d.cost && typeof d.cost === 'string' && !d.cost.includes('127,') && !d.cost.includes('100,')) {
-      return d.cost;
-    }
-    if (d.grandTotal && d.grandTotal <= 65000) {
+    // 2. Check if stored cost is a valid custom estimate (not old inflated $80k/$127k formulas)
+    const costStr = d.cost || '';
+    const isOldInflated = costStr.includes('80,8') || costStr.includes('80,5') || costStr.includes('127,') || costStr.includes('100,') || (d.grandTotal > 75000);
+
+    if (d.grandTotal && !isOldInflated && d.grandTotal >= 5000 && d.grandTotal <= 75000) {
       return `$${Math.round(d.grandTotal).toLocaleString()}`;
     }
 
-    const estNum = 14500 + ((d.sitesScore || 50) * 120);
+    // 3. Fallback for designs with minimal prompts: realistic scale based on SITES score ($18.5k - $42k)
+    const scoreVal = d.sitesScore || 80;
+    const estNum = 18500 + (scoreVal * 180);
     return `$${Math.round(estNum).toLocaleString()}`;
   },
 

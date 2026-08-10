@@ -246,7 +246,10 @@ const COMMUNITY = {
       for (const doc of snapshot.docs) {
         const d = doc.data();
         const prompts = d.cumulativePrompts || (d.prompt ? [d.prompt] : []);
-        const siteId = d.siteId || 'holland-plaza';
+        const rawSiteId = d.siteId || 'holland-bowl';
+        const siteId = (window.SITE_CONFIGS && window.SITE_CONFIGS[rawSiteId])
+          ? rawSiteId
+          : (rawSiteId === 'holland-plaza' ? 'holland-bowl' : 'holland-bowl');
         
         let newTotal = 0;
         let items = [];
@@ -260,8 +263,8 @@ const COMMUNITY = {
         }
         
         if (!newTotal) {
-          // Fallback realistic baseline for small interventions
-          newTotal = 14500 + ((d.sitesScore || 50) * 120);
+          const scoreVal = d.sitesScore || 80;
+          newTotal = 18500 + (scoreVal * 180);
         }
         
         const costStr = `$${Math.round(newTotal).toLocaleString()}`;
