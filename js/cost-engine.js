@@ -317,8 +317,8 @@ const _LEGACY_COST_DB = [
     note:'In-vessel or bin system, aeration, signage' },
 ];
 
-// 20% soft-cost add-on: design fees, engineering, contingency
-const SOFT_COST_RATE = 0.20;
+// 30% institutional soft-cost add-on: A/E Landscape Architecture & Engineering fees, permitting, prevailing wage/bonds, and construction contingency
+const SOFT_COST_RATE = 0.30;
 
 // ── Smart quantity estimation ─────────────────────────────────────────────────
 // Reads the actual prompt text rather than returning a fixed % of site area.
@@ -407,6 +407,17 @@ window.COST_ENGINE = {
     });
 
     if (!items.length) return null;
+
+    const hardscapeSubtotal = items.filter(i => i.category === 'Hardscape' || i.category === 'Structures').reduce((s, i) => s + i.total, 0);
+    if (hardscapeSubtotal > 0) {
+      const prepCost = Math.round(hardscapeSubtotal * 0.15);
+      items.push({
+        category: 'Site Prep',
+        name: 'Civil Sub-Base & Site Grading Prep',
+        qty: 1, unit: 'LS', unitCost: prepCost, total: prepCost,
+        note: 'Commercial 8-12" stone base & sub-grade prep (15%)'
+      });
+    }
 
     const byCategory = {};
     items.forEach(i => {
@@ -627,7 +638,18 @@ Return ONLY a JSON array, no markdown, no explanation:
         // Only cost what was requested in the prompt or visible in the scene.
         // Infrastructure items (grading, electrical, irrigation, erosion) are
         // only included if the AI detected them in the image or the user asked.
-        console.log(`[AVA Cost] Prompt-driven costing: ${items.length} items from AI (no forced baselines)`);
+        // Calculate Civil Sub-base & Site Prep Allowance (15% of Hardscape + Structure subtotal for commercial installation)
+        const hardscapeTotal = items.filter(i => i.category === 'Hardscape' || i.category === 'Structures').reduce((s, i) => s + i.total, 0);
+        if (hardscapeTotal > 0 && !usedIds.has('civil-prep')) {
+          const prepCost = Math.round(hardscapeTotal * 0.15);
+          items.push({
+            category: 'Site Prep',
+            name: 'Civil Sub-Base & Site Grading Prep',
+            qty: 1, unit: 'LS', unitCost: prepCost, total: prepCost,
+            note: 'Commercial 8-12" stone base & sub-grade prep (15%)'
+          });
+          usedIds.add('civil-prep');
+        }
 
         // Calculate mobilization as 10% of non-mobilization construction
         const mobilItem = items.find(i => i._isMobilization);
@@ -638,7 +660,7 @@ Return ONLY a JSON array, no markdown, no explanation:
           delete mobilItem._isMobilization;
         } else {
           const mobilCost = Math.round(constructionBeforeMobil * 0.10);
-          items.push({ category: 'Site Prep', name: 'Mobilization & General Conditions', qty: 1, unit: 'LS', unitCost: mobilCost, total: mobilCost, note: '10% of construction' });
+          items.push({ category: 'Site Prep', name: 'Mobilization, Prevailing Wage & Bonds', qty: 1, unit: 'LS', unitCost: mobilCost, total: mobilCost, note: '10% of construction' });
         }
 
         // Recalculate all totals
