@@ -363,16 +363,16 @@ function _smartQty(item, areaSF, fullText) {
   // For counted items (EA) an explicit number is authoritative
   if (explicit !== null && item.unit === 'EA') return explicit;
 
-  // 3. Determine scale modifier from combined context
+  // 3. Determine scale modifier from combined context (conservative)
   const combinedCtx = windows.join(' ');
   let scale = 1.0;
-  if (SCALE_UP.test(combinedCtx))   scale = 1.8;
-  else if (SCALE_MED.test(combinedCtx)) scale = 1.2;
-  else if (SCALE_DOWN.test(combinedCtx)) scale = 0.45;
+  if (SCALE_UP.test(combinedCtx))   scale = 1.25;
+  else if (SCALE_MED.test(combinedCtx)) scale = 1.1;
+  else if (SCALE_DOWN.test(combinedCtx)) scale = 0.5;
 
-  // 4. Hit-count bonus — more mentions means the item plays a larger role
-  if (totalHits >= 4)      scale *= 1.6;
-  else if (totalHits >= 2) scale *= 1.25;
+  // 4. Hit-count bonus — slight bump for repeated mentions (max 1.44× total)
+  if (totalHits >= 4)      scale *= 1.15;
+  else if (totalHits >= 2) scale *= 1.05;
 
   // 5. Apply to base heuristic (site-area-derived)
   const base = item.qty(areaSF);
@@ -471,30 +471,29 @@ For "demolition", use the existing hardscape area (${m.existingHardscapeSF} SF) 
     // Build the valid IDs list from database
     const validIds = COST_DB.getItemIds();
 
-    // ── AI PROMPT: COUNT ONLY (no pricing!) ──
-    const analysisPrompt = `You are a landscape element counter. Your ONLY job is to count what you see in this image and what the design list specifies.
+    // ── AI PROMPT: COUNT ONLY WHAT'S IN THE PROMPT & SCENE ──
+    const analysisPrompt = `You are a precise landscape element counter for cost estimation. Count ONLY items that are VISIBLE in the rendered image or EXPLICITLY requested in the design prompt below.
 
 Site: "${siteName}", Total Area: ${areaSF} SF.
 ${takeoffInfo}${designInfo}
-COUNT every element visible in the image AND mentioned in the design list above.
-For area-based items (pavers, gardens, groundcover), estimate the square footage from the image.
-For unit items (trees, benches, lights), count each one visible.
 
 VALID ELEMENT IDS (use ONLY these):
 ${validIds.join(', ')}
 
-RULES:
-- Count ONLY elements that are visible in the image or explicitly requested in the design list above.
-- DO NOT invent unrequested items (e.g. do NOT add trees or perennials unless they are visible in the image or requested in the prompt).
-- Count each tree individually. Count each bench individually.
-- Estimate SF for paved areas, planted areas, and water features from the image or prompt.
-- For grading: estimate ONLY the area that needs regrading.
-- For demolition: estimate ONLY existing surfaces being removed. If none, set qty to 0 or omit.
-- For living-wall: estimate what SF of wall has green/living wall coverage.
-- ALL quantities must be whole numbers.
+CRITICAL RULES:
+- Count ONLY what you can SEE in the image or what was SPECIFICALLY REQUESTED in the design prompt.
+- DO NOT add infrastructure items (grading, electrical, irrigation, erosion-control, demolition) unless they were explicitly requested.
+- DO NOT add items just because they "should" be there. If nobody asked for lights, do not add lights.
+- Count each tree INDIVIDUALLY — if you see 3 trees, qty is 3, not 8.
+- Count each bench INDIVIDUALLY — if you see 2 benches, qty is 2.
+- For paved areas, estimate ONLY the visible paved surface in the image. A small courtyard patio is 200-600 SF, NOT 4000 SF.
+- For living walls, estimate ONLY the visible green wall coverage. A typical accent wall is 80-200 SF.
+- For rain gardens, count each basin individually. A typical rain garden is 150-400 SF.
+- ALL quantities must be whole numbers and REALISTIC for the site scale.
+- When in doubt, estimate CONSERVATIVELY.
 
 Return ONLY a JSON array, no markdown, no explanation:
-[{"id":"concrete-paver","qty":4000},{"id":"shade-tree","qty":12},{"id":"living-wall","qty":3000},{"id":"bench","qty":6}]`;
+[{"id":"concrete-paver","qty":350},{"id":"shade-tree","qty":3},{"id":"perennial","qty":45},{"id":"bench","qty":2}]`;
 
     const payload = {
       contents: [{
@@ -624,48 +623,11 @@ Return ONLY a JSON array, no markdown, no explanation:
         console.log(`[AVA Cost] Priced ${items.length}/${aiCounts.length} items from database`);
         if (!items.length) { console.warn('[AVA Cost] No items matched database IDs'); continue; }
 
-        // ── VALIDATION & BASELINE LAYER ──
-        const _hasId = (id) => usedIds.has(id);
-        const _addIfMissing = (id, qty) => {
-          if (!_hasId(id)) {
-            const dbItem = COST_DB.getItem(id);
-            if (dbItem) {
-              items.push({
-                category: dbItem.cat, name: dbItem.name,
-                qty, unit: dbItem.unit, unitCost: dbItem.unitCost,
-                total: qty * dbItem.unitCost, note: 'baseline'
-              });
-              usedIds.add(id);
-            }
-          }
-        };
-
-        // Enforce minimum trees (1 per 1,500 SF)
-        const treeIds = ['shade-tree', 'ornamental-tree', 'evergreen-tree', 'large-shade-tree'];
-        const treeCount = items.filter(i => i.name.toLowerCase().includes('tree')).reduce((s, i) => s + i.qty, 0);
-        const minTrees = Math.max(4, Math.round(areaSF / 1500));
-        if (treeCount < minTrees) {
-          const treeItem = items.find(i => i.name.toLowerCase().includes('shade tree'));
-          if (treeItem) {
-            treeItem.qty = minTrees;
-            treeItem.total = treeItem.qty * treeItem.unitCost;
-          } else {
-            _addIfMissing('shade-tree', minTrees);
-          }
-          console.log(`[AVA Cost] Trees adjusted: ${treeCount} → ${minTrees}`);
-        }
-
-        // Minimum lighting (1 per 1,200 SF)
-        const minLights = Math.max(4, Math.round(areaSF / 1200));
-        const lightCount = items.filter(i => i.name.toLowerCase().includes('light')).reduce((s, i) => s + i.qty, 0);
-        if (lightCount < minLights) _addIfMissing('led-path-light', minLights);
-
-        // Baseline infrastructure (only add if AI missed them)
-        _addIfMissing('grading', Math.round(areaSF * 0.5));  // 50% baseline if AI missed
-        // Don't force demolition — let AI determine from image
-        _addIfMissing('electrical', Math.round(areaSF * 0.3));  // 30% — only lit/conduit areas
-        _addIfMissing('irrigation', Math.round(areaSF * 0.4));  // 40% — planted areas
-        _addIfMissing('erosion-control', Math.round(areaSF * 0.5));
+        // ── PROMPT-DRIVEN COSTING: No forced baselines ──
+        // Only cost what was requested in the prompt or visible in the scene.
+        // Infrastructure items (grading, electrical, irrigation, erosion) are
+        // only included if the AI detected them in the image or the user asked.
+        console.log(`[AVA Cost] Prompt-driven costing: ${items.length} items from AI (no forced baselines)`);
 
         // Calculate mobilization as 10% of non-mobilization construction
         const mobilItem = items.find(i => i._isMobilization);
