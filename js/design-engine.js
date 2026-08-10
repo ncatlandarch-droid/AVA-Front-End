@@ -295,79 +295,81 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
     throw new Error('Image generation key unavailable. Please try again.');
   }
 
-  // 1. Try Imagen 3 Primary Image Generation
-  try {
-    console.log('[AVA] Calling Imagen 3 image generation...');
-    const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
-    const imagenResp = await fetch(imagenUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        instances: [{ prompt: prompt }],
-        parameters: { sampleCount: 1, aspectRatio: '4:3' }
-      })
-    });
+  // 1. Try Imagen 3 Models (:predict endpoint)
+  const imagenModels = [
+    'imagen-3.0-generate-002',
+    'imagen-3.0-generate-001',
+    'imagen-3.0-fast-generate-001'
+  ];
 
-    if (imagenResp.ok) {
-      const imagenData = await imagenResp.json();
-      const b64 = imagenData.predictions?.[0]?.bytesBase64Encoded;
-      if (b64) {
-        console.log('[AVA] ✅ Image generated successfully with Imagen 3!');
-        return { imageBase64: b64, mimeType: 'image/png', text: '' };
-      }
-    } else {
-      const errTxt = await imagenResp.text().catch(() => '');
-      console.warn('[AVA] Imagen 3 response error:', imagenResp.status, errTxt);
-    }
-  } catch (imgErr) {
-    console.warn('[AVA] Imagen 3 primary error:', imgErr.message);
-  }
-
-  // 2. Fallback: Gemini 2.0 Flash Exp multimodal image generation
-  const models = ['gemini-2.0-flash-exp'];
-  const payload = {
-    contents: [{
-      parts: [
-        { text: prompt },
-        { inlineData: { mimeType: 'image/png', data: imageBase64 } }
-      ]
-    }],
-    generationConfig: { responseModalities: ['TEXT','IMAGE'] }
-  };
-
-  let lastError = null;
-  for (const model of models) {
+  for (const mName of imagenModels) {
     try {
-      console.log(`[AVA] Trying fallback image model: ${model}`);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const resp = await fetch(url, {
+      console.log(`[AVA] Trying Imagen model: ${mName}`);
+      const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/${mName}:predict?key=${apiKey}`;
+      const imagenResp = await fetch(imagenUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          instances: [{ prompt: prompt }],
+          parameters: { sampleCount: 1, aspectRatio: '4:3' }
+        })
       });
 
-      if (resp.ok) {
-        const data = await resp.json();
-        let img = null, mime = 'image/png', txt = '';
-        if (data.candidates?.[0]?.content?.parts) {
-          for (const p of data.candidates[0].content.parts) {
-            if (p.inlineData) { img = p.inlineData.data; mime = p.inlineData.mimeType || 'image/png'; }
-            if (p.text) txt = p.text;
-          }
+      if (imagenResp.ok) {
+        const imagenData = await imagenResp.json();
+        const b64 = imagenData.predictions?.[0]?.bytesBase64Encoded;
+        if (b64) {
+          console.log(`[AVA] ✅ Image generated successfully with ${mName}!`);
+          return { imageBase64: b64, mimeType: 'image/png', text: '' };
         }
-        if (img) {
-          console.log(`[AVA] Image generated successfully with model: ${model}`);
-          return { imageBase64: img, mimeType: mime, text: txt };
-        }
+      } else {
+        const errTxt = await imagenResp.text().catch(() => '');
+        console.warn(`[AVA] ${mName} response error:`, imagenResp.status, errTxt);
       }
-      const e = await resp.json().catch(() => ({}));
-      lastError = new Error(e?.error?.message || `${resp.status}`);
-    } catch (e) {
-      lastError = e;
+    } catch (imgErr) {
+      console.warn(`[AVA] ${mName} error:`, imgErr.message);
     }
   }
 
-  throw lastError || new Error('Image generation unavailable. Please try again.');
+  // 2. Multimodal Fallback: gemini-2.0-flash with image modality
+  try {
+    console.log('[AVA] Trying fallback multimodal model: gemini-2.0-flash');
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+    const payload = {
+      contents: [{
+        parts: [
+          { text: prompt },
+          { inlineData: { mimeType: 'image/png', data: imageBase64 } }
+        ]
+      }],
+      generationConfig: { responseModalities: ['TEXT','IMAGE'] }
+    };
+
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (resp.ok) {
+      const data = await resp.json();
+      let img = null, mime = 'image/png', txt = '';
+      if (data.candidates?.[0]?.content?.parts) {
+        for (const p of data.candidates[0].content.parts) {
+          if (p.inlineData) { img = p.inlineData.data; mime = p.inlineData.mimeType || 'image/png'; }
+          if (p.text) txt = p.text;
+        }
+      }
+      if (img) {
+        console.log('[AVA] Image generated successfully with gemini-2.0-flash!');
+        return { imageBase64: img, mimeType: mime, text: txt };
+      }
+    }
+  } catch (e) {
+    console.warn('[AVA] gemini-2.0-flash error:', e.message);
+  }
+
+  throw new Error('Image generation models unavailable. Please check your Gemini API key permissions or try again in a moment.');
 }
 
 // ── Region Infill — mask-based editing ──
