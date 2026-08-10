@@ -1261,31 +1261,8 @@ function displayGeneratedImage(base64) {
   document.getElementById('canvasActions').style.display = 'flex';
   document.getElementById('generatedOverlay').style.clipPath = 'inset(0 0 0 50%)';
   document.getElementById('sliderHandle').style.left = '50%';
-  // Auto cost analysis — uses separate API key (no rate competition)
-  const costBtn = document.getElementById('btnCostEstimate');
-  if (costBtn) costBtn.style.display = '';
-  const costBadge = document.getElementById('costBadge');
-  const costBadgeTotal = document.getElementById('costBadgeTotal');
-  if (costBadge) {
-    const hash = _imageHash(base64);
-    if (hash && _visionCostCache.has(hash)) {
-      const cached = _visionCostCache.get(hash);
-      state.currentCostEstimate = cached;
-      const rangeText = cached.confidenceLow
-        ? `${COST_ENGINE.formatCurrency(cached.grandTotal)} ±15%`
-        : COST_ENGINE.formatCurrency(cached.grandTotal);
-      costBadgeTotal.textContent = rangeText;
-      costBadge.style.display = 'flex';
-    } else {
-      state.currentCostEstimate = null;
-      costBadge.style.display = 'flex';
-      costBadgeTotal.innerHTML = '<span style="opacity:0.7;font-size:0.8em">Analyzing...</span>';
-      // Auto-fire with 8s delay — ensures TTS rate limit has fully cooled
-      const capturedHash = hash;
-      const capturedBase64 = base64;
-      setTimeout(() => _runOnDemandCostAnalysis(capturedBase64, capturedHash), 8000);
-    }
-  }
+
+  _updateCostEstimate();
   _updateDesignPalette();
 }
 
