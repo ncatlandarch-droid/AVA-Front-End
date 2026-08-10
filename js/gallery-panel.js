@@ -205,15 +205,7 @@ const GALLERY = {
       ctx.fillText(scoreText, sx + spad, sy + sh / 2);
 
       // ── Step 4: Cost Estimate Tag (bottom-right) ──
-      let costValText = null;
-      if (design.cost && typeof design.cost === 'string') {
-        costValText = design.cost;
-      } else if (design.grandTotal) {
-        costValText = `$${Math.round(design.grandTotal).toLocaleString()}`;
-      } else {
-        const estNum = 28500 + (scoreVal * 420);
-        costValText = `$${Math.round(estNum).toLocaleString()}`;
-      }
+      const costValText = this.getCalculatedCostDisplay(design);
 
       const costText = `EST. COST: ${costValText}`;
       const kSize = Math.round(14 * scale);
