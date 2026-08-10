@@ -179,6 +179,11 @@ MATERIALS: Natural stone, FSC-certified timber, decomposed granite, reclaimed lo
 EDUCATION: Interpretive signage about forest ecology, tree species identification, QR codes linking to AVA digital twin research data.
 INNOVATION: IoT soil moisture and temperature sensors, wildlife camera traps, microclimate weather station, digital twin data collection kiosk, acoustic bird monitoring.`
   };
+  if (siteSpecific[state.activeSite]) return siteSpecific[state.activeSite];
+
+  const m     = config.metrics || {};
+  const acres = m.totalAreaAcres || 1;
+  const soil  = m.soilType || 'Piedmont clay';
   const use   = m.landUse  ? `, currently ${m.landUse}` : '';
   const zone  = m.zone     ? `, zoned ${m.zone}` : '';
   return `Design a complete SITES v2 Platinum-targeting sustainable landscape master plan for ${config.name} (${acres} acres, ${soil} soil${use}${zone}). Target ≥135/200 points.
