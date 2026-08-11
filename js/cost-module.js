@@ -56,7 +56,26 @@ const COST_MODULE = {
     { id: 'path-light', name: 'Commercial LED Path Light', cat: 'Technology', unit: 'EA', unitCost: 1400, keywords: ['solar led', 'solar lighting', 'led lighting', 'pathway light', 'pathway lighting', 'solar light', 'evening lighting', 'led path', 'lighting'], defaultQty: 4, maxQty: 10, minQty: 2, note: 'Commercial LED bollard with underground conduit' },
     { id: 'iot-sensor', name: 'IoT Environmental Sensor Array', cat: 'Technology', unit: 'EA', unitCost: 4500, keywords: ['iot', 'soil moisture sensor', 'sensor network', 'smart monitoring', 'iot sensor'], defaultQty: 1, maxQty: 2, minQty: 1, note: 'Wireless sensor array with cloud telemetry' },
     { id: 'smart-irrigation', name: 'Smart Drip Irrigation Controller', cat: 'Technology', unit: 'EA', unitCost: 3500, keywords: ['smart irrigation', 'drip irrigation', 'irrigation controller'], defaultQty: 1, maxQty: 1, minQty: 1, note: 'Weather-based smart controller, drip zones' },
-    { id: 'digital-twin-kiosk', name: 'Digital Twin Interactive Kiosk', cat: 'Technology', unit: 'EA', unitCost: 22000, keywords: ['digital twin kiosk', 'monitoring kiosk', 'interactive kiosk'], defaultQty: 1, maxQty: 1, minQty: 1, strictOnly: true, note: 'Outdoor touchscreen kiosk with AVA integration' }
+    { id: 'digital-twin-kiosk', name: 'Digital Twin Interactive Kiosk', cat: 'Technology', unit: 'EA', unitCost: 22000, keywords: ['digital twin kiosk', 'monitoring kiosk', 'interactive kiosk'], defaultQty: 1, maxQty: 1, minQty: 1, strictOnly: true, note: 'Outdoor touchscreen kiosk with AVA integration' },
+
+    // ── DEMOLITION & SITE PREP ──
+    { id: 'demolition', name: 'Demolition & Removal', cat: 'Site Prep', unit: 'SF', unitCost: 6, keywords: ['demolish', 'remove existing', 'tear out', 'demo', 'replace existing'], defaultQty: 500, maxQty: 5000, minQty: 100, autoCalc: true, note: 'Demo existing hardscape, debris hauling, disposal' },
+    { id: 'earthwork', name: 'Earthwork & Fine Grading', cat: 'Site Prep', unit: 'SF', unitCost: 4.50, keywords: ['grading', 'earthwork', 'regrade', 'level', 'contour'], defaultQty: 500, maxQty: 5000, minQty: 200, autoCalc: true, note: 'Cut/fill, rough & fine grading, compaction' },
+
+    // ── INFRASTRUCTURE ──
+    { id: 'irrigation', name: 'Irrigation System', cat: 'Infrastructure', unit: 'SF', unitCost: 3.25, keywords: ['irrigation', 'drip irrigation', 'sprinkler'], defaultQty: 500, maxQty: 10000, minQty: 100, autoCalc: true, note: 'Heads, controllers, mainline, laterals, backflow' },
+    { id: 'electrical-conduit', name: 'Electrical Conduit & Trenching', cat: 'Infrastructure', unit: 'LF', unitCost: 22, keywords: ['electrical', 'conduit', 'wiring'], defaultQty: 100, maxQty: 500, minQty: 30, autoCalc: true, note: 'Trenching, PVC conduit, pull wire, backfill' },
+    { id: 'erosion-control', name: 'Erosion & Sediment Control', cat: 'Infrastructure', unit: 'SF', unitCost: 2, keywords: ['erosion control', 'silt fence', 'stabilization'], defaultQty: 2000, maxQty: 20000, minQty: 500, autoCalc: true, note: 'Silt fence, inlet protection, stabilization matting' },
+    { id: 'ada-domes', name: 'ADA Truncated Domes', cat: 'Infrastructure', unit: 'EA', unitCost: 950, keywords: ['ada', 'accessible', 'truncated dome', 'detectable warning', 'accessibility'], defaultQty: 2, maxQty: 8, minQty: 1, note: 'Cast-in-place detectable warning panels, ADA compliant' },
+
+    // ── PLANTING INFRASTRUCTURE ──
+    { id: 'mulch', name: 'Hardwood Mulch (3" depth)', cat: 'Planting', unit: 'SF', unitCost: 0.85, keywords: ['mulch', 'wood mulch', 'bark mulch'], defaultQty: 500, maxQty: 10000, minQty: 100, autoCalc: true, note: '3" shredded hardwood mulch, all planting beds' },
+    { id: 'steel-edging', name: 'Steel Landscape Edging', cat: 'Hardscape', unit: 'LF', unitCost: 10, keywords: ['edging', 'steel edge', 'bed edge', 'landscape edging', 'border edge'], defaultQty: 100, maxQty: 500, minQty: 30, autoCalc: true, note: '1/4" steel edging, staked, powder-coated' },
+
+    // ── SIGNAGE & ART ──
+    { id: 'interpretive-sign', name: 'Interpretive Signage Panel', cat: 'Structures', unit: 'EA', unitCost: 2800, keywords: ['sign', 'signage', 'wayfinding', 'interpretive', 'informational', 'directory'], defaultQty: 1, maxQty: 6, minQty: 1, note: 'Powder-coated steel frame, UV-resistant panel, concrete footing' },
+    { id: 'art-sculpture', name: 'Corten Steel Art Sculpture', cat: 'Structures', unit: 'EA', unitCost: 12000, keywords: ['sculpture', 'art sculpture', 'art installation', 'corten', 'weathering steel', 'public art', 'art piece', 'sculptural'], defaultQty: 1, maxQty: 3, minQty: 1, strictOnly: true, note: '6-8ft weathering Corten steel, concrete base, installation' },
+    { id: 'art-wall', name: 'Interactive Mosaic Art Wall', cat: 'Structures', unit: 'EA', unitCost: 18000, keywords: ['mosaic', 'art wall', 'mural wall', 'mosaic wall', 'interactive wall'], defaultQty: 1, maxQty: 2, minQty: 1, strictOnly: true, note: '8x12ft concrete backing, mosaic tile, LED accent lighting' }
   ],
 
   WORD_NUMBERS: { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, dozen: 12 },
@@ -161,6 +180,70 @@ const COST_MODULE = {
   },
 
   _buildFullTakeoff(items, validSiteId, siteAreaSF) {
+    // ── AUTO-INFRASTRUCTURE: add items that contractors always include ──
+    const plantingItems = items.filter(i => i.category === 'Planting');
+    const plantingAreaSF = plantingItems.reduce((s, i) => {
+      if (i.unit === 'SF') return s + i.qty;
+      if (i.unit === 'FLAT') return s + (i.qty * 50); // ~50 SF per flat
+      if (i.unit === 'EA') return s + (i.qty * 25);   // ~25 SF per plant
+      return s;
+    }, 0);
+
+    // Auto-add irrigation for all planted areas
+    if (plantingAreaSF > 0 && !items.some(i => i.id === 'irrigation')) {
+      const irrTotal = Math.round(plantingAreaSF * 3.25);
+      items.push({ id: 'irrigation', category: 'Infrastructure', name: 'Irrigation System',
+        qty: plantingAreaSF, unit: 'SF', unitCost: 3.25, total: irrTotal,
+        note: 'Heads, controllers, mainline, laterals, backflow' });
+    }
+
+    // Auto-add mulch for all planted areas
+    if (plantingAreaSF > 0 && !items.some(i => i.id === 'mulch')) {
+      const mulchTotal = Math.round(plantingAreaSF * 0.85);
+      items.push({ id: 'mulch', category: 'Planting', name: 'Hardwood Mulch (3" depth)',
+        qty: plantingAreaSF, unit: 'SF', unitCost: 0.85, total: mulchTotal,
+        note: '3" shredded hardwood mulch, all planting beds' });
+    }
+
+    // Auto-add steel edging where hardscape meets planting
+    const hasHardscape = items.some(i => i.category === 'Hardscape');
+    const hasPlanting = plantingAreaSF > 0;
+    if (hasHardscape && hasPlanting && !items.some(i => i.id === 'steel-edging')) {
+      const edgingLF = Math.round(Math.sqrt(plantingAreaSF) * 4); // Approximate perimeter
+      items.push({ id: 'steel-edging', category: 'Hardscape', name: 'Steel Landscape Edging',
+        qty: edgingLF, unit: 'LF', unitCost: 10, total: edgingLF * 10,
+        note: '1/4" steel edging, staked, powder-coated' });
+    }
+
+    // Auto-add electrical conduit for lighting
+    const lightItems = items.filter(i => (i.id || '').includes('light'));
+    const lightCount = lightItems.reduce((s, i) => s + i.qty, 0);
+    if (lightCount > 0 && !items.some(i => i.id === 'electrical-conduit')) {
+      const conduitLF = lightCount * 30;
+      items.push({ id: 'electrical-conduit', category: 'Infrastructure', name: 'Electrical Conduit & Trenching',
+        qty: conduitLF, unit: 'LF', unitCost: 22, total: conduitLF * 22,
+        note: 'Trenching, PVC conduit, pull wire, backfill' });
+    }
+
+    // Auto-add earthwork/grading (always present for institutional projects)
+    const totalDisturbedSF = items.reduce((s, i) => {
+      if (i.unit === 'SF') return s + i.qty;
+      return s;
+    }, 0);
+    if (totalDisturbedSF > 0 && !items.some(i => i.id === 'earthwork')) {
+      const gradingSF = Math.min(totalDisturbedSF, siteAreaSF);
+      items.push({ id: 'earthwork', category: 'Site Prep', name: 'Earthwork & Fine Grading',
+        qty: gradingSF, unit: 'SF', unitCost: 4.50, total: Math.round(gradingSF * 4.50),
+        note: 'Cut/fill, rough & fine grading, compaction' });
+    }
+
+    // Auto-add erosion control for larger sites
+    if (siteAreaSF > 5000 && !items.some(i => i.id === 'erosion-control')) {
+      items.push({ id: 'erosion-control', category: 'Site Prep', name: 'Erosion & Sediment Control',
+        qty: siteAreaSF, unit: 'SF', unitCost: 2, total: siteAreaSF * 2,
+        note: 'Silt fence, inlet protection, stabilization matting' });
+    }
+
     // Sub-base & Prep (15% of Hardscape + Structures)
     const hardscapeSubtotal = items.filter(i => i.category === 'Hardscape' || i.category === 'Structures').reduce((s, i) => s + i.total, 0);
     if (hardscapeSubtotal > 0) {
@@ -205,6 +288,98 @@ const COST_MODULE = {
       grandTotal,
       formattedTotal: this.formatCurrency(grandTotal)
     };
+  },
+
+  // Expand user prompt with site-proportional quantities
+  expandQuantities(userPrompt, siteId) {
+    const siteConfigs = (typeof window !== 'undefined' && window.SITE_CONFIGS) ? window.SITE_CONFIGS : null;
+    const config = siteConfigs ? siteConfigs[siteId] : null;
+    const siteAreaSF = config?.metrics?.totalAreaAcres ? Math.round(config.metrics.totalAreaAcres * 43560) : 15000;
+    const lower = (userPrompt || '').toLowerCase();
+
+    // Scaling ratios (items per SF of site area)
+    const SCALE = {
+      'bench':            { perSF: 2500, min: 2, max: 16 },
+      'picnic-table':     { perSF: 5000, min: 1, max: 6 },
+      'canopy-tree':      { perSF: 2000, min: 2, max: 20 },
+      'understory-tree':  { perSF: 3500, min: 1, max: 12 },
+      'native-shrub':     { perSF: 400,  min: 6, max: 60 },
+      'ornamental-grass': { perSF: 250,  min: 8, max: 80 },
+      'groundcover':      { perSF: 1500, min: 2, max: 20 },  // flats
+      'native-fern':      { perSF: 600,  min: 4, max: 40 },
+      'wildflower-meadow': { perSF: 0.15, min: 100, max: 2000, areaMode: true }, // 15% of site
+      'permeable-paver':  { perSF: 0.30, min: 200, max: 8000, areaMode: true },  // 30% of site
+      'brick-paver':      { perSF: 0.15, min: 100, max: 4000, areaMode: true },
+      'flagstone':        { perSF: 0.10, min: 80, max: 3000, areaMode: true },
+      'decomposed-granite': { perSF: 0.12, min: 100, max: 4000, areaMode: true },
+      'timber-boardwalk': { perSF: 0.08, min: 60, max: 2000, areaMode: true },
+      'bioswale':         { perSF: 200, min: 15, max: 100 },  // LF per catchment SF
+      'pathway-light':    { perSF: 1000, min: 4, max: 30 },
+      'trash-receptacle':  { perSF: 7500, min: 1, max: 4 },
+      'pergola':          { perSF: 15000, min: 1, max: 3 },
+    };
+
+    const matchedItems = [];
+    const enrichments = [];
+
+    this.catalog.forEach(item => {
+      const hit = item.keywords.some(kw => lower.includes(kw));
+      if (!hit) return;
+
+      // Check if user already specified a number
+      let userQty = null;
+      for (const kw of item.keywords) {
+        const kwIdx = lower.indexOf(kw);
+        if (kwIdx === -1) continue;
+        const before = lower.slice(Math.max(0, kwIdx - 20), kwIdx);
+        const digitMatch = before.match(/(\d{1,3})\s*$/);
+        if (digitMatch) { userQty = parseInt(digitMatch[1], 10); break; }
+        for (const [word, num] of Object.entries(this.WORD_NUMBERS)) {
+          if (before.includes(word)) { userQty = num; break; }
+        }
+        if (userQty) break;
+      }
+
+      let qty;
+      const scale = SCALE[item.id];
+      if (userQty && userQty > 0) {
+        qty = Math.min(userQty, (item.maxQty || 100) * 2);
+      } else if (scale) {
+        if (scale.areaMode) {
+          qty = Math.round(siteAreaSF * scale.perSF);
+        } else {
+          qty = Math.round(siteAreaSF / scale.perSF);
+        }
+        qty = Math.max(scale.min, Math.min(qty, scale.max));
+      } else {
+        qty = item.defaultQty;
+      }
+
+      matchedItems.push({ id: item.id, name: item.name, qty, unit: item.unit, cat: item.cat, unitCost: item.unitCost });
+      enrichments.push(`${qty} ${item.name}`);
+    });
+
+    // Build enriched prompt — append quantities to original
+    let enrichedPrompt = userPrompt;
+    if (enrichments.length > 0) {
+      enrichedPrompt = userPrompt + ' [QUANTITIES: ' + enrichments.join(', ') + ']';
+    }
+
+    // Build user-facing summary
+    const summary = matchedItems.length > 0
+      ? matchedItems.map(m => {
+          let icon = '🎨';
+          if (m.cat === 'Planting') icon = '🌿';
+          else if (m.cat === 'Hardscape') icon = '🏛️';
+          else if (m.cat === 'Stormwater') icon = '💧';
+          else if (m.cat === 'Structures') icon = '🪑';
+          else if (m.cat === 'Technology') icon = '⚡';
+          else if (m.cat === 'Lighting') icon = '💡';
+          return `${icon} ${m.qty} ${m.unit === 'SF' ? m.qty.toLocaleString() + ' SF' : ''} ${m.name}`.replace(/  +/g, ' ').trim();
+        }).join('\n')
+      : null;
+
+    return { enrichedPrompt, matchedItems, summary, siteAreaSF };
   },
 
   formatCurrency(n) {

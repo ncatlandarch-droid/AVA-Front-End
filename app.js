@@ -560,13 +560,29 @@ async function handleDesign(override) {
 
   const DE_ref = window.DESIGN_ENGINE || {};
   const finalPrompt = (prompt === 'boost') ? (DE_ref.getBoostPrompt ? DE_ref.getBoostPrompt() : '') : (prompt === 'make something beautiful') ? (DE_ref.getAutoDesignPrompt ? DE_ref.getAutoDesignPrompt() : '') : prompt;
-  state.currentPrompt = finalPrompt;
-  state.cumulativePrompts.push(finalPrompt);
+  let designPrompt = finalPrompt;
+  let expansionSummary = null;
+  let siteAreaSF = 15000;
+  if (typeof window.COST_MODULE !== 'undefined' && window.COST_MODULE.expandQuantities) {
+    const expansion = window.COST_MODULE.expandQuantities(finalPrompt, state.activeSite);
+    siteAreaSF = expansion.siteAreaSF;
+    if (expansion.matchedItems.length > 0) {
+      designPrompt = expansion.enrichedPrompt;
+      expansionSummary = expansion.summary;
+    }
+  }
+  state.currentPrompt = designPrompt;
+  state.cumulativePrompts.push(designPrompt);
 
   // Score updates only after the scene renders — not on input
   const DE = window.DESIGN_ENGINE || {};
 
   const typingEl = addTypingIndicator();
+
+  // Show quantity expansion summary in chat
+  if (expansionSummary) {
+    addChatMessage('ava', `📐 <strong>Design Specification</strong> (based on ${Math.round(siteAreaSF).toLocaleString()} SF site):\n${expansionSummary}\n\n<em>Generating visualization...</em>`, false);
+  }
   const btn = document.getElementById('btnVisualize');
   btn.disabled = true; btn.classList.add('loading');
 
