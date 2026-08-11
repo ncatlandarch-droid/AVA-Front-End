@@ -204,36 +204,44 @@ const GALLERY = {
       ctx.textBaseline = 'middle';
       ctx.fillText(scoreText, sx + spad, sy + sh / 2);
 
-      // ── Step 4: Cost Estimate Tag (bottom-right) ──
-      const costValText = this.getCalculatedCostDisplay(design);
+      // ── Step 4: SITES Score Badge (bottom-right, Aggie gold) ──
+      const tierLabels = { platinum: 'PLATINUM', gold: 'GOLD', silver: 'SILVER', certified: 'CERTIFIED' };
+      const tierColors = { platinum: '#E5E4E2', gold: '#FDB927', silver: '#C0C0C0', certified: '#4CAF50' };
+      const badgeTier = (design.tier || 'certified').toLowerCase();
+      const badgeScore = design.sitesScore || 0;
+      const badgeLabel = tierLabels[badgeTier] || 'CERTIFIED';
+      const badgeColor = tierColors[badgeTier] || '#FDB927';
+      const badgeText = `SITES v2  ${badgeScore}/200 pts  ${badgeLabel}`;
 
-      const costText = `EST. COST: ${costValText}`;
-      const kSize = Math.round(14 * scale);
-      ctx.font = `bold ${kSize}px 'Outfit', sans-serif`;
-      const ktm = ctx.measureText(costText);
-      const kpad = Math.round(10 * scale);
-      const kw = ktm.width + kpad * 2;
-      const kh = kSize + kpad * 2;
-      const kx = outW - kw - Math.round(16 * scale);
-      const ky = outH - kh - Math.round(16 * scale);
+      const bSize = Math.round(14 * scale);
+      ctx.font = `bold ${bSize}px 'Outfit', sans-serif`;
+      const btm = ctx.measureText(badgeText);
+      const bpad = Math.round(10 * scale);
+      const bw = btm.width + bpad * 2;
+      const bh = bSize + bpad * 2;
+      const bx = outW - bw - Math.round(16 * scale);
+      const by = outH - bh - Math.round(16 * scale);
 
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
+      // Background
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(kx, ky, kw, kh, Math.round(6 * scale));
-      else ctx.rect(kx, ky, kw, kh);
+      if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, Math.round(6 * scale));
+      else ctx.rect(bx, by, bw, bh);
       ctx.fill();
 
-      ctx.strokeStyle = 'rgba(255, 193, 7, 0.8)';
+      // Gold border
+      ctx.strokeStyle = `${badgeColor}CC`;
       ctx.lineWidth = Math.round(1.5 * scale);
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(kx, ky, kw, kh, Math.round(6 * scale));
-      else ctx.rect(kx, ky, kw, kh);
+      if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, Math.round(6 * scale));
+      else ctx.rect(bx, by, bw, bh);
       ctx.stroke();
 
-      ctx.fillStyle = '#FFC107';
+      // Badge text in tier color
+      ctx.fillStyle = badgeColor;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(costText, kx + kpad, ky + kh / 2);
+      ctx.fillText(badgeText, bx + bpad, by + bh / 2);
 
       // ── Step 5: Export PNG & Inject 150 DPI Metadata if Print Size ──
       const sizeTag = targetSize ? `-${outW}x${outH}` : '';
