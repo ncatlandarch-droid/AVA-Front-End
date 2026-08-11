@@ -204,44 +204,45 @@ const GALLERY = {
       ctx.textBaseline = 'middle';
       ctx.fillText(scoreText, sx + spad, sy + sh / 2);
 
-      // ── Step 4: SITES Score Badge (bottom-right, Aggie gold) ──
-      const tierLabels = { platinum: 'PLATINUM', gold: 'GOLD', silver: 'SILVER', certified: 'CERTIFIED' };
-      const tierColors = { platinum: '#E5E4E2', gold: '#FDB927', silver: '#C0C0C0', certified: '#4CAF50' };
-      const badgeTier = (design.tier || 'certified').toLowerCase();
-      const badgeScore = design.sitesScore || 0;
-      const badgeLabel = tierLabels[badgeTier] || 'CERTIFIED';
-      const badgeColor = tierColors[badgeTier] || '#FDB927';
-      const badgeText = `SITES v2  ${badgeScore}/200 pts  ${badgeLabel}`;
+      // ── Step 4: SITES Medal Image (bottom-right) ──
+      const medalTier = (design.tier || 'certified').toLowerCase();
+      // Map tier to medal file — certified uses gold as fallback
+      const medalFile = (medalTier === 'platinum' || medalTier === 'gold' || medalTier === 'silver')
+        ? `/baselines/medals/${medalTier}.png`
+        : '/baselines/medals/gold.png';
 
-      const bSize = Math.round(14 * scale);
-      ctx.font = `bold ${bSize}px 'Outfit', sans-serif`;
-      const btm = ctx.measureText(badgeText);
-      const bpad = Math.round(10 * scale);
-      const bw = btm.width + bpad * 2;
-      const bh = bSize + bpad * 2;
-      const bx = outW - bw - Math.round(16 * scale);
-      const by = outH - bh - Math.round(16 * scale);
-
-      // Background
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, Math.round(6 * scale));
-      else ctx.rect(bx, by, bw, bh);
-      ctx.fill();
-
-      // Gold border
-      ctx.strokeStyle = `${badgeColor}CC`;
-      ctx.lineWidth = Math.round(1.5 * scale);
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, Math.round(6 * scale));
-      else ctx.rect(bx, by, bw, bh);
-      ctx.stroke();
-
-      // Badge text in tier color
-      ctx.fillStyle = badgeColor;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(badgeText, bx + bpad, by + bh / 2);
+      await new Promise(resolve => {
+        const medalImg = new Image();
+        medalImg.crossOrigin = 'anonymous';
+        medalImg.onload = () => {
+          // Size medal to ~12% of image width, minimum 80px
+          const medalSize = Math.max(80, Math.round(outW * 0.12));
+          const mpad = Math.round(16 * scale);
+          const mx = outW - medalSize - mpad;
+          const my = outH - medalSize - mpad;
+          ctx.drawImage(medalImg, mx, my, medalSize, medalSize);
+          resolve();
+        };
+        medalImg.onerror = () => {
+          // Fallback: draw a simple circle badge if image fails
+          const tierColors = { platinum: '#E5E4E2', gold: '#FDB927', silver: '#C0C0C0', certified: '#4CAF50' };
+          const badgeColor = tierColors[medalTier] || '#FDB927';
+          const r = Math.round(outW * 0.06);
+          const cx2 = outW - r - Math.round(16 * scale);
+          const cy2 = outH - r - Math.round(16 * scale);
+          ctx.fillStyle = badgeColor;
+          ctx.beginPath();
+          ctx.arc(cx2, cy2, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#002244';
+          ctx.font = `bold ${Math.round(r * 0.55)}px 'Outfit', sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${design.sitesScore || 0}`, cx2, cy2);
+          resolve();
+        };
+        medalImg.src = medalFile;
+      });
 
       // ── Step 5: Export PNG & Inject 150 DPI Metadata if Print Size ──
       const sizeTag = targetSize ? `-${outW}x${outH}` : '';
