@@ -214,6 +214,27 @@ const COST_MODULE = {
 
   getItem(id) {
     return this.catalog.find(i => i.id === id) || null;
+  },
+
+  // Generate CSV export from cost estimate
+  toCSV(est) {
+    if (!est || !est.items) return '';
+    const rows = ['Category,Item,Qty,Unit,Unit Cost,Total'];
+    for (const item of est.items) {
+      rows.push(`"${item.cat}","${item.name}",${item.qty},"${item.unit}",${item.unitCost},${item.total}`);
+    }
+    rows.push(`"","","","","Construction Subtotal",${est.constructionTotal}`);
+    rows.push(`"","","","","Soft Costs (25%)",${est.softCosts}`);
+    rows.push(`"","","","","GRAND TOTAL",${est.grandTotal}`);
+    return rows.join('\n');
+  },
+
+  // Analyze image wrapper — uses prompt-based calculate() from design context
+  async analyzeImage(base64, siteId, ctx) {
+    // Use prompt-based calculation from cumulative design prompts
+    const prompts = ctx?.prompts || [];
+    if (!prompts.length) return null;
+    return this.calculate(prompts, siteId);
   }
 };
 

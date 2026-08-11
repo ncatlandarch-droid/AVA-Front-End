@@ -279,6 +279,13 @@ function openDesignSheet(siteId) {
   const defaultMode = siteId.startsWith('parcel_') ? 'masterplan' : 'perspective';
   switchStudioMode(defaultMode);
 
+  // Hide studio mode bar (2D/3D tabs) for non-parcel sites — they're always 3D Perspective
+  const studioBar = document.getElementById('studioModeBar');
+  if (studioBar) studioBar.style.display = siteId.startsWith('parcel_') ? 'flex' : 'none';
+
+  const btnRenderPlan = document.getElementById('btnRenderPlan');
+  if (btnRenderPlan) btnRenderPlan.style.display = siteId.startsWith('parcel_') ? '' : 'none';
+
   // Update URL hash for deep linking / sharing
   if (window.location.hash !== '#' + siteId) {
     history.replaceState(null, '', '#' + siteId);
@@ -1331,7 +1338,7 @@ async function _runVisionCostAnalysis(base64, hash, attempt) {
       scores: state.sectionScores || [],
       sections: (SITE_CONFIGS[state.activeSite]?.sections || [])
     };
-    const est = await COST_ENGINE.analyzeImage(smallBase64, state.activeSite, designCtx);
+    const est = await COST_MODULE.analyzeImage(smallBase64, state.activeSite, designCtx);
     if (est) {
       // Cache the result
       _visionCostCache.set(hash, est);
@@ -1340,8 +1347,8 @@ async function _runVisionCostAnalysis(base64, hash, attempt) {
       if (_imageHash(state.generatedImageBase64) === hash) {
         state.currentCostEstimate = est;
         const badgeTotal = document.getElementById('costBadgeTotal');
-        badgeTotal.textContent = COST_ENGINE.formatCurrency(est.grandTotal);
-        console.log('[AVA Cost] ✅ Vision estimate:', COST_ENGINE.formatCurrency(est.grandTotal), `(${est.items.length} items)`);
+        badgeTotal.textContent = COST_MODULE.formatCurrency(est.grandTotal);
+        console.log('[AVA Cost] ✅ Vision estimate:', COST_MODULE.formatCurrency(est.grandTotal), `(${est.items.length} items)`);
       }
       return; // Success!
     }
@@ -1442,7 +1449,7 @@ async function _runOnDemandCostAnalysis(base64, hash) {
       scores: state.sectionScores || [],
       sections: (SITE_CONFIGS[state.activeSite]?.sections || [])
     };
-    const est = await COST_ENGINE.analyzeImage(smallBase64, state.activeSite, designCtx);
+    const est = await COST_MODULE.analyzeImage(smallBase64, state.activeSite, designCtx);
     if (est) {
       _visionCostCache.set(hash, est);
       state.currentCostEstimate = est;
@@ -1450,10 +1457,10 @@ async function _runOnDemandCostAnalysis(base64, hash) {
       // Update badge with confidence range
       const badgeTotal = document.getElementById('costBadgeTotal');
       const rangeText = est.confidenceLow
-        ? `${COST_ENGINE.formatCurrency(est.grandTotal)} ±15%`
-        : COST_ENGINE.formatCurrency(est.grandTotal);
+        ? `${COST_MODULE.formatCurrency(est.grandTotal)} ±15%`
+        : COST_MODULE.formatCurrency(est.grandTotal);
       if (badgeTotal) badgeTotal.textContent = rangeText;
-      console.log('[AVA Cost] ✅ Vision estimate:', COST_ENGINE.formatCurrency(est.grandTotal), '±15% (' + est.items.length + ' items)');
+      console.log('[AVA Cost] ✅ Vision estimate:', COST_MODULE.formatCurrency(est.grandTotal), '±15% (' + est.items.length + ' items)');
       
       // Update modal if still open
       _renderCostModal(est);
@@ -1491,7 +1498,7 @@ function _renderCostModal(est) {
     </div>
     <div class="cost-summary-total">
       <div class="cost-summary-total-label">Total Project Estimate</div>
-      <div class="cost-summary-total-value">${COST_ENGINE.formatCurrency(est.grandTotal)}</div>
+      <div class="cost-summary-total-value">${COST_MODULE.formatCurrency(est.grandTotal)}</div>
     </div>
   </div>`;
 
@@ -1502,7 +1509,7 @@ function _renderCostModal(est) {
       <div class="cost-category-header">
         <span class="material-symbols-outlined">${icon}</span>
         ${cat}
-        <span style="margin-left:auto;font-weight:800;font-size:12px">${COST_ENGINE.formatCurrency(catTotal)}</span>
+        <span style="margin-left:auto;font-weight:800;font-size:12px">${COST_MODULE.formatCurrency(catTotal)}</span>
       </div>
       <table class="cost-table">
         <thead><tr>
@@ -1522,8 +1529,8 @@ function _renderCostModal(est) {
         </td>
         <td class="num">${item.qty.toLocaleString()}</td>
         <td>${item.unit}</td>
-        <td class="num">${COST_ENGINE.formatCurrency(item.unitCost)}<span style="font-size:9px;opacity:.6">${unitLabel}</span></td>
-        <td class="num cost-total-value">${COST_ENGINE.formatCurrency(item.total)}</td>
+        <td class="num">${COST_MODULE.formatCurrency(item.unitCost)}<span style="font-size:9px;opacity:.6">${unitLabel}</span></td>
+        <td class="num cost-total-value">${COST_MODULE.formatCurrency(item.total)}</td>
       </tr>`;
     });
     html += `</tbody></table></div>`;
@@ -1532,15 +1539,15 @@ function _renderCostModal(est) {
   html += `<div class="cost-totals-section">
     <div class="cost-totals-row">
       <span class="cost-totals-label">Construction Subtotal</span>
-      <span class="cost-total-value">${COST_ENGINE.formatCurrency(est.constructionTotal)}</span>
+      <span class="cost-total-value">${COST_MODULE.formatCurrency(est.constructionTotal)}</span>
     </div>
     <div class="cost-totals-row soft">
       <span class="cost-totals-label">Design, Engineering &amp; Contingency (20%)</span>
-      <span>${COST_ENGINE.formatCurrency(est.softCosts)}</span>
+      <span>${COST_MODULE.formatCurrency(est.softCosts)}</span>
     </div>
     <div class="cost-totals-row grand">
       <span class="cost-totals-label" style="font-size:15px;font-weight:800">TOTAL PROJECT ESTIMATE</span>
-      <span class="cost-total-value">${COST_ENGINE.formatCurrency(est.grandTotal)}</span>
+      <span class="cost-total-value">${COST_MODULE.formatCurrency(est.grandTotal)}</span>
     </div>
   </div>`;
 
@@ -1551,7 +1558,7 @@ function _renderCostModal(est) {
 function downloadCostCSV() {
   const est = state.currentCostEstimate;
   if (!est) { showToast('No cost estimate available yet', 'warn'); return; }
-  const csv  = COST_ENGINE.toCSV(est);
+  const csv  = COST_MODULE.toCSV(est);
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
@@ -2125,7 +2132,7 @@ function downloadPNG(targetSize) {
     // ── Cost Badge (bottom-right) ──
     const est = state.currentCostEstimate;
     if (est) {
-      const costTotal = COST_ENGINE.formatCurrency(est.grandTotal);
+      const costTotal = COST_MODULE.formatCurrency(est.grandTotal);
       const costText = est.confidenceLow
         ? `EST. COST: ${costTotal} ±15%`
         : `EST. COST: ${costTotal}`;

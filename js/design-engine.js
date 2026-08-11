@@ -1,5 +1,15 @@
 /* design-engine.js — SITES v2 scoring, boost prompts, Gemini image generation */
 
+// ── Centralized Image Model Config ──
+// Update these model IDs when Google releases new image generation models.
+// Check https://ai.google.dev/gemini-api/docs/models for current models.
+// Last verified: 2026-08-11
+const IMAGE_MODELS = {
+  primary:  'gemini-3.1-flash-image',       // Nano Banana 2 — fast, high-quality
+  fallback: 'gemini-3-pro-image',            // Nano Banana Pro — studio 4K
+  legacy:   'gemini-2.5-flash-image'         // Nano Banana v1 — still active
+};
+
 // Penalty keywords that reduce section scores when typed by the user
 const SECTION_PENALTY_KEYWORDS = {
   3: [ // Water — impervious / anti-drainage choices
@@ -296,10 +306,7 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
   }
 
   // Gemini image generation models (Nano Banana) — :generateContent with IMAGE modality
-  const imageModels = [
-    'gemini-2.5-flash-preview-image-generation',
-    'gemini-2.5-flash-image'
-  ];
+  const imageModels = [IMAGE_MODELS.primary, IMAGE_MODELS.fallback, IMAGE_MODELS.legacy];
 
   const parts = [
     { text: prompt },
@@ -363,7 +370,7 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
 
 // ── Region Infill — mask-based editing ──
 async function callGeminiInfill(userPrompt, imageBase64, maskBase64) {
-  const models = ['gemini-2.5-flash-preview-image-generation', 'gemini-2.5-flash-image'];
+  const models = [IMAGE_MODELS.primary, IMAGE_MODELS.fallback, IMAGE_MODELS.legacy];
   const sysPrompt = `You are an expert landscape architecture image editor performing a REGIONAL EDIT on a campus design visualization.
 
 TASK: Edit the region indicated by the white area in the MASK image according to the user's request. The surrounding context (black mask area) is your design reference.
