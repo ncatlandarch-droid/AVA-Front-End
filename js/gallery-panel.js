@@ -302,14 +302,12 @@ const GALLERY = {
       const siteId = design.siteId || 'holland-plaza';
       
       let costResult = null;
-      if (typeof COST_ENGINE !== 'undefined' && COST_ENGINE.analyzeImage) {
-        costResult = await COST_ENGINE.analyzeImage(base64Data, siteId, prompts.join('; '));
-      } else if (typeof COST_ENGINE !== 'undefined' && COST_ENGINE.estimate) {
-        costResult = COST_ENGINE.estimate(siteId, prompts);
+      if (typeof COST_MODULE !== 'undefined' && COST_MODULE.calculate) {
+        costResult = COST_MODULE.calculate(prompts, siteId);
       }
 
       if (costResult && costResult.grandTotal) {
-        const costStr = `$${Math.round(costResult.grandTotal).toLocaleString()}`;
+        const costStr = costResult.formattedTotal || `$${Math.round(costResult.grandTotal).toLocaleString()}`;
         
         design.grandTotal = costResult.grandTotal;
         design.cost = costStr;
@@ -319,7 +317,7 @@ const GALLERY = {
           COMMUNITY.updateDesignCost(design.id, costResult);
         }
 
-        if (typeof showToast === 'function') showToast(`AI Vision Cost Calculated: ${costStr} 🏷️`, 'success');
+        if (typeof showToast === 'function') showToast(`Cost Calculated: ${costStr} 🏷️`, 'success');
         
         this.render();
         const lb = document.getElementById('imageLightbox');
@@ -416,17 +414,17 @@ const GALLERY = {
 
     if (window.COST_MODULE) {
       const est = COST_MODULE.calculate(prompts, siteId);
-      if (est && est.grandTotal) {
+      if (est && est.grandTotal > 0) {
         return est.formattedTotal;
       }
     }
 
     const storedNum = d.cost ? parseInt(String(d.cost).replace(/[^0-9]/g, ''), 10) : (d.grandTotal || 0);
-    if (storedNum >= 5000 && storedNum <= 70000) {
+    if (storedNum > 0) {
       return `$${Math.round(storedNum).toLocaleString()}`;
     }
 
-    return '$18,500';
+    return '$150,000';
   },
 
   renderFilterBar() {
