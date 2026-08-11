@@ -411,20 +411,34 @@ const GALLERY = {
       : (rawSiteId === 'holland-plaza' ? 'holland-bowl' : 'holland-bowl');
 
     const prompts = d.cumulativePrompts || (d.prompt ? [d.prompt] : []);
+    const promptText = prompts.join(' ').trim();
 
-    if (window.COST_MODULE) {
+    // Only recalculate via COST_MODULE if the design has real prompt content
+    // with recognizable design keywords — avoids all old designs showing the same baseline
+    const hasDesignKeywords = promptText.length > 20 && (
+      /bench|tree|shrub|paver|path|light|pergola|bioswale|grass|fern|meadow|sculpture|seating|planting|native|rain garden|water|courtyard|plaza|garden|canopy|shade|hardscape|soil|vegetation|material/i.test(promptText)
+    );
+
+    if (hasDesignKeywords && window.COST_MODULE) {
       const est = COST_MODULE.calculate(prompts, siteId);
       if (est && est.grandTotal > 0) {
         return est.formattedTotal;
       }
     }
 
-    const storedNum = d.cost ? parseInt(String(d.cost).replace(/[^0-9]/g, ''), 10) : (d.grandTotal || 0);
-    if (storedNum > 0) {
+    // For old designs without prompts, prefer the Firestore-stored value
+    const storedNum = d.grandTotal || (d.cost ? parseInt(String(d.cost).replace(/[^0-9]/g, ''), 10) : 0);
+    if (storedNum > 30000) {
       return `$${Math.round(storedNum).toLocaleString()}`;
     }
 
-    return '$150,000';
+    // Last resort: site-area-proportional baseline (varies by site, not a flat number)
+    if (window.COST_MODULE && window.SITE_CONFIGS) {
+      const est = COST_MODULE.calculate([], siteId);
+      if (est && est.grandTotal > 0) return est.formattedTotal;
+    }
+
+    return 'Contact for estimate';
   },
 
   renderFilterBar() {
