@@ -82,71 +82,39 @@ const COST_MODULE = {
 
   // Parse prompt text with strict precision
   calculate(prompts, siteId) {
-    const siteConfigs = (typeof window !== 'undefined' && window.SITE_CONFIGS) ? window.SITE_CONFIGS : null;
-    const rawSiteId = siteId || 'holland-bowl';
-    const validSiteId = (siteConfigs && siteConfigs[rawSiteId]) ? rawSiteId : 'holland-bowl';
-    const siteConfig = siteConfigs ? siteConfigs[validSiteId] : null;
-    const siteAreaSF = siteConfig?.metrics?.totalAreaAcres ? Math.round(siteConfig.metrics.totalAreaAcres * 43560) : 43560;
-
-    const fullText = (Array.isArray(prompts) ? prompts : [prompts]).filter(Boolean).join(' ').toLowerCase();
-    const items = [];
-
-    this.catalog.forEach(item => {
-      // Check keyword hits
-      let hits = 0;
-      let matchedWin = '';
-      item.keywords.forEach(kw => {
-        const idx = fullText.indexOf(kw);
-        if (idx !== -1) {
-          hits++;
-          matchedWin = fullText.slice(Math.max(0, idx - 30), Math.min(fullText.length, idx + kw.length + 30));
-        }
-      });
-
-      if (hits === 0) return;
-
-      // Extract explicit quantity if present
-      let qty = item.defaultQty;
-      let explicitNum = null;
-
-      const digitMatch = matchedWin.match(/\b(\d{1,3})\s+/);
-      if (digitMatch) explicitNum = parseInt(digitMatch[1], 10);
-
-      if (explicitNum === null) {
-        for (const [word, num] of Object.entries(this.WORD_NUMBERS)) {
-          if (matchedWin.includes(word)) { explicitNum = num; break; }
-        }
-      }
-
-      if (explicitNum !== null && explicitNum > 0) {
-        qty = Math.min(explicitNum, item.maxQty * 2);
-      } else {
-        qty = item.defaultQty;
-      }
-
-      qty = Math.max(item.minQty || 1, Math.min(qty, item.maxQty || 1000));
-      const total = qty * item.unitCost;
-
-      items.push({
-        id: item.id,
-        category: item.cat,
-        name: item.name,
-        qty,
-        unit: item.unit,
-        unitCost: item.unitCost,
-        total,
-        note: item.note
-      });
-    });
-
-    // Baseline if empty prompt
-    if (items.length === 0) {
-      items.push({ id: 'canopy-tree', category: 'Planting', name: 'Specimen Canopy Trees (3-4" cal)', qty: 2, unit: 'EA', unitCost: 950, total: 1900, note: 'Specimen trees' });
-      items.push({ id: 'bench', category: 'Structures', name: 'Commercial Site Bench', qty: 2, unit: 'EA', unitCost: 2200, total: 4400, note: 'Commercial seating' });
-      items.push({ id: 'native-shrub', category: 'Planting', name: 'Native Shrubs (5-gal)', qty: 10, unit: 'EA', unitCost: 60, total: 600, note: 'Planted border' });
+    const fullText = (Array.isArray(prompts) ? prompts : [prompts]).filter(Boolean).join(' ');
+    if (!fullText.trim()) {
+      return this._buildFullTakeoff([], siteId, 15000);
     }
 
-    return this._buildFullTakeoff(items, validSiteId, siteAreaSF);
+    // Use expandQuantities as the single source of truth for items and site-scaled quantities
+    const expansion = this.expandQuantities(fullText, siteId);
+    const items = expansion.matchedItems.map(m => ({
+      id: m.id,
+      category: m.cat,
+      name: m.name,
+      qty: m.qty,
+      unit: m.unit,
+      unitCost: m.unitCost,
+      total: m.qty * m.unitCost,
+      note: (this.getItem(m.id)?.note) || ''
+    }));
+
+    // Baseline fallback if no recognized keywords hit
+    if (items.length === 0) {
+      const areaSF = expansion.siteAreaSF || 15000;
+      const paverSF = Math.round(areaSF * 0.25);
+      const treeQty = Math.max(3, Math.round(areaSF / 2000));
+      const benchQty = Math.max(2, Math.round(areaSF / 2500));
+      const shrubQty = Math.max(12, Math.round(areaSF / 350));
+
+      items.push({ id: 'permeable-paver', category: 'Hardscape', name: 'Commercial Permeable Pavers', qty: paverSF, unit: 'SF', unitCost: 38, total: paverSF * 38, note: '25% site coverage baseline' });
+      items.push({ id: 'canopy-tree', category: 'Planting', name: 'Specimen Canopy Trees (3-4" cal)', qty: treeQty, unit: 'EA', unitCost: 1250, total: treeQty * 1250, note: 'Specimen shade trees' });
+      items.push({ id: 'bench', category: 'Structures', name: 'Commercial Site Bench', qty: benchQty, unit: 'EA', unitCost: 2400, total: benchQty * 2400, note: 'Commercial seating' });
+      items.push({ id: 'native-shrub', category: 'Planting', name: 'Native Shrubs (5-gal)', qty: shrubQty, unit: 'EA', unitCost: 75, total: shrubQty * 75, note: 'Planted border' });
+    }
+
+    return this._buildFullTakeoff(items, siteId, expansion.siteAreaSF);
   },
 
   // Vision AI Takeoff calculation (from counted elements array)
@@ -299,24 +267,24 @@ const COST_MODULE = {
 
     // Scaling ratios (items per SF of site area)
     const SCALE = {
-      'bench':            { perSF: 2500, min: 2, max: 16 },
-      'picnic-table':     { perSF: 5000, min: 1, max: 6 },
-      'canopy-tree':      { perSF: 2000, min: 2, max: 20 },
-      'understory-tree':  { perSF: 3500, min: 1, max: 12 },
-      'native-shrub':     { perSF: 400,  min: 6, max: 60 },
-      'ornamental-grass': { perSF: 250,  min: 8, max: 80 },
-      'groundcover':      { perSF: 1500, min: 2, max: 20 },  // flats
-      'native-fern':      { perSF: 600,  min: 4, max: 40 },
-      'wildflower-meadow': { perSF: 0.15, min: 100, max: 2000, areaMode: true }, // 15% of site
-      'permeable-paver':  { perSF: 0.30, min: 200, max: 8000, areaMode: true },  // 30% of site
-      'brick-paver':      { perSF: 0.15, min: 100, max: 4000, areaMode: true },
-      'flagstone':        { perSF: 0.10, min: 80, max: 3000, areaMode: true },
-      'decomposed-granite': { perSF: 0.12, min: 100, max: 4000, areaMode: true },
-      'timber-boardwalk': { perSF: 0.08, min: 60, max: 2000, areaMode: true },
-      'bioswale':         { perSF: 200, min: 15, max: 100 },  // LF per catchment SF
-      'pathway-light':    { perSF: 1000, min: 4, max: 30 },
-      'trash-receptacle':  { perSF: 7500, min: 1, max: 4 },
-      'pergola':          { perSF: 15000, min: 1, max: 3 },
+      'bench':            { perSF: 2500, min: 2, max: 40 },
+      'picnic-table':     { perSF: 5000, min: 1, max: 15 },
+      'canopy-tree':      { perSF: 1800, min: 2, max: 60 },
+      'understory-tree':  { perSF: 3000, min: 1, max: 40 },
+      'native-shrub':     { perSF: 300,  min: 10, max: 300 },
+      'ornamental-grass': { perSF: 200,  min: 15, max: 400 },
+      'groundcover':      { perSF: 1000, min: 5, max: 100 },  // flats
+      'native-fern':      { perSF: 500,  min: 10, max: 200 },
+      'wildflower-meadow': { perSF: 0.20, min: 200, max: 15000, areaMode: true }, // 20% of site
+      'permeable-paver':  { perSF: 0.35, min: 500, max: 25000, areaMode: true },  // 35% of site
+      'brick-paver':      { perSF: 0.20, min: 300, max: 15000, areaMode: true },
+      'flagstone':        { perSF: 0.15, min: 200, max: 10000, areaMode: true },
+      'decomposed-granite': { perSF: 0.15, min: 300, max: 12000, areaMode: true },
+      'timber-boardwalk': { perSF: 0.10, min: 100, max: 8000, areaMode: true },
+      'bioswale':         { perSF: 150, min: 25, max: 500 },  // LF per catchment SF
+      'pathway-light':    { perSF: 800, min: 6, max: 80 },
+      'trash-receptacle':  { perSF: 5000, min: 2, max: 12 },
+      'pergola':          { perSF: 10000, min: 1, max: 6 },
     };
 
     const matchedItems = [];
