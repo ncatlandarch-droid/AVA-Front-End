@@ -1766,31 +1766,29 @@ function dismissSavePrompt() {
   if (prompt) prompt.classList.remove('visible');
 }
 
-function handleSavePrompt() {
+async function handleSavePrompt() {
   dismissSavePrompt();
-  // Check if user is logged in (not anonymous)
+  // If anonymous, offer sign-in for credit — but save either way
   if (!COMMUNITY.user || COMMUNITY.user.isAnonymous) {
-    // Prompt login first
-    addChatMessage('ava', 'Sign in with Google to save your design and add your name to your work!');
-    speakAVA('Sign in with Google to save your design and add your name to your work.');
+    addChatMessage('ava', 'Sign in with Google to put your name on this design! Or it will save anonymously.');
+    speakAVA('Sign in with Google to put your name on this design, or it will save anonymously.');
     COMMUNITY.signIn();
-    // After sign-in completes, auto-save
-    const checkAuth = setInterval(() => {
-      if (COMMUNITY.user && !COMMUNITY.user.isAnonymous) {
-        clearInterval(checkAuth);
-        saveToCloud();
-        showToast('Design saved to community!', 'success');
-        speakAVA('Your design has been saved to the community gallery. Others can now see and build on your work!');
-      }
-    }, 500);
-    setTimeout(() => clearInterval(checkAuth), 30000); // 30s timeout
-  } else {
-    // Already logged in — save directly
-    saveToCloud();
-    showToast('Design saved to community!', 'success');
-    speakAVA('Your design has been saved to the community gallery!');
+    // Poll briefly to catch a fast sign-in before auto-saving anonymously
+    let waited = 0;
+    await new Promise(r => {
+      const poll = setInterval(() => {
+        waited += 500;
+        if ((COMMUNITY.user && !COMMUNITY.user.isAnonymous) || waited >= 8000) {
+          clearInterval(poll); r();
+        }
+      }, 500);
+    });
   }
+  // saveDesign owns the "Saving..." → success/error toast sequence
+  const saved = await saveToCloud();
+  if (saved) speakAVA('Your design has been saved to the community gallery. Others can now see and build on your work!');
 }
+
 
 // ========== VOICE (delegates to tts.js module) ==========
 function toggleVoice() { if (window.AVA_TTS) AVA_TTS.toggleMute(); }
@@ -1995,9 +1993,9 @@ function resetDesign() {
 
 // ========== SAVE TO CLOUD ==========
 function saveToCloud() {
-  if (!state.generatedImageBase64) { showToast('Generate a design first', 'warn'); return; }
+  if (!state.generatedImageBase64) { showToast('Generate a design first', 'warn'); return Promise.resolve(false); }
   const est = state.currentCostEstimate;
-  COMMUNITY.saveDesign(state.activeSite, state.generatedImageBase64, {
+  return COMMUNITY.saveDesign(state.activeSite, state.generatedImageBase64, {
     prompt: state.cumulativePrompts.join('; '),
     score: state.currentScore, tier: state.currentTier,
     sectionScores: state.sectionScores, iterationCount: state.iterationCount,
@@ -2005,8 +2003,7 @@ function saveToCloud() {
     costEstimate: est ? {
       grandTotal: est.grandTotal,
       constructionTotal: est.constructionTotal,
-      itemCount: est.items?.length || 0,
-      visionBased: !!est.visionBased
+      itemCount: est.items?.length || 0
     } : null
   });
 }

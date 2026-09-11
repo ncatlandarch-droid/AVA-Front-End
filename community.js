@@ -169,15 +169,17 @@ const COMMUNITY = {
 
 
   async saveDesign(siteId, imageBase64, metadata) {
-    if (!this.initialized) { showToast('Firebase not configured', 'warn'); return; }
+    if (!this.initialized) { showToast('Firebase not configured — contact site admin', 'warn'); return false; }
     // Anonymous users CAN save — no sign-in required
     if (!this.user) {
       await this._autoAuth();
-      if (!this.user) { showToast('Unable to authenticate — please try again', 'warn'); return; }
+      if (!this.user) { showToast('Unable to authenticate — please try again', 'warn'); return false; }
     }
 
+    showToast('Saving your design...', 'info');
+
     try {
-      // Upload image to Storage
+      // Upload image to Firebase Storage
       const imageRef = this.storage.ref(`designs/${Date.now()}_${siteId}.png`);
       const blob = await (await fetch(`data:image/png;base64,${imageBase64}`)).blob();
       await imageRef.put(blob);
@@ -187,6 +189,10 @@ const COMMUNITY = {
       const authorName = this.user.isAnonymous
         ? (localStorage.getItem('ava_anon_name') || (() => { const n = this._generateAnonName(); localStorage.setItem('ava_anon_name', n); return n; })())
         : (this.user.displayName || 'Designer');
+
+      // Build cost fields at root level so gallery can read them directly
+      const est = metadata.costEstimate || {};
+      const grandTotal = est.grandTotal || 0;
 
       // Save to Firestore
       const config = SITE_CONFIGS[siteId];
@@ -206,20 +212,29 @@ const COMMUNITY = {
         cumulativePrompts: metadata.cumulativePrompts || [],
         gps: { lat: config?.lat || 0, lng: config?.lng || 0 },
         votes: 0,
+        // Cost data at root level — gallery reads grandTotal directly
+        grandTotal,
+        constructionTotal: est.constructionTotal || 0,
+        cost: grandTotal > 0 ? `$${Math.round(grandTotal).toLocaleString()}` : null,
+        costItemCount: est.itemCount || 0,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
 
-      showToast('Design saved to community! 🎉', 'success');
-      console.log('[AVA] 💾 Design saved to Firestore');
+      showToast('Design saved to community gallery! 🎉', 'success');
+      console.log('[AVA] 💾 Design saved to Firestore — grandTotal:', grandTotal);
+      return true;
     } catch (e) {
-      console.error('[AVA] Save error:', e);
-      // Give a more useful message for the most common failure
+      console.error('[AVA] Save error:', e.code, e.message);
       if (e.code === 'storage/unauthorized') {
-        showToast('Save failed: Storage permission denied. Try refreshing the page.', 'error');
+        showToast('Save failed: Storage permission denied. Try signing in with Google.', 'error');
       } else if (e.code === 'permission-denied') {
-        showToast('Save failed: Firestore permission denied. Try refreshing the page.', 'error');
+        showToast('Save failed: Database permission denied. Try refreshing the page.', 'error');
+      } else if (e.code === 'storage/quota-exceeded') {
+        showToast('Save failed: Storage quota exceeded. Contact site admin.', 'error');
       } else {
+        showToast(`Save failed: ${e.message || 'Check your connection and try again.'}`, 'error');
       }
+      return false;
     }
   },
 
