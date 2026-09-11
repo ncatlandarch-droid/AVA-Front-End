@@ -40,7 +40,8 @@ const COST_MODULE = {
     { id: 'groundcover', name: 'Native Groundcover (Flat of 18)', cat: 'Planting', unit: 'FLAT', unitCost: 95, keywords: ['groundcover', 'ground cover', 'wild ginger', 'pachysandra', 'partridge berry', 'foamflower', 'creeping phlox'], defaultQty: 5, maxQty: 15, minQty: 2, note: '18-count flat, 12 in o.c.' },
     { id: 'wildflower-meadow', name: 'Pollinator Meadow Mix', cat: 'Planting', unit: 'SF', unitCost: 4, keywords: ['wildflower', 'pollinator meadow', 'pollinator', 'meadow', 'native wildflower', 'black-eyed susan', 'purple coneflower', 'goldenrod', 'milkweed'], defaultQty: 250, maxQty: 600, minQty: 80, note: 'Seed mix + plugs, site prep, 3-yr establishment' },
     { id: 'native-fern', name: 'Native Ferns', cat: 'Planting', unit: 'EA', unitCost: 22, keywords: ['fern', 'christmas fern', 'maidenhair fern', 'cinnamon fern', 'wood fern', 'fern grove', 'fern garden'], defaultQty: 12, maxQty: 30, minQty: 5, note: '1-gal container, 18 in o.c.' },
-    { id: 'living-wall', name: 'Living Green Wall System', cat: 'Planting', unit: 'SF', unitCost: 140, keywords: ['living wall', 'green wall', 'vertical wall', 'living wall system', 'vertical garden'], defaultQty: 80, maxQty: 200, minQty: 40, strictOnly: true, note: 'Modular panels, drip irrigation, growing media, installation' },
+    { id: 'living-wall', name: 'Patrick Blanc Living Green Wall System', cat: 'Planting', unit: 'SF', unitCost: 175, keywords: ['living wall', 'green wall', 'vertical wall', 'living wall system', 'vertical garden', 'patrick blanc', 'green facade', 'green the building', 'plant the walls', 'green walls'], defaultQty: 80, maxQty: 99999, minQty: 40, strictOnly: true, note: 'Patrick Blanc modular panel system, pressurized drip irrigation, felt growing media, full installation' },
+    { id: 'airspade-decompaction', name: 'Pneumatic Soil Decompaction (AirSpade)', cat: 'Site Prep', unit: 'SF', unitCost: 4.50, keywords: ['airspade', 'air spade', 'soil decompaction', 'pneumatic decompaction', 'decompact', 'decompress soil', 'root zone treatment', 'compacted soil'], defaultQty: 300, maxQty: 10000, minQty: 100, note: 'AirSpade pneumatic excavation, compost backfill, mycorrhizal inoculant, 4" depth' },
     { id: 'topsoil-amendment', name: 'Topsoil & Soil Amendment', cat: 'Planting', unit: 'SF', unitCost: 3, keywords: ['topsoil', 'soil amendment', 'compost', 'mycorrhizal', 'organic amendment', 'soil health', 'soil remediation'], defaultQty: 300, maxQty: 800, minQty: 100, note: '4" amended topsoil, compost, mycorrhizal inoculant' },
 
     // ── STRUCTURES & FURNISHINGS ──
@@ -83,35 +84,38 @@ const COST_MODULE = {
   // Parse prompt text with strict precision
   calculate(prompts, siteId) {
     const fullText = (Array.isArray(prompts) ? prompts : [prompts]).filter(Boolean).join(' ');
+    const siteConfigs = (typeof window !== 'undefined' && window.SITE_CONFIGS) ? window.SITE_CONFIGS : null;
+    const config = siteConfigs ? siteConfigs[siteId] : null;
+    const m = config?.metrics || {};
+
     if (!fullText.trim()) {
-      return this._buildFullTakeoff([], siteId, 15000);
+      return this._buildFullTakeoff([], siteId, m.totalArea || 15000);
     }
 
-    // Use expandQuantities as the single source of truth for items and site-scaled quantities
     const expansion = this.expandQuantities(fullText, siteId);
-    const items = expansion.matchedItems.map(m => ({
-      id: m.id,
-      category: m.cat,
-      name: m.name,
-      qty: m.qty,
-      unit: m.unit,
-      unitCost: m.unitCost,
-      total: m.qty * m.unitCost,
-      note: (this.getItem(m.id)?.note) || ''
+    const items = expansion.matchedItems.map(mi => ({
+      id: mi.id,
+      category: mi.cat,
+      name: mi.name,
+      qty: mi.qty,
+      unit: mi.unit,
+      unitCost: mi.unitCost,
+      total: Math.round(mi.qty * mi.unitCost),
+      note: (this.getItem(mi.id)?.note) || ''
     }));
 
-    // Baseline fallback if no recognized keywords hit
+    // Fallback: no keywords matched — use REAL site measurements not arbitrary ratios
     if (items.length === 0) {
-      const areaSF = expansion.siteAreaSF || 15000;
-      const paverSF = Math.round(areaSF * 0.25);
-      const treeQty = Math.max(3, Math.round(areaSF / 2000));
-      const benchQty = Math.max(2, Math.round(areaSF / 2500));
-      const shrubQty = Math.max(12, Math.round(areaSF / 350));
-
-      items.push({ id: 'permeable-paver', category: 'Hardscape', name: 'Commercial Permeable Pavers', qty: paverSF, unit: 'SF', unitCost: 38, total: paverSF * 38, note: '25% site coverage baseline' });
-      items.push({ id: 'canopy-tree', category: 'Planting', name: 'Specimen Canopy Trees (3-4" cal)', qty: treeQty, unit: 'EA', unitCost: 1250, total: treeQty * 1250, note: 'Specimen shade trees' });
-      items.push({ id: 'bench', category: 'Structures', name: 'Commercial Site Bench', qty: benchQty, unit: 'EA', unitCost: 2400, total: benchQty * 2400, note: 'Commercial seating' });
-      items.push({ id: 'native-shrub', category: 'Planting', name: 'Native Shrubs (5-gal)', qty: shrubQty, unit: 'EA', unitCost: 75, total: shrubQty * 75, note: 'Planted border' });
+      const hardSF  = m.existingHardscapeSF || Math.round((m.totalArea || 15000) * 0.60);
+      const softSF  = m.existingSoftscapeSF || Math.round((m.totalArea || 15000) * 0.40);
+      const treeQty  = Math.max(2, Math.round(softSF / 1200));
+      const benchQty = Math.max(2, Math.round(softSF / 600));
+      const shrubQty = Math.max(8, Math.round(softSF / 80));
+      items.push({ id: 'permeable-paver',   category: 'Hardscape',  name: 'Commercial Permeable Pavers',     qty: hardSF,   unit: 'SF', unitCost: 32,   total: hardSF * 32,    note: 'Full hardscape — real measured area' });
+      items.push({ id: 'topsoil-amendment', category: 'Planting',   name: 'Topsoil & Soil Amendment',         qty: softSF,   unit: 'SF', unitCost: 3,    total: softSF * 3,     note: 'Full softscape — amended topsoil' });
+      items.push({ id: 'canopy-tree',       category: 'Planting',   name: 'Specimen Canopy Trees (3-4" cal)', qty: treeQty,  unit: 'EA', unitCost: 950,  total: treeQty * 950,  note: 'Scaled to softscape area' });
+      items.push({ id: 'bench',             category: 'Structures', name: 'Commercial Site Bench',            qty: benchQty, unit: 'EA', unitCost: 2200, total: benchQty * 2200, note: 'Scaled to softscape area' });
+      items.push({ id: 'native-shrub',      category: 'Planting',   name: 'Native Shrubs (5-gal)',            qty: shrubQty, unit: 'EA', unitCost: 60,   total: shrubQty * 60,  note: 'Scaled to softscape area' });
     }
 
     return this._buildFullTakeoff(items, siteId, expansion.siteAreaSF);
@@ -258,43 +262,190 @@ const COST_MODULE = {
     };
   },
 
-  // Expand user prompt with site-proportional quantities
+  // ── SURFACE CLASSIFICATION MAPS ──────────────────────────────────────────
+  // Hardscape triggers: which catalog IDs are area-covering hardscape
+  HARDSCAPE_TRIGGERS: {
+    'permeable-paver':    ['permeable paver','permeable paving','pervious concrete','porous paving','porous paver','permeable concrete','pervious paver','pervious surface'],
+    'brick-paver':        ['brick paver','reclaimed brick','brick path','brick walkway','herringbone brick','brick plaza','clay brick'],
+    'flagstone':          ['flagstone','natural stone paver','stepping stone','local stone','piedmont granite','stone plaza','stone patio'],
+    'decomposed-granite': ['decomposed granite','gravel path','dg path','crushed stone path','gravel plaza','stone dust'],
+    'timber-boardwalk':   ['boardwalk','timber boardwalk','elevated walkway','wood walkway','elevated path'],
+  },
+
+  // Softscape area triggers: which catalog IDs cover the softscape area
+  SOFTSCAPE_TRIGGERS: {
+    'wildflower-meadow':  ['wildflower meadow','pollinator meadow','native meadow','seed meadow','meadow planting','wildflower mix'],
+    'topsoil-amendment':  ['native planting','planting bed','planted area','garden bed','planting area','native garden','naturalistic planting','ecological planting','natural planting'],
+  },
+
+  // Living wall triggers — explicit opt-in only, additive cost
+  LIVING_WALL_TRIGGERS: ['living wall','green wall','vertical garden','living wall system','patrick blanc','green facade','green the building','plant the walls','green walls','wall garden','facade planting'],
+
+  // Area shift detection — redistribute SF from hardscape to softscape
+  SHIFT_TRIGGERS: {
+    full: ['convert all hardscape','replace all paving','all green','full garden','no pavement','entirely softscape','completely planted','remove all hardscape'],
+    most: ['mostly planting','mostly green','mostly garden','majority planted','more planted than paved','primarily softscape','largely planted'],
+    half: ['half and half','equal split','balanced planting','50% planted','half planted','half garden','half softscape'],
+    some: ['add some green','replace some hardscape','small garden area','some softscape','portion of hardscape to planting','bit of planting','add planting to paved'],
+  },
+
+  // ── SURFACE CONSERVATION QUANTIFICATION ─────────────────────────────────
+  // The master rule: hardscapeSF + softscapeSF = totalSiteSF  (always)
   expandQuantities(userPrompt, siteId) {
     const siteConfigs = (typeof window !== 'undefined' && window.SITE_CONFIGS) ? window.SITE_CONFIGS : null;
     const config = siteConfigs ? siteConfigs[siteId] : null;
-    const siteAreaSF = config?.metrics?.totalAreaAcres ? Math.round(config.metrics.totalAreaAcres * 43560) : 15000;
-    const lower = (userPrompt || '').toLowerCase();
+    const m = config?.metrics || {};
 
-    // Scaling ratios (items per SF of site area)
-    const SCALE = {
-      'bench':            { perSF: 2500, min: 2, max: 40 },
-      'picnic-table':     { perSF: 5000, min: 1, max: 15 },
-      'canopy-tree':      { perSF: 1800, min: 2, max: 60 },
-      'understory-tree':  { perSF: 3000, min: 1, max: 40 },
-      'native-shrub':     { perSF: 300,  min: 10, max: 300 },
-      'ornamental-grass': { perSF: 200,  min: 15, max: 400 },
-      'groundcover':      { perSF: 1000, min: 5, max: 100 },  // flats
-      'native-fern':      { perSF: 500,  min: 10, max: 200 },
-      'wildflower-meadow': { perSF: 0.20, min: 200, max: 15000, areaMode: true }, // 20% of site
-      'permeable-paver':  { perSF: 0.35, min: 500, max: 25000, areaMode: true },  // 35% of site
-      'brick-paver':      { perSF: 0.20, min: 300, max: 15000, areaMode: true },
-      'flagstone':        { perSF: 0.15, min: 200, max: 10000, areaMode: true },
-      'decomposed-granite': { perSF: 0.15, min: 300, max: 12000, areaMode: true },
-      'timber-boardwalk': { perSF: 0.10, min: 100, max: 8000, areaMode: true },
-      'bioswale':         { perSF: 150, min: 25, max: 500 },  // LF per catchment SF
-      'pathway-light':    { perSF: 800, min: 6, max: 80 },
-      'trash-receptacle':  { perSF: 5000, min: 2, max: 12 },
-      'pergola':          { perSF: 10000, min: 1, max: 6 },
+    // ── Real measured surface budget ──
+    const totalSF = m.totalArea || (m.totalAreaAcres ? Math.round(m.totalAreaAcres * 43560) : 15000);
+    let   hardSF  = m.existingHardscapeSF || Math.round(totalSF * 0.60);
+    let   softSF  = m.existingSoftscapeSF || Math.round(totalSF * 0.40);
+    const wallSF  = m.totalAvailableWallSF || 0;
+
+    const lower = (userPrompt || '').toLowerCase();
+    const matchedItems = [];
+    const enrichments  = [];
+
+    // ── STEP 1: Detect area shift (hardscape → softscape) ──
+    let shiftRatio = 0;
+    for (const [level, triggers] of Object.entries(this.SHIFT_TRIGGERS)) {
+      if (triggers.some(t => lower.includes(t))) {
+        shiftRatio = { full: 1.0, most: 0.75, half: 0.50, some: 0.25 }[level];
+        break;
+      }
+    }
+    if (shiftRatio > 0) {
+      const shifted = Math.round(hardSF * shiftRatio);
+      hardSF -= shifted;
+      softSF += shifted;
+      // Conservation check: hardSF + softSF === totalSF ✓
+    }
+
+    // ── STEP 2: Detect hardscape types ──
+    const detectedHardscape = [];
+    for (const [id, triggers] of Object.entries(this.HARDSCAPE_TRIGGERS)) {
+      if (triggers.some(t => lower.includes(t))) detectedHardscape.push(id);
+    }
+
+    // ── STEP 3: Detect softscape area types ──
+    const detectedSoftscape = [];
+    for (const [id, triggers] of Object.entries(this.SOFTSCAPE_TRIGGERS)) {
+      if (triggers.some(t => lower.includes(t))) detectedSoftscape.push(id);
+    }
+
+    // ── STEP 4: Detect living wall ──
+    const livingWallRequested = this.LIVING_WALL_TRIGGERS.some(t => lower.includes(t));
+
+    // ── STEP 5: Detect stormwater (within softscape budget) ──
+    const hasRainGarden = lower.includes('rain garden') || lower.includes('bioretention') || lower.includes('stormwater garden') || lower.includes('stormwater basin');
+    const hasBioswale   = lower.includes('bioswale') || lower.includes('bio-swale') || lower.includes('drainage swale');
+
+    // ── STEP 6: Distribute hardscape budget ──
+    // Always sums to hardSF exactly
+    if (detectedHardscape.length > 0) {
+      const sfPerType = Math.floor(hardSF / detectedHardscape.length);
+      detectedHardscape.forEach((id, i) => {
+        const item = this.getItem(id);
+        if (!item) return;
+        // Last type absorbs the remainder so total = hardSF exactly
+        const qty = (i === detectedHardscape.length - 1)
+          ? hardSF - (sfPerType * (detectedHardscape.length - 1))
+          : sfPerType;
+        matchedItems.push({ id, name: item.name, qty, unit: 'SF', cat: 'Hardscape', unitCost: item.unitCost });
+        enrichments.push(`${qty.toLocaleString()} SF ${item.name}`);
+      });
+    } else if (hardSF > 0) {
+      // Default: full hardscape as permeable pavers (most SITES-appropriate)
+      const defaultItem = this.getItem('permeable-paver');
+      if (defaultItem) {
+        matchedItems.push({ id: 'permeable-paver', name: defaultItem.name, qty: hardSF, unit: 'SF', cat: 'Hardscape', unitCost: defaultItem.unitCost });
+        enrichments.push(`${hardSF.toLocaleString()} SF ${defaultItem.name}`);
+      }
+    }
+
+    // ── STEP 7: Distribute softscape budget ──
+    // Stormwater features consume area first, planting gets the remainder
+    let remainingSoftSF = softSF;
+
+    if (hasRainGarden) {
+      const basinCount = Math.max(1, Math.min(3, Math.round(softSF / 900)));
+      const rg = this.getItem('rain-garden');
+      if (rg) {
+        matchedItems.push({ id: 'rain-garden', name: rg.name, qty: basinCount, unit: 'EA', cat: 'Stormwater', unitCost: rg.unitCost });
+        enrichments.push(`${basinCount} ${rg.name}${basinCount > 1 ? 's' : ''}`);
+        remainingSoftSF -= (basinCount * 350); // ~350 SF footprint per basin
+      }
+    }
+    if (hasBioswale) {
+      const swLF = Math.max(25, Math.min(80, Math.round(softSF / 40)));
+      const sw = this.getItem('bioswale');
+      if (sw) {
+        matchedItems.push({ id: 'bioswale', name: sw.name, qty: swLF, unit: 'LF', cat: 'Stormwater', unitCost: sw.unitCost });
+        enrichments.push(`${swLF} LF ${sw.name}`);
+        remainingSoftSF -= (swLF * 8); // ~8 SF/LF footprint
+      }
+    }
+    remainingSoftSF = Math.max(0, remainingSoftSF);
+
+    // Distribute remaining softscape area across detected softscape types
+    if (detectedSoftscape.length > 0 && remainingSoftSF > 0) {
+      const sfPerType = Math.floor(remainingSoftSF / detectedSoftscape.length);
+      detectedSoftscape.forEach((id, i) => {
+        const item = this.getItem(id);
+        if (!item) return;
+        const qty = (i === detectedSoftscape.length - 1)
+          ? remainingSoftSF - (sfPerType * (detectedSoftscape.length - 1))
+          : sfPerType;
+        matchedItems.push({ id, name: item.name, qty, unit: 'SF', cat: item.cat, unitCost: item.unitCost });
+        enrichments.push(`${qty.toLocaleString()} SF ${item.name}`);
+      });
+    } else if (remainingSoftSF > 0) {
+      // Default softscape: topsoil amendment as the base layer for all planting
+      const topo = this.getItem('topsoil-amendment');
+      if (topo) {
+        matchedItems.push({ id: 'topsoil-amendment', name: topo.name, qty: remainingSoftSF, unit: 'SF', cat: 'Planting', unitCost: topo.unitCost });
+        enrichments.push(`${remainingSoftSF.toLocaleString()} SF ${topo.name}`);
+      }
+    }
+
+    // ── STEP 8: Living wall — additive, explicit-only, priced against real wall SF ──
+    if (livingWallRequested && wallSF > 0) {
+      const lw = this.getItem('living-wall');
+      if (lw) {
+        matchedItems.push({ id: 'living-wall', name: lw.name, qty: wallSF, unit: 'SF', cat: 'Planting', unitCost: 175 });
+        enrichments.push(`${wallSF.toLocaleString()} SF ${lw.name}`);
+      }
+    }
+
+    // ── STEP 9: Count-based items (trees, benches, shrubs, etc.) ──
+    // These scale against softSF (the planting zone), not total site area
+    const COUNT_SCALE = {
+      'canopy-tree':      { perSF: 1200, min: 1, max: 20 },
+      'understory-tree':  { perSF:  600, min: 1, max: 15 },
+      'native-shrub':     { perSF:   60, min: 5, max: 100 },
+      'ornamental-grass': { perSF:   35, min: 8, max: 200 },
+      'native-fern':      { perSF:   60, min: 5, max: 80  },
+      'groundcover':      { perSF:  500, min: 2, max: 30  }, // flats
+      'bench':            { perSF:  600, min: 2, max: 20  },
+      'picnic-table':     { perSF: 2000, min: 1, max: 8   },
+      'trash-receptacle': { perSF: 3000, min: 1, max: 6   },
+      'path-light':       { perSF:  700, min: 2, max: 16  },
+      'interpretive-sign':{ perSF: 2000, min: 1, max: 6   },
+      'seat-wall':        { perSF:  300, min: 10, max: 80 }, // LF
+      'arbor':            { perSF: 3000, min: 1, max: 3   },
     };
 
-    const matchedItems = [];
-    const enrichments = [];
+    const alreadyAdded = new Set(matchedItems.map(mi => mi.id));
+    const AREA_HANDLED = new Set(['permeable-paver','brick-paver','flagstone','decomposed-granite','timber-boardwalk','wildflower-meadow','topsoil-amendment','living-wall','rain-garden','bioswale']);
 
     this.catalog.forEach(item => {
+      if (alreadyAdded.has(item.id)) return;
+      if (AREA_HANDLED.has(item.id)) return;
+
       const hit = item.keywords.some(kw => lower.includes(kw));
       if (!hit) return;
 
-      // Check if user already specified a number
+      // Parse user-specified quantity ("3 trees", "five benches")
       let userQty = null;
       for (const kw of item.keywords) {
         const kwIdx = lower.indexOf(kw);
@@ -309,45 +460,33 @@ const COST_MODULE = {
       }
 
       let qty;
-      const scale = SCALE[item.id];
+      const scale = COUNT_SCALE[item.id];
       if (userQty && userQty > 0) {
         qty = Math.min(userQty, (item.maxQty || 100) * 2);
       } else if (scale) {
-        if (scale.areaMode) {
-          qty = Math.round(siteAreaSF * scale.perSF);
-        } else {
-          qty = Math.round(siteAreaSF / scale.perSF);
-        }
-        qty = Math.max(scale.min, Math.min(qty, scale.max));
+        qty = Math.max(scale.min, Math.min(Math.round(softSF / scale.perSF), scale.max));
       } else {
         qty = item.defaultQty;
       }
 
       matchedItems.push({ id: item.id, name: item.name, qty, unit: item.unit, cat: item.cat, unitCost: item.unitCost });
-      enrichments.push(`${qty} ${item.name}`);
+      enrichments.push(`${qty} ${item.unit === 'SF' ? qty.toLocaleString() + ' SF' : ''} ${item.name}`.trim());
     });
 
-    // Build enriched prompt — append quantities to original
-    let enrichedPrompt = userPrompt;
-    if (enrichments.length > 0) {
-      enrichedPrompt = userPrompt + ' [QUANTITIES: ' + enrichments.join(', ') + ']';
-    }
+    // ── Build enriched prompt ──
+    const enrichedPrompt = enrichments.length > 0
+      ? `${userPrompt} [QUANTITIES: ${enrichments.join(', ')}]`
+      : userPrompt;
 
-    // Build user-facing summary
+    // ── Build user-facing summary ──
     const summary = matchedItems.length > 0
-      ? matchedItems.map(m => {
-          let icon = '🎨';
-          if (m.cat === 'Planting') icon = '🌿';
-          else if (m.cat === 'Hardscape') icon = '🏛️';
-          else if (m.cat === 'Stormwater') icon = '💧';
-          else if (m.cat === 'Structures') icon = '🪑';
-          else if (m.cat === 'Technology') icon = '⚡';
-          else if (m.cat === 'Lighting') icon = '💡';
-          return `${icon} ${m.qty} ${m.unit === 'SF' ? m.qty.toLocaleString() + ' SF' : ''} ${m.name}`.replace(/  +/g, ' ').trim();
+      ? matchedItems.map(mi => {
+          const icon = mi.cat === 'Planting' ? '🌿' : mi.cat === 'Hardscape' ? '🏛️' : mi.cat === 'Stormwater' ? '💧' : mi.cat === 'Structures' ? '🪑' : mi.cat === 'Technology' ? '⚡' : '🎨';
+          return `${icon} ${mi.qty.toLocaleString()} ${mi.unit} — ${mi.name}`;
         }).join('\n')
       : null;
 
-    return { enrichedPrompt, matchedItems, summary, siteAreaSF };
+    return { enrichedPrompt, matchedItems, summary, siteAreaSF: totalSF, hardSF, softSF, wallSF };
   },
 
   formatCurrency(n) {
