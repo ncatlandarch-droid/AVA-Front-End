@@ -76,10 +76,92 @@ const COST_MODULE = {
     // ── SIGNAGE & ART ──
     { id: 'interpretive-sign', name: 'Interpretive Signage Panel', cat: 'Structures', unit: 'EA', unitCost: 2800, keywords: ['sign', 'signage', 'wayfinding', 'interpretive', 'informational', 'directory'], defaultQty: 1, maxQty: 6, minQty: 1, note: 'Powder-coated steel frame, UV-resistant panel, concrete footing' },
     { id: 'art-sculpture', name: 'Corten Steel Art Sculpture', cat: 'Structures', unit: 'EA', unitCost: 12000, keywords: ['sculpture', 'art sculpture', 'art installation', 'corten', 'weathering steel', 'public art', 'art piece', 'sculptural'], defaultQty: 1, maxQty: 3, minQty: 1, strictOnly: true, note: '6-8ft weathering Corten steel, concrete base, installation' },
-    { id: 'art-wall', name: 'Interactive Mosaic Art Wall', cat: 'Structures', unit: 'EA', unitCost: 18000, keywords: ['mosaic', 'art wall', 'mural wall', 'mosaic wall', 'interactive wall'], defaultQty: 1, maxQty: 2, minQty: 1, strictOnly: true, note: '8x12ft concrete backing, mosaic tile, LED accent lighting' }
+    { id: 'art-wall', name: 'Interactive Mosaic Art Wall', cat: 'Structures', unit: 'EA', unitCost: 18000, keywords: ['mosaic', 'art wall', 'mural wall', 'mosaic wall', 'interactive wall'], defaultQty: 1, maxQty: 2, minQty: 1, strictOnly: true, note: '8x12ft concrete backing, mosaic tile, LED accent lighting' },
+
+    // ── VISION-CONFIRMED ONLY — only added when Vision AI sees them in the image ──
+    { id: 'tree-grate', name: 'Cast Iron Tree Grate (36")', cat: 'Hardscape', unit: 'EA', unitCost: 850, keywords: ['tree grate', 'tree well', 'grate in paving', 'paving grate'], defaultQty: 1, maxQty: 30, minQty: 1, visionOnly: true, note: 'Cast iron decorative tree grate, 36" diameter, installed flush with paving' },
+    { id: 'trellis-climber', name: 'Cable Trellis + Native Climbers', cat: 'Planting', unit: 'SF', unitCost: 18, keywords: ['trellis', 'cable trellis', 'climbing plant', 'climbing vine', 'wall vine', 'wall climber'], defaultQty: 120, maxQty: 2000, minQty: 40, visionOnly: true, note: 'Stainless cable trellis system + native climbing plants (Virginia Creeper, Trumpet Vine), installed' },
+    { id: 'container-planting', name: 'Commercial Planter with Planting', cat: 'Structures', unit: 'EA', unitCost: 650, keywords: ['container', 'large planter', 'movable planter', 'planting container', 'pot'], defaultQty: 2, maxQty: 20, minQty: 1, visionOnly: true, note: 'Large commercial-grade fiberglass planter + perennial/seasonal planting, installed' },
+    { id: 'rain-garden-planting', name: 'Bioretention Native Plant Installation', cat: 'Planting', unit: 'SF', unitCost: 12, keywords: ['rain garden plant', 'bioretention plant', 'basin plant', 'swale plant'], defaultQty: 200, maxQty: 2000, minQty: 50, visionOnly: true, note: 'Native plugs in bioretention cells — Juncus, Carex, Joe-Pye Weed, Swamp Milkweed' }
   ],
 
   WORD_NUMBERS: { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, dozen: 12 },
+
+  // ── SPECIES PRICE LOOKUP TABLE ────────────────────────────────────────────
+  // Maps common species name fragments → real nursery installed prices
+  // Used by Vision AI response parser to price species-specifically
+  SPECIES_PRICES: {
+    // ── Canopy Trees (B&B, planting pit, stake, 1-yr warranty) ──
+    'eastern redbud':        { cat: 'Planting', unit: 'EA', unitCost: 650,  name: 'Eastern Redbud, Cercis canadensis (3" cal B&B)' },
+    'redbud':                { cat: 'Planting', unit: 'EA', unitCost: 650,  name: 'Eastern Redbud, Cercis canadensis (3" cal B&B)' },
+    'willow oak':            { cat: 'Planting', unit: 'EA', unitCost: 875,  name: 'Willow Oak, Quercus phellos (3" cal B&B)' },
+    'red oak':               { cat: 'Planting', unit: 'EA', unitCost: 900,  name: 'Red Oak, Quercus rubra (3" cal B&B)' },
+    'red maple':             { cat: 'Planting', unit: 'EA', unitCost: 750,  name: 'Red Maple, Acer rubrum (3" cal B&B)' },
+    'sweetgum':              { cat: 'Planting', unit: 'EA', unitCost: 700,  name: 'American Sweetgum, Liquidambar styraciflua (3" cal B&B)' },
+    'loblolly pine':         { cat: 'Planting', unit: 'EA', unitCost: 550,  name: 'Loblolly Pine, Pinus taeda (6-8ft, B&B)' },
+    'bald cypress':          { cat: 'Planting', unit: 'EA', unitCost: 825,  name: 'Bald Cypress, Taxodium distichum (3" cal B&B)' },
+    'canopy tree':           { cat: 'Planting', unit: 'EA', unitCost: 950,  name: 'Specimen Canopy Tree (3-4" cal B&B)' },
+    'shade tree':            { cat: 'Planting', unit: 'EA', unitCost: 950,  name: 'Specimen Shade Tree (3-4" cal B&B)' },
+
+    // ── Understory Trees (B&B, planting pit) ──
+    'flowering dogwood':     { cat: 'Planting', unit: 'EA', unitCost: 375,  name: 'Flowering Dogwood, Cornus florida (6-8ft B&B)' },
+    'dogwood':               { cat: 'Planting', unit: 'EA', unitCost: 375,  name: 'Flowering Dogwood, Cornus florida (6-8ft B&B)' },
+    'serviceberry':          { cat: 'Planting', unit: 'EA', unitCost: 350,  name: 'Serviceberry, Amelanchier canadensis (6-8ft)' },
+    'fringe tree':           { cat: 'Planting', unit: 'EA', unitCost: 450,  name: 'Fringe Tree, Chionanthus virginicus (6-8ft)' },
+    'chionanthus':           { cat: 'Planting', unit: 'EA', unitCost: 450,  name: 'Fringe Tree, Chionanthus virginicus (6-8ft)' },
+    'witch hazel':           { cat: 'Planting', unit: 'EA', unitCost: 320,  name: 'Witch Hazel, Hamamelis virginiana (5-6ft)' },
+    'spicebush':             { cat: 'Planting', unit: 'EA', unitCost: 280,  name: 'Spicebush, Lindera benzoin (4-5ft)' },
+    'understory tree':       { cat: 'Planting', unit: 'EA', unitCost: 400,  name: 'Understory Tree (6-8ft B&B)' },
+
+    // ── Native Shrubs (5-gal container, installed) ──
+    'inkberry':              { cat: 'Planting', unit: 'EA', unitCost: 32,   name: 'Inkberry, Ilex glabra (5-gal)' },
+    'beautyberry':           { cat: 'Planting', unit: 'EA', unitCost: 28,   name: 'Beautyberry, Callicarpa americana (5-gal)' },
+    'wax myrtle':            { cat: 'Planting', unit: 'EA', unitCost: 35,   name: 'Wax Myrtle, Morella cerifera (5-gal)' },
+    'sweetspire':            { cat: 'Planting', unit: 'EA', unitCost: 32,   name: 'Virginia Sweetspire, Itea virginica (5-gal)' },
+    'itea':                  { cat: 'Planting', unit: 'EA', unitCost: 32,   name: 'Virginia Sweetspire, Itea virginica (5-gal)' },
+    'native hydrangea':      { cat: 'Planting', unit: 'EA', unitCost: 38,   name: "Smooth Hydrangea, Hydrangea arborescens 'Annabelle' (5-gal)" },
+    'buttonbush':            { cat: 'Planting', unit: 'EA', unitCost: 30,   name: 'Buttonbush, Cephalanthus occidentalis (5-gal)' },
+    'native shrub':          { cat: 'Planting', unit: 'EA', unitCost: 60,   name: 'Native Shrub (5-gal, installed)' },
+    'shrub':                 { cat: 'Planting', unit: 'EA', unitCost: 60,   name: 'Native Shrub (5-gal, installed)' },
+
+    // ── Perennials & Rain Garden Plants (1-gal plug, installed) ──
+    'joe-pye weed':          { cat: 'Planting', unit: 'EA', unitCost: 12,   name: 'Joe-Pye Weed, Eutrochium purpureum (1-gal)' },
+    'joe pye':               { cat: 'Planting', unit: 'EA', unitCost: 12,   name: 'Joe-Pye Weed, Eutrochium purpureum (1-gal)' },
+    'swamp milkweed':        { cat: 'Planting', unit: 'EA', unitCost: 10,   name: 'Swamp Milkweed, Asclepias incarnata (1-gal)' },
+    'milkweed':              { cat: 'Planting', unit: 'EA', unitCost: 10,   name: 'Milkweed, Asclepias spp. (1-gal)' },
+    'soft rush':             { cat: 'Planting', unit: 'EA', unitCost: 11,   name: 'Soft Rush, Juncus effusus (1-gal)' },
+    'juncus':                { cat: 'Planting', unit: 'EA', unitCost: 11,   name: 'Soft Rush, Juncus effusus (1-gal)' },
+    'carex':                 { cat: 'Planting', unit: 'EA', unitCost: 8,    name: 'Carex Sedge, Carex spp. (1-gal)' },
+    'sedge':                 { cat: 'Planting', unit: 'EA', unitCost: 8,    name: 'Native Sedge, Carex spp. (1-gal)' },
+    'coneflower':            { cat: 'Planting', unit: 'EA', unitCost: 10,   name: 'Purple Coneflower, Echinacea purpurea (1-gal)' },
+    'echinacea':             { cat: 'Planting', unit: 'EA', unitCost: 10,   name: 'Purple Coneflower, Echinacea purpurea (1-gal)' },
+    'black-eyed susan':      { cat: 'Planting', unit: 'EA', unitCost: 9,    name: 'Black-Eyed Susan, Rudbeckia hirta (1-gal)' },
+    'rudbeckia':             { cat: 'Planting', unit: 'EA', unitCost: 9,    name: 'Black-Eyed Susan, Rudbeckia hirta (1-gal)' },
+    'goldenrod':             { cat: 'Planting', unit: 'EA', unitCost: 9,    name: 'Goldenrod, Solidago spp. (1-gal)' },
+    'solidago':              { cat: 'Planting', unit: 'EA', unitCost: 9,    name: 'Goldenrod, Solidago spp. (1-gal)' },
+    'little bluestem':       { cat: 'Planting', unit: 'EA', unitCost: 12,   name: 'Little Bluestem, Schizachyrium scoparium (1-gal)' },
+    'switchgrass':           { cat: 'Planting', unit: 'EA', unitCost: 12,   name: 'Switchgrass, Panicum virgatum (1-gal)' },
+    'panicum':               { cat: 'Planting', unit: 'EA', unitCost: 12,   name: 'Switchgrass, Panicum virgatum (1-gal)' },
+    'river oats':            { cat: 'Planting', unit: 'EA', unitCost: 11,   name: 'River Oats, Chasmanthium latifolium (1-gal)' },
+    'chasmanthium':          { cat: 'Planting', unit: 'EA', unitCost: 11,   name: 'River Oats, Chasmanthium latifolium (1-gal)' },
+    'christmas fern':        { cat: 'Planting', unit: 'EA', unitCost: 22,   name: 'Christmas Fern, Polystichum acrostichoides (1-gal)' },
+    'maidenhair fern':       { cat: 'Planting', unit: 'EA', unitCost: 24,   name: 'Maidenhair Fern, Adiantum pedatum (1-gal)' },
+    'cinnamon fern':         { cat: 'Planting', unit: 'EA', unitCost: 22,   name: 'Cinnamon Fern, Osmundastrum cinnamomeum (1-gal)' },
+    'fern':                  { cat: 'Planting', unit: 'EA', unitCost: 22,   name: 'Native Fern (1-gal)' },
+    'native grass':          { cat: 'Planting', unit: 'EA', unitCost: 12,   name: 'Native Ornamental Grass (1-gal)' },
+    'ornamental grass':      { cat: 'Planting', unit: 'EA', unitCost: 12,   name: 'Ornamental Grass (1-gal)' },
+    'perennial':             { cat: 'Planting', unit: 'EA', unitCost: 11,   name: 'Native Perennial (1-gal)' },
+  },
+
+  // Extract species names mentioned in prompts — returns array of matched SPECIES_PRICES keys
+  _extractSpeciesFromPrompts(prompts) {
+    const text = (Array.isArray(prompts) ? prompts : [prompts]).join(' ').toLowerCase();
+    const found = [];
+    for (const species of Object.keys(this.SPECIES_PRICES)) {
+      if (text.includes(species) && !found.includes(species)) found.push(species);
+    }
+    return found;
+  },
 
   // Parse prompt text with strict precision
   calculate(prompts, siteId) {
@@ -511,12 +593,184 @@ const COST_MODULE = {
     return rows.join('\n');
   },
 
-  // Analyze image wrapper — uses prompt-based calculate() from design context
+  // ── GEMINI VISION COST ANALYSIS ──────────────────────────────────────────
+  // Sends the actual generated image to Gemini Vision with a species-targeted
+  // prompt, parses plant counts, prices by species, and merges with surface math.
   async analyzeImage(base64, siteId, ctx) {
-    // Use prompt-based calculation from cumulative design prompts
     const prompts = ctx?.prompts || [];
-    if (!prompts.length) return null;
-    return this.calculate(prompts, siteId);
+    const siteConfigs = (typeof window !== 'undefined' && window.SITE_CONFIGS) ? window.SITE_CONFIGS : null;
+    const config = siteConfigs ? siteConfigs[siteId] : null;
+    const m = config?.metrics || {};
+    const siteName = config?.name || siteId;
+
+    // Start with surface-conservation text estimate as the base
+    const baseEst = prompts.length > 0 ? this.calculate(prompts, siteId) : null;
+
+    // Extract species the user requested — gives Vision AI a checklist
+    const speciesRequested = this._extractSpeciesFromPrompts(prompts);
+    const speciesHint = speciesRequested.length > 0
+      ? `The design requested these species: ${speciesRequested.join(', ')}.`
+      : 'The design uses native Piedmont plants.';
+
+    // Build the Vision prompt — targeted, not generic
+    const visionPrompt = `You are a licensed landscape architect analyzing a computer-generated design rendering for ${siteName} at NC A&T State University.
+
+${speciesHint}
+
+Count every visible plant element in this image carefully. Return ONLY a valid JSON object with no markdown or extra text:
+
+{
+  "trees": [
+    {"species": "species name or 'canopy tree' if unknown", "count": N}
+  ],
+  "shrubs": [
+    {"species": "species name or 'native shrub' if unknown", "count": N}
+  ],
+  "grasses_and_perennials": [
+    {"species": "species name or 'ornamental grass' if unknown", "count": N}
+  ],
+  "groundcover_flats": N,
+  "special_elements": {
+    "tree_grate_in_paving": N,
+    "climbing_trellis_on_wall": N,
+    "container_planting": N,
+    "rain_garden_basin_planted": true
+  }
+}
+
+Rules:
+- Count only what is clearly visible. Do not guess elements not shown.
+- If you see pink flowering small trees, call them "eastern redbud".
+- If you see white flowering trees, call them "flowering dogwood".
+- For special_elements: tree_grate_in_paving = number of tree openings cut into paving; climbing_trellis_on_wall = number of wall trellis panels (not living wall); container_planting = number of large movable planters; rain_garden_basin_planted = true only if basin depressions contain plant material.
+- groundcover_flats = estimated number of 18-count flats of low groundcover (not grass).`;
+
+    try {
+      const payload = {
+        contents: [{
+          parts: [
+            { inlineData: { mimeType: 'image/jpeg', data: base64 } },
+            { text: visionPrompt }
+          ]
+        }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 1024 }
+      };
+
+      const resp = await fetch('/.netlify/functions/gemini-proxy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'gemini-2.5-flash', payload })
+      });
+
+      if (!resp.ok) throw new Error(`Vision proxy ${resp.status}`);
+      const data = await resp.json();
+
+      // Extract text from Gemini response
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!rawText) throw new Error('Empty Vision response');
+
+      // Parse JSON — strip markdown fences if present
+      const jsonStr = rawText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      const vision = JSON.parse(jsonStr);
+
+      // ── Build items from Vision response ──
+      const items = [];
+      const seenSpecies = new Set();
+
+      // Helper: resolve species name → price entry
+      const resolveSpecies = (speciesName) => {
+        const lower = (speciesName || '').toLowerCase().trim();
+        // Try exact match first, then partial
+        if (this.SPECIES_PRICES[lower]) return this.SPECIES_PRICES[lower];
+        for (const [key, val] of Object.entries(this.SPECIES_PRICES)) {
+          if (lower.includes(key) || key.includes(lower)) return val;
+        }
+        return null;
+      };
+
+      // Process trees
+      (vision.trees || []).forEach(t => {
+        if (!t.count || t.count < 1) return;
+        const price = resolveSpecies(t.species) || this.SPECIES_PRICES['canopy tree'];
+        const key = `tree_${t.species}`;
+        if (seenSpecies.has(key)) return;
+        seenSpecies.add(key);
+        items.push({ id: 'vision-tree', category: price.cat, name: price.name, qty: t.count, unit: 'EA', unitCost: price.unitCost, total: t.count * price.unitCost, note: 'Vision AI count — confirmed in rendered image' });
+      });
+
+      // Process shrubs
+      (vision.shrubs || []).forEach(s => {
+        if (!s.count || s.count < 1) return;
+        const price = resolveSpecies(s.species) || this.SPECIES_PRICES['native shrub'];
+        const key = `shrub_${s.species}`;
+        if (seenSpecies.has(key)) return;
+        seenSpecies.add(key);
+        items.push({ id: 'vision-shrub', category: price.cat, name: price.name, qty: s.count, unit: 'EA', unitCost: price.unitCost, total: s.count * price.unitCost, note: 'Vision AI count — confirmed in rendered image' });
+      });
+
+      // Process grasses and perennials
+      (vision.grasses_and_perennials || []).forEach(g => {
+        if (!g.count || g.count < 1) return;
+        const price = resolveSpecies(g.species) || this.SPECIES_PRICES['ornamental grass'];
+        const key = `grass_${g.species}`;
+        if (seenSpecies.has(key)) return;
+        seenSpecies.add(key);
+        items.push({ id: 'vision-grass', category: price.cat, name: price.name, qty: g.count, unit: 'EA', unitCost: price.unitCost, total: g.count * price.unitCost, note: 'Vision AI count — confirmed in rendered image' });
+      });
+
+      // Process groundcover flats
+      const gcFlats = parseInt(vision.groundcover_flats) || 0;
+      if (gcFlats > 0) {
+        items.push({ id: 'groundcover', category: 'Planting', name: 'Native Groundcover (Flat of 18)', qty: gcFlats, unit: 'FLAT', unitCost: 95, total: gcFlats * 95, note: 'Vision AI count — confirmed in rendered image' });
+      }
+
+      // Process Vision-confirmed special elements
+      const se = vision.special_elements || {};
+
+      if (se.tree_grate_in_paving > 0) {
+        const tg = this.getItem('tree-grate');
+        if (tg) items.push({ id: 'tree-grate', category: 'Hardscape', name: tg.name, qty: se.tree_grate_in_paving, unit: 'EA', unitCost: 850, total: se.tree_grate_in_paving * 850, note: 'Vision AI — tree grates visible in paving' });
+      }
+      if (se.climbing_trellis_on_wall > 0) {
+        // Estimate 200 SF per trellis panel visible
+        const trellisSF = se.climbing_trellis_on_wall * 200;
+        items.push({ id: 'trellis-climber', category: 'Planting', name: 'Cable Trellis + Native Climbers', qty: trellisSF, unit: 'SF', unitCost: 18, total: trellisSF * 18, note: 'Vision AI — trellis visible on wall' });
+      }
+      if (se.container_planting > 0) {
+        const cp = this.getItem('container-planting');
+        if (cp) items.push({ id: 'container-planting', category: 'Structures', name: cp.name, qty: se.container_planting, unit: 'EA', unitCost: 650, total: se.container_planting * 650, note: 'Vision AI — containers visible in design' });
+      }
+      if (se.rain_garden_basin_planted) {
+        // Add planting cost for bioretention cells based on softscape area
+        const rgPlantSF = Math.min(m.existingSoftscapeSF || 1000, 800);
+        items.push({ id: 'rain-garden-planting', category: 'Planting', name: 'Bioretention Native Plant Installation', qty: rgPlantSF, unit: 'SF', unitCost: 12, total: rgPlantSF * 12, note: 'Vision AI — rain garden basins contain plant material' });
+      }
+
+      // Merge: if base estimate has area-based items (hardscape, soil amendment),
+      // keep them. Add Vision plant counts on top.
+      if (baseEst) {
+        const areaItems = baseEst.items.filter(i =>
+          ['Hardscape', 'Stormwater', 'Site Prep'].includes(i.category) ||
+          ['topsoil-amendment', 'wildflower-meadow'].includes(i.id)
+        );
+        // Don't double-count: remove generic planting items that Vision now covers specifically
+        const genericPlantIds = new Set(['canopy-tree', 'understory-tree', 'native-shrub', 'ornamental-grass', 'native-fern', 'groundcover']);
+        const visionHasPlants = items.some(i => ['vision-tree','vision-shrub','vision-grass'].includes(i.id));
+        areaItems.forEach(ai => {
+          if (visionHasPlants && genericPlantIds.has(ai.id)) return; // skip generic if Vision provided specifics
+          items.unshift({ ...ai }); // prepend area items
+        });
+      }
+
+      console.log(`[AVA Vision] ✅ ${items.length} line items | Species: ${[...seenSpecies].join(', ')}`);
+      return this._buildFullTakeoff(items, siteId, m.totalArea || 15000);
+
+    } catch (e) {
+      console.warn('[AVA Vision] Image analysis failed, falling back to prompt-based:', e.message);
+      // Graceful fallback — prompt-based is still better than nothing
+      if (prompts.length > 0) return this.calculate(prompts, siteId);
+      return null;
+    }
   }
 };
 
