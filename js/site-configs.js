@@ -156,10 +156,27 @@ const SITE_CONFIGS = {
     },
     projectGoals: {
       focus: 'engineering-ecology-showcase',
-      avoid: [],
+      avoid: ['decorative water features', 'reflecting pools', 'fountains', 'water channels'],
       prioritize: ['Patrick Blanc living walls', 'rain gardens at downspouts', 'parametric overhead structures', 'engineering heritage', 'permaculture guilds', 'parking lot screening'],
       character: 'Patrick Blanc-inspired — engineering meets ecology. The crown jewel where dramatic living walls celebrate the #1 producer of Black engineers.'
     },
+    suggestedPrompts: [
+      {
+        label: '🌿 Make it green',
+        title: 'Casual — good starting point',
+        prompt: 'Add shade trees, native plants, and comfortable seating so students can relax and study outside between classes'
+      },
+      {
+        label: '💧 Sustainable design',
+        title: 'Sustainability-focused',
+        prompt: 'Add permeable pavers, native Piedmont plantings, rain gardens at the building downspouts, and shaded seating areas with Eastern Redbud trees for fall color'
+      },
+      {
+        label: '⚡ Full engineering lab',
+        title: 'Context-aware — based on what this building actually is and who uses it',
+        prompt: 'Design the Inspiration Courtyard as a living engineering laboratory. Center the design on The Bent monument with three Eastern Redbud trees in a south-facing arc for afternoon shade. Replace all concrete with permeable brick pavers reducing runoff by 90%. Install two bioretention rain gardens at Monroe Hall and McNair Hall downspouts planted with Juncus effusus, Carex, Swamp Milkweed, and Joe-Pye Weed. Add south-facing stone seat walls creating a sheltered outdoor classroom alcove. Include an IoT environmental sensor kiosk streaming soil moisture and stormwater data live to engineering classrooms. Decompact the existing oak root zone with AirSpade treatment. Add solar-powered LED pathway lighting integrated into the existing blue canopy structure. Native shrubs of Inkberry, Wax Myrtle, and Virginia Sweetspire along building bases.'
+      }
+    ],
     sections: [
       { id: 1, name: 'Site Context', maxPts: 14, assumed: true, assumedPts: 14, keywords: [] },
       { id: 2, name: 'Pre-Design', maxPts: 4, assumed: true, assumedPts: 4, keywords: [] },

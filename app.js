@@ -328,6 +328,24 @@ function openDesignSheet(siteId) {
   chat.innerHTML = '';
   addChatMessage('ava', `Welcome to ${config.name}! ${config.history.summary} Tell me what you'd like to design, or click ✨ Auto-Design.`, true);
 
+  // ── Smart Prompts Bar — render site-specific starter chips ──
+  const bar   = document.getElementById('smartPromptsBar');
+  const chips = document.getElementById('smartPromptsChips');
+  if (bar && chips) {
+    const prompts = config.suggestedPrompts || [];
+    if (prompts.length > 0) {
+      chips.innerHTML = prompts.map((p, i) => `
+        <button class="smart-prompt-chip ${i === prompts.length - 1 ? 'chip-expert' : ''}"
+          title="${p.title}"
+          onclick="useSmartPrompt(${i})">
+          ${p.label}
+        </button>`).join('');
+      bar.style.display = 'flex';
+    } else {
+      bar.style.display = 'none';
+    }
+  }
+
   // Initialize SVG design canvas for parcel sites
   if (siteId.startsWith('parcel_') && config.imageBounds && window.DESIGN_CANVAS) {
     DESIGN_CANVAS.init('beforeAfterView', config.imageBounds);
@@ -356,6 +374,21 @@ function openDesignSheet(siteId) {
       }
     }).catch(() => {});
   }
+}
+
+// ── Smart Prompts — fills input with site-specific starter prompt ──
+function useSmartPrompt(index) {
+  const config = SITE_CONFIGS[state.activeSite];
+  const p = config?.suggestedPrompts?.[index];
+  if (!p) return;
+  const input = document.getElementById('promptInput');
+  if (input) {
+    input.value = p.prompt;
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+  const bar = document.getElementById('smartPromptsBar');
+  if (bar) bar.style.display = 'none';
 }
 
 function renderParcelOverlay(config) {

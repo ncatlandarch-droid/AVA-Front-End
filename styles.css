@@ -425,6 +425,75 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
 .ava-auto-design-btn:active { transform: translateY(0); }
 .ava-auto-design-btn .material-symbols-outlined { font-size: 20px; }
 
+/* ===== SMART PROMPTS BAR ===== */
+.smart-prompts-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(253,185,39,0.2);
+  border-radius: 10px;
+  flex-wrap: wrap;
+  animation: fadeInUp 0.3s ease;
+}
+.smart-prompts-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(253,185,39,0.8);
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.smart-prompts-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.smart-prompt-chip {
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(255,255,255,0.18);
+  background: rgba(255,255,255,0.07);
+  color: rgba(255,255,255,0.85);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+.smart-prompt-chip:hover {
+  background: rgba(255,255,255,0.15);
+  border-color: rgba(255,255,255,0.35);
+  color: #fff;
+  transform: translateY(-1px);
+}
+.smart-prompt-chip.chip-expert {
+  border-color: rgba(253,185,39,0.5);
+  background: rgba(253,185,39,0.08);
+  color: rgba(253,185,39,0.95);
+}
+.smart-prompt-chip.chip-expert:hover {
+  background: rgba(253,185,39,0.18);
+  border-color: var(--ava-gold);
+  color: var(--ava-gold);
+}
+.smart-prompts-dismiss {
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.3);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 2px 4px;
+  line-height: 1;
+  margin-left: auto;
+  transition: color 0.15s;
+}
+.smart-prompts-dismiss:hover { color: rgba(255,255,255,0.7); }
+
 /* ===== CANVAS COLUMN ===== */
 .studio-mode-bar {
   display: flex;
