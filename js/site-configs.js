@@ -12,10 +12,27 @@ const SITE_CONFIGS = {
     history: { title: 'The Story of Holland Bowl', summary: 'Known as "The Yard," the Holland Bowl is a dramatic 1.5-acre concave landscape between Carver Hall and Sockwell Hall.' },
     projectGoals: {
       focus: 'campus-stormwater-landscape',
-      avoid: [],
+      avoid: ['decorative water features', 'reflecting pools', 'fountains', 'open water channels'],
       prioritize: ['stormwater management', 'native Piedmont canopy', 'campus gathering', 'bold geometric forms', 'institutional pride'],
       character: 'Bold, dramatic, institutional pride — a world-class sustainable campus landscape.'
     },
+    suggestedPrompts: [
+      {
+        label: '🪑 Make The Yard better',
+        title: 'Casual — good starting point for students who just want a nicer outdoor space',
+        prompt: 'Make The Yard more comfortable and inviting with shade trees, seating areas to hang out and study, and better pathways around the bowl'
+      },
+      {
+        label: '🌿 Native plantings + bioretention',
+        title: 'Sustainability-focused — tackles the biggest scoring gaps',
+        prompt: 'Add terraced native plant beds along the bowl slopes with Little Bluestem and Black-eyed Susan, a bioretention meadow at the lowest center point to capture the stormwater that pools there naturally, Willow Oak shade trees ringing the perimeter, and an accessible gravel loop path connecting all sides of the bowl'
+      },
+      {
+        label: '🏟️ Full campus living room',
+        title: 'Context-aware — designed around what The Yard actually is: an 18-foot bowl with a steam vent problem, a 2/28 materials score, and 300 students walking through it every day',
+        prompt: 'Redesign Holland Bowl as NC A&T\'s premier outdoor campus gathering space. Terrace the north and south bowl slopes with three levels of reclaimed brick seat walls forming a natural amphitheater holding 300 students for events, performances, and daily campus life. Plant a ring of 8 Willow Oaks on 30-foot centers along the rim — providing 60% canopy cover by year 10 and critical summer heat relief. At the bowl center install a 2,000 SF bioretention meadow planted with Little Bluestem, Switchgrass, Black-eyed Susan, and Joe-Pye Weed — treating the stormwater that already naturally collects in the concave basin. In the northern quadrant where the subterranean steam vent prevents turf growth, install heat-tolerant Miscanthus and Muhlenbergia grasses around a Corten steel interpretive art installation that celebrates the hidden campus steam infrastructure — turning the biggest liability into the most memorable campus landmark. Add an ADA-accessible decomposed granite loop path around the full bowl perimeter for daily use and evening safety with solar-powered path lighting. Install five interpretive signage stations explaining the SITES v2 digital twin research process — making the LA program\'s research visible to every student who walks through.'
+      }
+    ],
     sections: [
       { id: 1, name: 'Site Context', maxPts: 14, assumed: true, assumedPts: 14, keywords: [] },
       { id: 2, name: 'Pre-Design', maxPts: 4, assumed: true, assumedPts: 4, keywords: [] },
