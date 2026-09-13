@@ -579,6 +579,10 @@ async function handleDesign(override) {
   if (!prompt) return;
   if (!override) input.value = '';
 
+  // Hide smart prompts once user submits — they don't need starter hints anymore
+  const spBar = document.getElementById('smartPromptsBar');
+  if (spBar) spBar.style.display = 'none';
+
   addChatMessage('user', escapeHTML(prompt));
 
   // Detect if user prompt is a Q&A question / help request instead of a design command
