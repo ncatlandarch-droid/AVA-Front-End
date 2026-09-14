@@ -334,12 +334,25 @@ function openDesignSheet(siteId) {
   if (bar && chips) {
     const prompts = config.suggestedPrompts || [];
     if (prompts.length > 0) {
-      chips.innerHTML = prompts.map((p, i) => `
-        <button class="smart-prompt-chip ${i === prompts.length - 1 ? 'chip-expert' : ''}"
-          title="${p.title}"
-          onclick="useSmartPrompt(${i})">
-          ${p.label}
-        </button>`).join('');
+      // SVG icon paths — custom, render cleanly on all OS (no emoji)
+      const CHIP_ICONS = [
+        // Leaf — casual/simple
+        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
+        // Droplet — sustainable/water
+        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`,
+        // Bolt — expert/full design
+        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`
+      ];
+      chips.innerHTML = prompts.map((p, i) => {
+        const isExpert = i === prompts.length - 1;
+        const iconIdx  = isExpert ? 2 : Math.min(i, 1);
+        const icon     = CHIP_ICONS[iconIdx];
+        // Strip emoji from label text — keep only readable words
+        const cleanLabel = p.label.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27FF}\u{2B00}-\u{2BFF}]/gu, '').trim();
+        return `<button class="smart-prompt-chip ${isExpert ? 'chip-expert' : ''}" title="${p.title}" onclick="useSmartPrompt(${i})">
+          <span class="chip-icon">${icon}</span><span class="chip-text">${cleanLabel}</span>
+        </button>`;
+      }).join('');
       bar.style.display = 'flex';
     } else {
       bar.style.display = 'none';

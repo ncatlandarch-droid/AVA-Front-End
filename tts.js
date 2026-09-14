@@ -68,13 +68,24 @@ window.AVA_TTS = (() => {
 
       onSpeakStart: () => {
         document.querySelectorAll('.ava-avatar-wrapper').forEach(el => el.classList.add('speaking'));
+        const vt = document.getElementById('avaVoiceToggle');
+        if (vt && !vt.classList.contains('muted')) vt.classList.add('speaking');
       },
 
       onSpeakEnd: () => {
         document.querySelectorAll('.ava-avatar-wrapper').forEach(el => el.classList.remove('speaking'));
+        const vt = document.getElementById('avaVoiceToggle');
+        if (vt) vt.classList.remove('speaking');
       },
 
       onMuteChanged: (muted) => {
+        const vt = document.getElementById('avaVoiceToggle');
+        if (vt) {
+          vt.classList.toggle('muted', muted);
+          vt.classList.remove('speaking'); // stop waveform immediately on mute
+          vt.title = muted ? 'AVA Voice OFF — click to unmute' : 'AVA Voice ON — click to mute';
+        }
+        // Legacy badge support (no-op if no .ava-voice-badge elements present)
         document.querySelectorAll('.ava-voice-badge').forEach(el => {
           el.textContent = muted ? '🔇' : '🔊';
         });
@@ -82,10 +93,9 @@ window.AVA_TTS = (() => {
       }
     });
 
-    // Set initial badge state
-    document.querySelectorAll('.ava-voice-badge').forEach(el => {
-      el.textContent = _engine.isMuted() ? '🔇' : '🔊';
-    });
+    // Set initial voice toggle state
+    const vt = document.getElementById('avaVoiceToggle');
+    if (vt && _engine.isMuted()) vt.classList.add('muted');
 
     console.log('[AVA TTS] Initialized via ThinkAvatarTTS v1.1 (Leda voice, server proxy)');
   }
