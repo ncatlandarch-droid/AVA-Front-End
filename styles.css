@@ -460,11 +460,11 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
   align-items: center;
   gap: 7px;
   width: 100%;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.25);
-  background: rgba(255,255,255,0.13);
-  color: #fff;
+  border: 1px solid rgba(255,255,255,0.4);
+  background: rgba(255,255,255,0.22);
+  color: #ffffff;
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -490,13 +490,13 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
   text-overflow: ellipsis;
 }
 .smart-prompt-chip.chip-expert {
-  border-color: rgba(253,185,39,0.6);
-  background: rgba(253,185,39,0.16);
+  border-color: rgba(253,185,39,0.75);
+  background: rgba(253,185,39,0.25);
   color: #FDB927;
   font-weight: 700;
 }
 .smart-prompt-chip.chip-expert:hover {
-  background: rgba(253,185,39,0.26);
+  background: rgba(253,185,39,0.35);
   border-color: #FDB927;
 }
 .smart-prompts-dismiss {
