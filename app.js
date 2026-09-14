@@ -328,44 +328,7 @@ function openDesignSheet(siteId) {
   chat.innerHTML = '';
   addChatMessage('ava', `Welcome to ${config.name}! ${config.history.summary} Tell me what you'd like to design, or click ✨ Auto-Design.`, true);
 
-  // ── Smart Prompts Bar — render site-specific starter chips ──
-  const bar   = document.getElementById('smartPromptsBar');
-  const chips = document.getElementById('smartPromptsChips');
-  if (bar && chips) {
-    const prompts = config.suggestedPrompts || [];
-    if (prompts.length > 0) {
-      // SVG icon paths — custom, render cleanly on all OS (no emoji)
-      const CHIP_ICONS = [
-        // Leaf — casual/simple
-        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
-        // Droplet — sustainable/water
-        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`,
-        // Bolt — expert/full design
-        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`
-      ];
-      chips.innerHTML = prompts.map((p, i) => {
-        const isExpert = i === prompts.length - 1;
-        const iconIdx  = isExpert ? 2 : Math.min(i, 1);
-        const icon     = CHIP_ICONS[iconIdx];
-        // Strip emoji from label text — keep only readable words
-        const cleanLabel = p.label.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27FF}\u{2B00}-\u{2BFF}]/gu, '').trim();
-        const bg     = isExpert ? 'rgba(253,185,39,0.25)' : 'rgba(255,255,255,0.22)';
-        const border = isExpert ? 'rgba(253,185,39,0.75)' : 'rgba(255,255,255,0.4)';
-        const color  = isExpert ? '#FDB927' : '#ffffff';
-        return `<button class="smart-prompt-chip ${isExpert ? 'chip-expert' : ''}"
-          style="display:flex;align-items:center;gap:7px;width:100%;padding:8px 10px;border-radius:8px;border:1px solid ${border};background:${bg};color:${color};font-size:11px;font-weight:600;cursor:pointer;text-align:left;transition:all 0.18s ease;"
-          title="${p.title}" onclick="useSmartPrompt(${i})">
-          <span style="flex-shrink:0;display:flex;align-items:center;opacity:0.9;">${icon}</span>
-          <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${cleanLabel}</span>
-        </button>`;
-      }).join('');
-      bar.style.display = 'flex';
-    } else {
-      bar.style.display = 'none';
-    }
-  }
 
-  // Initialize SVG design canvas for parcel sites
   if (siteId.startsWith('parcel_') && config.imageBounds && window.DESIGN_CANVAS) {
     DESIGN_CANVAS.init('beforeAfterView', config.imageBounds);
   }
@@ -393,21 +356,6 @@ function openDesignSheet(siteId) {
       }
     }).catch(() => {});
   }
-}
-
-// ── Smart Prompts — fills input with site-specific starter prompt ──
-function useSmartPrompt(index) {
-  const config = SITE_CONFIGS[state.activeSite];
-  const p = config?.suggestedPrompts?.[index];
-  if (!p) return;
-  const input = document.getElementById('promptInput');
-  if (input) {
-    input.value = p.prompt;
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-  }
-  const bar = document.getElementById('smartPromptsBar');
-  if (bar) bar.style.display = 'none';
 }
 
 function renderParcelOverlay(config) {
