@@ -349,8 +349,14 @@ function openDesignSheet(siteId) {
         const icon     = CHIP_ICONS[iconIdx];
         // Strip emoji from label text — keep only readable words
         const cleanLabel = p.label.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27FF}\u{2B00}-\u{2BFF}]/gu, '').trim();
-        return `<button class="smart-prompt-chip ${isExpert ? 'chip-expert' : ''}" title="${p.title}" onclick="useSmartPrompt(${i})">
-          <span class="chip-icon">${icon}</span><span class="chip-text">${cleanLabel}</span>
+        const bg     = isExpert ? 'rgba(253,185,39,0.25)' : 'rgba(255,255,255,0.22)';
+        const border = isExpert ? 'rgba(253,185,39,0.75)' : 'rgba(255,255,255,0.4)';
+        const color  = isExpert ? '#FDB927' : '#ffffff';
+        return `<button class="smart-prompt-chip ${isExpert ? 'chip-expert' : ''}"
+          style="display:flex;align-items:center;gap:7px;width:100%;padding:8px 10px;border-radius:8px;border:1px solid ${border};background:${bg};color:${color};font-size:11px;font-weight:600;cursor:pointer;text-align:left;transition:all 0.18s ease;"
+          title="${p.title}" onclick="useSmartPrompt(${i})">
+          <span style="flex-shrink:0;display:flex;align-items:center;opacity:0.9;">${icon}</span>
+          <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${cleanLabel}</span>
         </button>`;
       }).join('');
       bar.style.display = 'flex';
