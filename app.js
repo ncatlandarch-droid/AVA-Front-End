@@ -726,6 +726,13 @@ async function handleDesign(override) {
       generateMission(scores, totalScore);
       generateScoreFeedback(oldScores, scores, totalScore, finalPrompt);
       pushHistory();
+      // ── Ecological Fit Score — runs async, non-blocking ──
+      if (window.ECO_FIT && window.AVA_PLANTS) {
+        const _ecoText = [finalPrompt, result?.text || '', state.cumulativePrompts.join('. ')].join(' ');
+        ECO_FIT.scoreDesign(_ecoText, state.activeSite)
+          .then(ecoResult => { if (ecoResult?.scores?.length > 0) _displayEcoFit(ecoResult); })
+          .catch(err => console.warn('[ECO_FIT] Scoring error:', err.message));
+      }
       // Prompt first-time designers to save to community
       setTimeout(() => showSavePrompt(), 3000);
       const seasonBtn = document.getElementById('btnSeasonal');
@@ -1807,6 +1814,90 @@ function speakAVA(text) {
   }
   AVA_TTS.speak(cleanText);
 }
+// ========== ECOLOGICAL FIT DISPLAY ==========
+function _displayEcoFit(ecoResult) {
+  if (!ecoResult) return;
+  const { profile, scored, flagged, overallScore, sitesBonus } = ecoResult;
+  const config = SITE_CONFIGS[ecoResult.siteId];
+  if (!config) return;
+
+  // Build site context line
+  const soil  = profile.soil;
+  const solar = profile.solar;
+  const clim  = profile.climate;
+  const ctx   = [
+    soil?.drainageClass  ? soil.drainageClass                      : null,
+    soil?.texture        ? soil.texture.toLowerCase()              : null,
+    soil?.phLow          ? `pH ${soil.phLow}`                      : null,
+    clim?.annualPrecipIn ? `${clim.annualPrecipIn}" annual rain`   : null,
+    clim?.hardinessZone  ? `Zone ${clim.hardinessZone}`           : null,
+    solar?.annualGHI     ? `${solar.annualGHI} kWh/m²/day solar`  : null
+  ].filter(Boolean).join(' · ');
+
+  // Badge color per fit level
+  const badgeStyle = (badge) => {
+    if (badge === 'eco-high')     return 'background:rgba(45,138,78,0.25);color:#6ee09a;border:1px solid rgba(45,138,78,0.5);';
+    if (badge === 'eco-moderate') return 'background:rgba(192,122,26,0.25);color:#f0b855;border:1px solid rgba(192,122,26,0.5);';
+    if (badge === 'eco-invasive') return 'background:rgba(176,48,48,0.35);color:#ff9090;border:1px solid rgba(176,48,48,0.6);';
+    return 'background:rgba(176,48,48,0.25);color:#ff9090;border:1px solid rgba(176,48,48,0.5);';
+  };
+  const scoreIcon = (badge) =>
+    badge === 'eco-high'     ? '✅' :
+    badge === 'eco-moderate' ? '⚠️' :
+    badge === 'eco-invasive' ? '🚫' : '❌';
+
+  // Plant rows
+  const allScores = [...(scored || []), ...(flagged || [])];
+  const rows = allScores.map(s => {
+    const scoreLabel = s.badge === 'eco-invasive' ? 'Non-native / Invasive'
+      : `${s.score}/100 — ${s.label}`;
+    const issueHtml = s.issues?.length
+      ? `<div style="font-size:10px;opacity:0.75;margin-top:2px;">${s.issues[0]}</div>` : '';
+    return `<div style="display:flex;align-items:flex-start;gap:8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
+      <span style="font-size:13px;margin-top:1px;">${scoreIcon(s.badge)}</span>
+      <div style="flex:1;">
+        <span style="font-weight:600;color:#fff;font-size:12px;">${escapeHTML(s.commonName)}</span>
+        <span style="margin-left:8px;padding:2px 7px;border-radius:12px;font-size:10px;font-weight:700;${badgeStyle(s.badge)}">${escapeHTML(scoreLabel)}</span>
+        ${issueHtml}
+      </div>
+    </div>`;
+  }).join('');
+
+  // Overall score ring color
+  const ringColor = overallScore >= 80 ? '#6ee09a' : overallScore >= 55 ? '#f0b855' : '#ff9090';
+  const sitesLine = sitesBonus?.points > 0
+    ? `<div style="margin-top:8px;padding:6px 10px;background:rgba(253,185,39,0.12);border:1px solid rgba(253,185,39,0.3);border-radius:8px;font-size:11px;color:#FDB927;">
+        🏆 SITES v2 Vegetation bonus: <strong>+${sitesBonus.points} pts</strong> (${sitesBonus.credits.filter(c => !c.includes('⚠')).join(', ')})
+      </div>` : '';
+  const invasiveWarning = flagged?.length > 0
+    ? `<div style="margin-top:6px;padding:5px 10px;background:rgba(176,48,48,0.2);border:1px solid rgba(176,48,48,0.4);border-radius:8px;font-size:11px;color:#ff9090;">
+        🚫 ${flagged.length} non-native / invasive species detected — penalizes SITES veg-4.3
+      </div>` : '';
+
+  const html = `<div style="padding:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:10px;margin-top:6px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+      <svg width="36" height="36" viewBox="0 0 36 36" style="flex-shrink:0;" aria-hidden="true">
+        <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="3"/>
+        <circle cx="18" cy="18" r="15" fill="none" stroke="${ringColor}" stroke-width="3"
+          stroke-dasharray="${overallScore != null ? Math.round(overallScore * 0.942) : 0} 94.2"
+          stroke-linecap="round" transform="rotate(-90 18 18)"/>
+        <text x="18" y="22" text-anchor="middle" fill="${ringColor}" font-size="9" font-weight="700">${overallScore ?? '--'}</text>
+      </svg>
+      <div>
+        <div style="font-weight:700;font-size:13px;color:#fff;">🌱 Ecological Fit — ${escapeHTML(config.name)}</div>
+        <div style="font-size:10px;color:rgba(255,255,255,0.55);margin-top:2px;">${ctx}</div>
+      </div>
+    </div>
+    <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:8px;">
+      ${rows || '<div style="font-size:11px;color:rgba(255,255,255,0.5);">No recognizable plant species found in this design.</div>'}
+    </div>
+    ${sitesLine}
+    ${invasiveWarning}
+  </div>`;
+
+  addChatMessage('ava', html, false);
+}
+
 // ========== VOICE INPUT (P4 — Web Speech API) ==========
 let _speechRecognition = null;
 function toggleMic() {

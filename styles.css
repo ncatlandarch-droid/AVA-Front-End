@@ -3295,3 +3295,20 @@ body.workspace-active .projects-gallery-view { display: none !important; }
   .ecosystem-btn-label { display: none; }
   .ecosystem-dropdown { right: -60px; width: 280px; }
 }
+
+/* ===== COMMUNITY REPORT STYLES ===== */
+.modal-action-btn.report-btn {
+  background: rgba(253, 185, 39, 0.18);
+  border-color: var(--aggie-gold, #FDB927);
+  color: var(--aggie-gold, #FDB927);
+  font-weight: 700;
+}
+.modal-action-btn.report-btn:hover {
+  background: var(--aggie-gold, #FDB927) !important;
+  color: #002244 !important;
+}
+.gallery-report-btn:hover {
+  background: var(--aggie-gold, #FDB927) !important;
+  color: #002244 !important;
+  border-color: var(--aggie-gold, #FDB927) !important;
+}

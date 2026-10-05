@@ -20,11 +20,14 @@
   <!-- Confetti (Tier Celebrations) -->
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 
+  <!-- JSZip (Client-side ZIP packaging for reports & media downloads) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
   <!-- Leaflet (campus map — no API key required) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- Styles -->
-  <link rel="stylesheet" href="styles.css?v=20260914">
+  <link rel="stylesheet" href="styles.css?v=20261005">
   <!-- Favicons -->
   <link rel="icon" type="image/png" href="favicon.png" sizes="512x512" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -576,6 +579,9 @@
       <div class="modal-header">
         <span class="modal-title"><span class="material-symbols-outlined">groups</span> <span data-i18n="community.title">Community Designs</span></span>
         <div class="modal-header-actions">
+          <button class="modal-action-btn" onclick="COMMUNITY_REPORT.openExportModal()" title="Download Community Synthesis Report with all descriptions, keywords, ideas, and images" style="background:rgba(253,185,39,0.18);border-color:var(--aggie-gold,#FDB927);color:#FDB927;font-weight:700;">
+            <span class="material-symbols-outlined" style="font-size:16px;">description</span> Report
+          </button>
           <button class="modal-action-btn" onclick="AGGREGATE.open()" title="View Aggregate Analysis">
             <span class="material-symbols-outlined">analytics</span> Analysis
           </button>
@@ -603,7 +609,12 @@
     <div class="modal-card modal-lg">
       <div class="modal-header">
         <span class="modal-title"><span class="material-symbols-outlined">analytics</span> Community Design Analysis</span>
-        <button class="modal-close" onclick="closeModal('aggregateModal')"><span class="material-symbols-outlined">close</span></button>
+        <div class="modal-header-actions">
+          <button class="modal-action-btn" onclick="COMMUNITY_REPORT.openExportModal()" title="Download Community Synthesis Report" style="background:rgba(253,185,39,0.18);border-color:var(--aggie-gold,#FDB927);color:#FDB927;font-weight:700;">
+            <span class="material-symbols-outlined" style="font-size:16px;">description</span> Download Report
+          </button>
+          <button class="modal-close" onclick="closeModal('aggregateModal')"><span class="material-symbols-outlined">close</span></button>
+        </div>
       </div>
       <div class="modal-body" id="aggregateContent">
         <div class="community-empty">
@@ -858,10 +869,13 @@
   <script src="js/parcel-boundary.js?v=20260914"></script>
   <script src="js/gallery-panel.js?v=20260914"></script>
   <script src="js/aggregate-engine.js?v=20260914"></script>
+  <script src="js/community-report.js?v=20261005"></script>
   <script src="js/admin-panel.js?v=20260914"></script>
   <script src="js/master-plan-studio.js?v=20260914"></script>
   <script src="js/ava-commands.js?v=20260914"></script>
-  <script src="app.js?v=20260914"></script>
+  <script src="js/plant-database.js?v=20260919"></script>
+  <script src="js/eco-fit.js?v=20260919"></script>
+  <script src="app.js?v=20260919"></script>
   <script src="cre-publish.js?v=20260914"></script>
   <!-- Mobile AVA Chat FAB + Slide-up Panel -->
   <button class="ava-mobile-fab" id="avaMobileFab" onclick="toggleMobileChat()" aria-label="Chat with AVA">

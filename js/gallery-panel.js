@@ -450,6 +450,14 @@ const GALLERY = {
     return 'Contact for estimate';
   },
 
+  downloadCommunityReport() {
+    if (typeof COMMUNITY_REPORT !== 'undefined') {
+      COMMUNITY_REPORT.openExportModal();
+    } else if (typeof showToast === 'function') {
+      showToast('Report engine loading...', 'info');
+    }
+  },
+
   renderFilterBar() {
     const sites = Object.values(SITE_CONFIGS);
     const syncBtn = (typeof COMMUNITY !== 'undefined' && COMMUNITY.isAdmin())
@@ -464,6 +472,7 @@ const GALLERY = {
         <button class="gallery-sort-btn active" data-sort="newest" onclick="GALLERY.setSort('newest')">Newest</button>
         <button class="gallery-sort-btn" data-sort="votes" onclick="GALLERY.setSort('votes')">Most Voted</button>
         <button class="gallery-sort-btn" data-sort="score" onclick="GALLERY.setSort('score')">Highest Score</button>
+        <button class="gallery-sort-btn gallery-report-btn" onclick="GALLERY.downloadCommunityReport()" title="Download Community Synthesis Report with all descriptions, keywords, ideas, and images" style="background:rgba(253,185,39,0.18);color:#FDB927;border-color:rgba(253,185,39,0.5);font-weight:700;">📑 Report</button>
         ${syncBtn}
       </div>
     </div>`;
