@@ -369,7 +369,7 @@ const SITE_CONFIGS = {
         'restore soil','healthy soil','soil health','organic soil','urban forest','lush','vibrant plants',
         'restore vegetation','ecological','nature-based','forest floor','woodland floor','spring ephemerals'
       ]},
-      { id: 5, name: 'Materials', maxPts: 28, keywords: [
+      { id: 5, name: 'Materials', maxPts: 28, assumed: true, assumedPts: 2, keywords: [
         'reclaimed','wood','FSC','recycled','gravel','local material','salvaged','permeable','natural stone','timber',
         'log','boardwalk','sustainabl','decomposed granite','terrace framing','retaining wall','lumber','metal',
         'stone','flagstone','cobble','railing','fence','gate','wall','step','stair','stepping stone','edging',
@@ -380,7 +380,7 @@ const SITE_CONFIGS = {
         'zero waste material','local stone','regional material','reuse','recycled content','reclaimed wood',
         'salvage','low impact material','durable material','organic material'
       ]},
-      { id: 6, name: 'Human Health', maxPts: 30, keywords: [
+      { id: 6, name: 'Human Health', maxPts: 30, assumed: true, assumedPts: 5, keywords: [
         'health','well-being','accessibility','ADA','seating','shade','trail','path','gathering','meditation',
         'lighting','bench','wellness','mental health','forest bathing','shinrin-yoku','contemplation','quiet',
         'restorative','walkway','ramp','handrail','sit','chair','hammock','swing','rest','relax','calm',
@@ -396,7 +396,7 @@ const SITE_CONFIGS = {
       ]},
       { id: 7, name: 'Construction', maxPts: 8, assumed: true, assumedPts: 8, keywords: [] },
       { id: 8, name: 'Operations', maxPts: 18, assumed: true, assumedPts: 18, keywords: [] },
-      { id: 9, name: 'Education', maxPts: 14, keywords: [
+      { id: 9, name: 'Education', maxPts: 14, assumed: true, assumedPts: 3, keywords: [
         'interpretive','signage','classroom','outdoor learning','educational','wayfinding','QR code','exhibit',
         'demonstration','living lab','plant ID','ecology','research','phenology','sign','label','map','kiosk',
         'display','mural','art','sculpture','monument','memorial','history','heritage','cultural','story',
