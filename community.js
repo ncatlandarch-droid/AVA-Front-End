@@ -321,7 +321,6 @@ const COMMUNITY = {
       const data = {
         type,
         authorName: this.user?.displayName || this._generateAnonName(),
-        authorEmail: this.user?.email || '',
         content,
         tags: tags || [],
         gps,
