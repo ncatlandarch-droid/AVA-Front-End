@@ -42,22 +42,30 @@ const SECTION_PENALTY_KEYWORDS = {
 
 function computePenalties(prompt, config) {
   if (!config) return [];
+  const km = (typeof KEYWORD_MATCH !== 'undefined') ? KEYWORD_MATCH : null;
   const lower = prompt.toLowerCase();
   return config.sections.map(s => {
     const penalties = (s.penaltyKeywords || []).concat(SECTION_PENALTY_KEYWORDS[s.id] || []);
-    const hits = penalties.filter(kw => lower.includes(kw.toLowerCase())).length;
+    const hits = km
+      ? km.countHits(prompt, penalties)
+      : penalties.filter(kw => lower.includes(kw.toLowerCase())).length;
     return hits > 0 ? Math.min(hits * 4, Math.floor(s.maxPts * 0.30)) : 0;
   });
 }
 
 function getScoringReasons(prompt, config) {
   if (!config) return {};
+  const km = (typeof KEYWORD_MATCH !== 'undefined') ? KEYWORD_MATCH : null;
   const lower = prompt.toLowerCase();
   const reasons = {};
   config.sections.forEach(s => {
-    const gained = (s.keywords || []).filter(kw => lower.includes(kw.toLowerCase())).slice(0, 4);
-    const lost = (s.penaltyKeywords || []).concat(SECTION_PENALTY_KEYWORDS[s.id] || [])
-      .filter(kw => lower.includes(kw.toLowerCase())).slice(0, 3);
+    const penalties = (s.penaltyKeywords || []).concat(SECTION_PENALTY_KEYWORDS[s.id] || []);
+    const gained = km
+      ? km.findMatches(prompt, s.keywords || []).slice(0, 4)
+      : (s.keywords || []).filter(kw => lower.includes(kw.toLowerCase())).slice(0, 4);
+    const lost = km
+      ? km.findMatches(prompt, penalties).slice(0, 3)
+      : penalties.filter(kw => lower.includes(kw.toLowerCase())).slice(0, 3);
     if (gained.length > 0 || lost.length > 0) reasons[s.id] = { gained, lost };
   });
   return reasons;
@@ -66,6 +74,7 @@ function getScoringReasons(prompt, config) {
 function scoreSITESv2(prompt) {
   const config = SITE_CONFIGS[state.activeSite];
   if (!config) return new Array(10).fill(0);
+  const km = (typeof KEYWORD_MATCH !== 'undefined') ? KEYWORD_MATCH : null;
   const lower = prompt.toLowerCase();
   const iterBonus = Math.min(state.iterationCount, 15);
   return config.sections.map(s => {
@@ -73,8 +82,10 @@ function scoreSITESv2(prompt) {
     if (s.assumed && (!s.keywords || s.keywords.length === 0)) return s.assumedPts || 0;
     // Sections with keywords use assumedPts as FLOOR, can grow via keyword matching
     const floor = (s.assumed && s.assumedPts) ? s.assumedPts : 0;
-    let hits = 0;
-    (s.keywords || []).forEach(kw => { if (lower.includes(kw.toLowerCase())) hits++; });
+    const hits = km
+      ? km.countHits(prompt, s.keywords || [])
+      : (s.keywords || []).filter(kw => lower.includes(kw.toLowerCase())).length;
+
     // Progressive scoring: first few hits are high-value so every decision matters
     let kwScore = 0;
     for (let i = 0; i < hits; i++) {

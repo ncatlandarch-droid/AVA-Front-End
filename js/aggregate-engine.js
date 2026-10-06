@@ -15,8 +15,9 @@ const AGGREGATE = {
       const config = SITE_CONFIGS[siteId]; if (!config) return;
       const allText = siteDesigns.flatMap(d => d.cumulativePrompts || [d.prompt || '']).join(' ').toLowerCase();
       const sectionData = config.sections.filter(s => !s.assumed).map(s => {
-        let hits = 0;
-        (s.keywords || []).forEach(kw => { if (allText.includes(kw.toLowerCase())) hits++; });
+        const km = (typeof KEYWORD_MATCH !== 'undefined') ? KEYWORD_MATCH : null;
+        let hits = km ? km.countHits(allText, s.keywords || []) : 0;
+        if (!km) (s.keywords || []).forEach(kw => { if (allText.includes(kw.toLowerCase())) hits++; });
         return { id: s.id, name: s.name, maxPts: s.maxPts, keywordHits: hits,
           totalKeywords: s.keywords.length, emphasis: s.keywords.length > 0 ? hits / s.keywords.length : 0 };
       });
@@ -30,9 +31,16 @@ const AGGREGATE = {
   },
 
   _extractTopElements(text) {
+    const km = (typeof KEYWORD_MATCH !== 'undefined') ? KEYWORD_MATCH : null;
     const els = ['bioswale','rain garden','permeable paving','native plants','tree canopy','seating','shade structure','solar panel','garden path','water feature','pollinator habitat','green wall','living wall','outdoor classroom','gathering plaza','interpretive signage','IoT sensor','pergola','cistern','stormwater','meadow','groundcover','amphitheater','heritage walk','meditation space','forest bathing','boardwalk','green roof','parametric canopy'];
     const counts = {};
-    els.forEach(el => { const m = text.match(new RegExp(el.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')); if (m) counts[el] = m.length; });
+    els.forEach(el => {
+      const rx = km ? km.buildRegex(el) : new RegExp(el.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      if (rx) {
+        const matches = text.match(rx);
+        if (matches && matches.length > 0) counts[el] = matches.length;
+      }
+    });
     return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([element, count]) => ({ element, count }));
   },
 

@@ -576,14 +576,21 @@ const GALLERY = {
     const topicsEl = document.getElementById('hotTopics');
     const cloudEl = document.getElementById('hotTopicsCloud');
     if (!topicsEl || !cloudEl) return;
-    const allText = designs.flatMap(d => d.cumulativePrompts || [d.prompt || '']).join(' ').toLowerCase();
+    const km = (typeof KEYWORD_MATCH !== 'undefined') ? KEYWORD_MATCH : null;
     const kws = ['bioswale','rain garden','permeable','native','tree','bench','seating','shade','lighting','solar','garden','path','water','pollinator','meadow','green wall','living wall','sculpture','gathering','plaza','amphitheater','classroom','signage','habitat','stormwater','cistern','IoT','sensor','pergola','canopy','groundcover','fern','wellness','meditation'];
     const counts = {};
-    kws.forEach(kw => {
-      const re = new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-      const m = allText.match(re);
-      if (m && m.length > 0) counts[kw] = m.length;
+
+    designs.forEach(d => {
+      const prompts = km ? km.dedupePrompts(d.cumulativePrompts || [d.prompt || '']) : (d.cumulativePrompts || [d.prompt || '']);
+      const text = prompts.join(' ').toLowerCase();
+      kws.forEach(kw => {
+        const rx = km ? km.buildRegex(kw) : new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        if (rx && rx.test(text)) {
+          counts[kw] = (counts[kw] || 0) + 1;
+        }
+      });
     });
+
     const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 15);
     if (!sorted.length) { topicsEl.style.display = 'none'; return; }
     const max = sorted[0][1];

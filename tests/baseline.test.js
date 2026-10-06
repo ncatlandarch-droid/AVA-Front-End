@@ -31,10 +31,12 @@ const sandbox = {
 };
 sandbox.window = sandbox;
 
-// 2. Load site-configs.js and design-engine.js
+// 2. Load keyword-match.js, site-configs.js, and design-engine.js
+const kmPath = path.join(__dirname, '../js/keyword-match.js');
 const siteConfigsPath = path.join(__dirname, '../js/site-configs.js');
 const designEnginePath = path.join(__dirname, '../js/design-engine.js');
 
+vm.runInNewContext(fs.readFileSync(kmPath, 'utf8'), sandbox);
 vm.runInNewContext(fs.readFileSync(siteConfigsPath, 'utf8'), sandbox);
 vm.runInNewContext(fs.readFileSync(designEnginePath, 'utf8'), sandbox);
 
