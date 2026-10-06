@@ -1,0 +1,246 @@
+{
+ "title": "Inspiration Courtyard studio baseline, for aligning AVA V.4 with the studio model",
+ "date": "2026-10-06",
+ "status": "Model-derived and provisional. Not a survey, not a property line, not a field measurement. A baseline for comparing concept moves.",
+ "source": "studio_plan_v13_boards (Boards 3, 4A to 4C, 5; registers P01, P02, A02, A03, A05, S03, S22; AS04, AS07, AS12, AS13). Codes resolve in IC_SourceAssumptionRegister_2026-10-06_v13f.",
+ "boundary": {
+  "ft2": 14844.78,
+  "m2": 1379.13,
+  "acres": 0.3408,
+  "note": "Prior core 12,745.08 ft2 + north Monroe strip 2,099.70 ft2. Not surveyed."
+ },
+ "surface_classes_ft2": {
+  "lawn": {
+   "ft2": 5623.97,
+   "pct_of_boundary": 37.9
+  },
+  "walks": {
+   "ft2": 5828.27,
+   "pct_of_boundary": 39.3
+  },
+  "covered": {
+   "ft2": 505.55,
+   "pct_of_boundary": 3.4
+  },
+  "seating": {
+   "ft2": 747.18,
+   "pct_of_boundary": 5.0
+  },
+  "stairs": {
+   "ft2": 40.12,
+   "pct_of_boundary": 0.3
+  },
+  "north": {
+   "ft2": 2099.7,
+   "pct_of_boundary": 14.1
+  }
+ },
+ "surface_class_labels": {
+  "lawn": "Lawn and planting ground",
+  "walks": "Walks and plaza paving",
+  "covered": "Covered paving under awnings (inferred)",
+  "seating": "Raised concrete seating footprint",
+  "stairs": "Stairs including side walls",
+  "north": "North Monroe strip: MIXED surface, split into paving / planting / equipment pads still pending"
+ },
+ "derived": {
+  "paved_or_built_ft2": 7121.12,
+  "paved_or_built_pct": 48.0,
+  "classified_total_ft2": 12745.08,
+  "unclassified_north_strip_ft2": 2099.7,
+  "rule": "Do NOT add the north strip to hardscape or softscape until it is traced. Hardscape + softscape will therefore be less than the boundary by design."
+ },
+ "trees": {
+  "mature_canopy_trees": 3,
+  "basis": "class count; species, DBH, height and condition unverified (MI06)",
+  "crown_m2": {
+   "T1": 63,
+   "T2": 140,
+   "T3": 38
+  },
+  "T2_note": "T2 sits partly beyond the east edge",
+  "canopy_cover_pct_of_boundary": 14.9,
+  "canopy_ft2": 2206,
+  "date": "30 May 2026 ortho, leaf-on"
+ },
+ "ground_cover_unpaved": {
+  "green_pct": 45,
+  "mixed_pct": 22,
+  "bare_or_worn_pct": 34,
+  "unpaved_ft2_outside_crowns": 5890,
+  "method": "excess-green screening on the ortho, 1 m cells",
+  "date": "30 May 2026",
+  "confidence": "low to medium, one date"
+ },
+ "shade": {
+  "raised_seating_footprint_shaded_pct_3pm_21_Jul": 28.7,
+  "basis": "modeled; schematic building heights, assumed crown heights (AS01, AS02)"
+ },
+ "grade_and_access": {
+  "courtyard_floor": "nearly level, about 0.6 to 0.8 m on a local relative datum (modeled)",
+  "east_edge": "about 1 m higher than the floor (modeled)",
+  "east_edge_in_feet": 3,
+  "stair_risers": 7,
+  "stair_free_route_from_east_walk_m": 84,
+  "note": "about four times as far as by the stair; no accessible-route survey (K04, MI08)"
+ },
+ "water": {
+  "downspouts": 4,
+  "downspout_basis": "interpolated along the Monroe frontage from a hand sketch (AS04); outfalls and ownership unknown (MI09)",
+  "cover_or_grate_proxies": 7,
+  "functions": "unknown",
+  "roof_screening": {
+   "roof_footprint_m2": 529,
+   "one_inch_rain_m3": 13.4,
+   "assumption": "all of the Monroe south-wing roof drains to the four downspouts (AS07)"
+  }
+ },
+ "lighting_equipment": {
+  "light_pole_positions": 7,
+  "equipment_proxies": 2,
+  "note": "fixture, height, clearances unknown"
+ },
+ "use_data": "One undated tally of 10 / 7 / 2 / 1 people. No rates.",
+ "funding": {
+  "seed_gift_usd": 140000,
+  "is_project_budget": false,
+  "target": "not set; for the committee to decide"
+ },
+ "other_outlines_not_reconciled": {
+  "jeff_3_oct_outline_ft2": 17763.6,
+  "jeff_hardscape_ft2": 9163.63,
+  "jeff_softscape_ft2": 8599.96,
+  "study_extent_4_oct_ft2": 17391.35,
+  "rule": "Keep as separate labelled fields. Do not reconcile or blend with the working boundary."
+ },
+ "sites_v2_screening": {
+  "total": 63,
+  "max": 200,
+  "starting_values": {
+   "Site Context": [
+    14,
+    14
+   ],
+   "Pre-Design": [
+    4,
+    4
+   ],
+   "Water": [
+    2,
+    36
+   ],
+   "Soil + Vegetation": [
+    5,
+    40
+   ],
+   "Materials": [
+    6,
+    28
+   ],
+   "Human Health": [
+    4,
+    30
+   ],
+   "Construction": [
+    8,
+    8
+   ],
+   "Operations": [
+    18,
+    18
+   ],
+   "Education": [
+    2,
+    14
+   ],
+   "Innovation": [
+    0,
+    8
+   ]
+  },
+  "fixed_assumed_full_marks_points": 44,
+  "low_start_points": 19,
+  "status": "assumed; supplied by Chris with the Oct 5 package; no credit-level reason in the package or the code; evidence per section is on Board 05 (AS12)",
+  "action": "keep unchanged"
+ },
+ "ava_fields": [
+  {
+   "field": "metrics.totalArea",
+   "ava_now": 12196,
+   "replace_with": 14845,
+   "note": "working boundary, ft2"
+  },
+  {
+   "field": "metrics.totalAreaAcres",
+   "ava_now": 0.28,
+   "replace_with": 0.34
+  },
+  {
+   "field": "metrics.existingHardscapeSF",
+   "ava_now": 9292,
+   "replace_with": 7121,
+   "note": "paved or built classes only; excludes the unclassified north strip"
+  },
+  {
+   "field": "metrics.existingPlazaSF",
+   "ava_now": 6238,
+   "replace_with": 5828,
+   "note": "walks and plaza paving"
+  },
+  {
+   "field": "metrics.existingSoftscapeSF",
+   "ava_now": 2904,
+   "replace_with": 5624,
+   "note": "lawn and planting; no longer area minus hardscape"
+  },
+  {
+   "field": "metrics.existingTrees",
+   "ava_now": 1,
+   "replace_with": 3
+  },
+  {
+   "field": "metrics.budget",
+   "ava_now": 140000,
+   "replace_with": "rename to seedGift: 140000; never label it a budget"
+  },
+  {
+   "field": "metrics.elevationDrop",
+   "ava_now": 18,
+   "replace_with": 3,
+   "note": "feet; the east edge is about 1 m higher. 18 ft has no support in the model. It also appears in Gemini prompts and the CRE report."
+  },
+  {
+   "field": "metrics.totalAvailableWallSF / buildingWallFace1SF / buildingWallFace2SF",
+   "ava_now": "8,236 (4,440 + 3,796)",
+   "replace_with": "keep, relabel 'gross wall face, windows not netted, unverified'",
+   "note": "not in the studio registers"
+  },
+  {
+   "field": "metrics.soilType",
+   "ava_now": "Compacted Piedmont Clay",
+   "replace_with": "keep, comment 'unverified: no lab data (MI07)'"
+  },
+  {
+   "field": "baselineScore and section assumedPts",
+   "ava_now": 63,
+   "replace_with": 63,
+   "note": "unchanged"
+  }
+ ],
+ "add_fields": [
+  "metrics.existingClassesSF {lawn, walks, covered, seating, stairs, northStripMixed}",
+  "metrics.northStripUnclassifiedSF",
+  "metrics.canopyCoverPct",
+  "metrics.studioBaseline {date, status, source}",
+  "metrics.jeffOutline {totalSF, hardscapeSF, softscapeSF} as a separate labelled field"
+ ],
+ "do_not_carry_over": [
+  "12,196 ft2",
+  "9,292 ft2 hardscape",
+  "2,904 ft2 softscape",
+  "1 tree",
+  "'mature oak' (species unverified)",
+  "$140,000 as a budget",
+  "elevation drop 18 ft"
+ ]
+}
