@@ -40,6 +40,7 @@
   "mission.apply": "Aplicar Sugerencia",
 
   "score.preCert": "Pre-Certificación",
+  "score.lockTooltip": "Valor inicial asumido, no obtenido por su prompt ({pts} pts)",
 
   "settings.title": "Configuración",
   "settings.cesiumToken": "Token de Cesium Ion",

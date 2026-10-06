@@ -978,8 +978,11 @@ function initScorePanel() {
     const isFixedAssumed = s.assumed && (!s.keywords || s.keywords.length === 0);
     const assumed = isFixedAssumed ? ' assumed' : '';
     const descHtml = s.desc ? `<span class="section-score-desc">${s.desc}</span>` : '';
+    const lockTitle = (window.AVA_I18N && AVA_I18N.t)
+      ? AVA_I18N.t('score.lockTooltip', 'Assumed starting value, not earned by your prompt ({pts} pts)').replace('{pts}', pts)
+      : `Assumed starting value, not earned by your prompt (${pts} pts)`;
     const lockBadge = isFixedAssumed
-      ? `<span class="baseline-lock-chip" title="Fixed pre-approved institutional baseline credit (${pts} pts)">🔒 Baseline</span>`
+      ? `<span class="baseline-lock-chip" title="${lockTitle}">🔒 Baseline</span>`
       : '';
     return `<div class="section-score-row${assumed}">
       <div class="section-score-header">

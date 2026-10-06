@@ -40,6 +40,7 @@
   "mission.apply": "Apply Suggestion",
 
   "score.preCert": "Pre-Certification",
+  "score.lockTooltip": "Assumed starting value, not earned by your prompt ({pts} pts)",
 
   "settings.title": "Settings",
   "settings.cesiumToken": "Cesium Ion Token",
