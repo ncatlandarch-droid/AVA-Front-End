@@ -469,17 +469,18 @@ window.COST_ENGINE = {
     let takeoffInfo = '';
     if (m.existingHardscapeSF) {
       takeoffInfo = `
-EXISTING CONDITIONS (from SketchUp takeoff — use these as ground truth):
-- Existing hardscape (concrete/brick): ${m.existingHardscapeSF} SF
-- Core plaza pavers: ${m.existingPlazaSF || 'unknown'} SF
-- Existing softscape (lawn/green): ${m.existingSoftscapeSF || 'unknown'} SF
-- Building wall face 1: ${m.buildingWallFace1SF || 0} SF
-- Building wall face 2: ${m.buildingWallFace2SF || 0} SF
-- Total available wall area for living walls: ${m.totalAvailableWallSF || 0} SF
-- Existing trees: ${m.existingTrees || 0}
+EXISTING CONDITIONS (from Studio Model v13f baseline):
+- Working boundary: ${m.totalArea || 14845} SF (${m.totalAreaAcres || 0.34} acres)
+- Classified hardscape (paved/built): ${m.existingHardscapeSF} SF (walks/plaza: ${m.existingClassesSF?.walks || m.existingPlazaSF || 5828} SF, covered: ${m.existingClassesSF?.covered || 506} SF, seating: ${m.existingClassesSF?.seating || 747} SF, stairs: ${m.existingClassesSF?.stairs || 40} SF)
+- Existing softscape (lawn/planting ground): ${m.existingSoftscapeSF} SF
+- North Monroe frontage strip: ${m.northStripUnclassifiedSF || 2100} SF (MIXED surface, unclassified — do NOT add to hardscape or softscape)
+- Building wall face 1: ${m.buildingWallFace1SF || 0} SF (gross wall face, windows not netted, unverified)
+- Building wall face 2: ${m.buildingWallFace2SF || 0} SF (gross wall face, windows not netted, unverified)
+- Total available wall area for living walls: ${m.totalAvailableWallSF || 0} SF (gross wall face, unverified)
+- Existing mature canopy trees: ${m.existingTrees || 3}
 
 IMPORTANT: For "living-wall", estimate what PERCENTAGE of the ${m.totalAvailableWallSF || 0} SF available wall area is covered with green/living wall in the image. Use that as your qty.
-For "demolition", use the existing hardscape area (${m.existingHardscapeSF} SF) as the maximum — only count surfaces being removed.
+For "demolition", use the classified hardscape area (${m.existingHardscapeSF} SF) as the maximum — only count surfaces being removed.
 `;
     }
 

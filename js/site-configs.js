@@ -154,26 +154,49 @@ const SITE_CONFIGS = {
     college: 'College of Engineering', slogan: 'Digital Twin for Inspiration Courtyard',
     baselineImage: 'baselines/inspiration-courtyard.jpg',
     metrics: {
-      totalArea: 12196, totalAreaAcres: 0.28, elevationDrop: 18,
-      soilType: 'Compacted Piedmont Clay', budget: 140000,
-      // ── SketchUp Takeoff (existing conditions) ──
-      existingHardscapeSF: 9292,     // total concrete/brick paved area
-      existingPlazaSF: 6238,          // core plaza brick pavers
-      existingSoftscapeSF: 2904,      // lawn/green areas (12196 - 9292)
-      buildingWallFace1SF: 4440,      // east/north building wall
-      buildingWallFace2SF: 3796,      // west/south building wall
-      totalAvailableWallSF: 8236,     // combined wall area for living walls
-      existingTrees: 1,               // large shade tree (6"+ cal)
-      existingSeatWalls: true,        // curved masonry seat walls present
-      existingFurniture: true         // metal table + seating cluster
-    }, baselineScore: 63,
+      totalArea: 14845,              // source: studio boards v13f (14,844.78 SF working boundary; legacy was 12196)
+      totalAreaAcres: 0.34,          // source: studio boards v13f (0.3408 ac; legacy was 0.28)
+      elevationDrop: 3,              // source: studio boards v13f (~1m grade transition to east walk; legacy was 18)
+      soilType: 'Compacted Piedmont Clay', // unverified: no lab data (MI07)
+      seedGift: 140000,              // seed gift, not a project budget; target not set (legacy budget: 140000)
+      // ── Studio Baseline Surface Classes (Model-Derived, Provisional) ──
+      existingHardscapeSF: 7121,     // source: paved/built classes (5828.3 walks + 505.6 covered + 747.2 seating + 40.1 stairs; legacy was 9292)
+      existingPlazaSF: 5828,         // source: walks & plaza paving (5828.3 SF; legacy was 6238)
+      existingSoftscapeSF: 5624,     // source: lawn and planting ground (5623.97 SF; legacy was 2904)
+      existingClassesSF: {           // source: studio boards v13f registers P01, P02, A02, A03, A05, S03, S22
+        lawn: 5624,                  // lawn and planting ground
+        walks: 5828,                 // walks and plaza paving
+        covered: 506,                // covered paving under awnings (inferred)
+        seating: 747,                // raised concrete seating footprint
+        stairs: 40,                  // stairs including side walls
+        northStripMixed: 2100        // north Monroe strip: MIXED surface pending split
+      },
+      northStripUnclassifiedSF: 2100,// source: north Monroe frontage (2099.7 SF unclassified)
+      canopyCoverPct: 14.9,          // source: 2,206 SF canopy area / 14,845 SF boundary (MI06)
+      buildingWallFace1SF: 4440,     // gross wall face, windows not netted, unverified, not in studio registers
+      buildingWallFace2SF: 3796,     // gross wall face, windows not netted, unverified, not in studio registers
+      // totalAvailableWallSF: 8236, // removed: gross wall face, windows not netted, unverified, not in studio registers (legacy was 8236)
+      existingTrees: 3,              // source: mature canopy tree count (legacy was 1; crown traces ~63, 140, 38 m2)
+      existingSeatWalls: true,       // curved masonry seat walls present
+      existingFurniture: true,       // metal table + seating cluster
+      studioBaseline: {              // metadata provenance
+        date: '2026-10-06',
+        status: 'model-derived, provisional, not a survey',
+        source: 'studio boards v13f'
+      },
+      jeffOutline: {                 // separate labelled field; not reconciled with working boundary
+        totalSF: 17763.6,
+        hardscapeSF: 9163.63,
+        softscapeSF: 8599.96
+      }
+    }, baselineScore: 63,            // assumed starting values supplied by Chris; see studio Board 05 (AS12)
     history: {
       title: 'Inspiration Courtyard — Monroe Hall Environs',
-      summary: 'An institutional courtyard and pedestrian thoroughfare framed by Monroe Hall, McNair Hall, and Fort IRC Building. Currently in a transitional construction phase with newly poured concrete flatwork, empty angular planter beds, and severely compacted bare soil beneath mature oak canopy. A $140K SITES v2 renovation targets soil remediation, stormwater bioretention, and native Piedmont biodiversity restoration.'
+      summary: 'An institutional courtyard and pedestrian thoroughfare framed by Monroe Hall, McNair Hall, and Fort IRC Building. Working boundary 0.34 acre (14,845 SF) comprising 48% paved or built surfaces (7,121 SF), 38% lawn and planting ground (5,624 SF), and a 14% unclassified north Monroe mixed strip (2,100 SF). Three mature canopy trees cover ~15% of the boundary, with about a third of unpaved ground worn. A $140K seed gift (not a project budget) targets soil remediation, stormwater bioretention, and native Piedmont biodiversity restoration.'
     },
     projectGoals: {
       focus: 'engineering-ecology-showcase',
-      avoid: ['decorative water features', 'reflecting pools', 'fountains', 'water channels'],
+      avoid: ['parking lot expansion', 'impervious asphalt paving', 'chemical pesticides', 'invasive non-native species'],
       prioritize: ['Patrick Blanc living walls', 'rain gardens at downspouts', 'parametric overhead structures', 'engineering heritage', 'permaculture guilds', 'parking lot screening'],
       character: 'Patrick Blanc-inspired — engineering meets ecology. The crown jewel where dramatic living walls celebrate the #1 producer of Black engineers.'
     },
@@ -288,10 +311,10 @@ const SITE_CONFIGS = {
     videoOverview: 'baselines/IC_Overview.mp4',
     downloadPrefix: 'AVA-InspirationCourtyard', lat: 36.072362, lng: -79.775697, elevation: 268,
     pinColor: [0, 70, 132], tagClass: 'active', tagLabel: 'Inspiration Courtyard',
-    popupDesc: 'Monroe Hall Courtyard — $140K SITES v2 ecological renovation',
+    popupDesc: 'Monroe Hall Courtyard — $140K seed gift SITES v2 ecological renovation',
     popupStats: [
-      { value: '0.28 ac', label: 'Area' },
-      { value: '$140K', label: 'Budget' },
+      { value: '0.34 ac', label: 'Area' },
+      { value: '$140K', label: 'Seed Gift' },
       { value: 'Compacted Clay', label: 'Soil' },
       { value: '63/200', label: 'Baseline' }
     ],

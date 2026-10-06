@@ -92,6 +92,17 @@ if (config.metrics.totalArea === 14845) {
   console.log(`  Hardscape (${config.metrics.existingHardscapeSF}) + Softscape (${config.metrics.existingSoftscapeSF}) + North Strip (${config.metrics.northStripUnclassifiedSF}) = ${totalSum} SF (Total: ${config.metrics.totalArea} SF)`);
   assert(Math.abs(totalSum - config.metrics.totalArea) <= 1, 'Sum of classes must equal totalArea within 1 SF');
   console.log('  ✅ Studio Model boundary conservation confirmed.');
+
+  // Test 5: Verify legacy literals do not appear as active code values
+  const rawCode = fs.readFileSync(siteConfigsPath, 'utf8');
+  const icBlock = rawCode.substring(rawCode.indexOf("'inspiration-courtyard':"), rawCode.indexOf("'woodland-garden':"));
+  // Strip comments
+  const codeNoComments = icBlock.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  ['12196', '9292', '2904', '8236'].forEach(legacyVal => {
+    const hasActiveLiteral = new RegExp(`:\\s*${legacyVal}\\b`).test(codeNoComments);
+    assert(!hasActiveLiteral, `Legacy value ${legacyVal} must not remain as an active code assignment`);
+  });
+  console.log('  ✅ No un-commented legacy numbers (12196, 9292, 2904, 8236) in courtyard metrics.');
 } else {
   console.log(`\n[Current Legacy Metrics] totalArea: ${config.metrics.totalArea}, hardscape: ${config.metrics.existingHardscapeSF}, softscape: ${config.metrics.existingSoftscapeSF}`);
 }

@@ -299,7 +299,7 @@ const ADMIN = {
     set('adminProjectArea', config.metrics?.totalAreaAcres);
     set('adminProjectElevation', config.metrics?.elevationDrop);
     set('adminProjectSoil', config.metrics?.soilType);
-    set('adminProjectBudget', config.metrics?.budget);
+    set('adminProjectBudget', config.metrics?.seedGift ?? config.metrics?.budget);
     set('adminProjectBaseline', config.baselineScore);
     set('adminHistoryTitle', config.history?.title);
     set('adminHistorySummary', config.history?.summary);

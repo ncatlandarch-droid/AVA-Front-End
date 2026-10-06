@@ -379,10 +379,11 @@ const COST_MODULE = {
     const m = config?.metrics || {};
 
     // ── Real measured surface budget ──
-    const totalSF = m.totalArea || (m.totalAreaAcres ? Math.round(m.totalAreaAcres * 43560) : 15000);
-    let   hardSF  = m.existingHardscapeSF || Math.round(totalSF * 0.60);
-    let   softSF  = m.existingSoftscapeSF || Math.round(totalSF * 0.40);
-    const wallSF  = m.totalAvailableWallSF || 0;
+    const totalSF   = m.totalArea || (m.totalAreaAcres ? Math.round(m.totalAreaAcres * 43560) : 15000);
+    const unclassSF = m.northStripUnclassifiedSF || 0;
+    let   hardSF    = m.existingHardscapeSF || Math.round((totalSF - unclassSF) * 0.55);
+    let   softSF    = m.existingSoftscapeSF || Math.round((totalSF - unclassSF) * 0.45);
+    const wallSF    = m.totalAvailableWallSF || 0;
 
     const lower = (userPrompt || '').toLowerCase();
     const matchedItems = [];
@@ -400,7 +401,7 @@ const COST_MODULE = {
       const shifted = Math.round(hardSF * shiftRatio);
       hardSF -= shifted;
       softSF += shifted;
-      // Conservation check: hardSF + softSF === totalSF ✓
+      // Conservation check: hardSF + softSF + unclassSF === totalSF ✓
     }
 
     // ── STEP 2: Detect hardscape types ──
