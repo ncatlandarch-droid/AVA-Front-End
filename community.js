@@ -199,10 +199,9 @@ const COMMUNITY = {
       await this.db.collection('designs').add({
         siteId,
         authorName,
-        authorEmail: this.user.email || '',
         authorPhotoUrl: this.user.photoURL || '',
-        authorUid: this.user.uid,
         isAnonymous: this.user.isAnonymous,
+        source: metadata.source || 'typed',
         imageUrl,
         prompt: metadata.prompt || '',
         sitesScore: metadata.score || 0,

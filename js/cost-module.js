@@ -291,10 +291,11 @@ const COST_MODULE = {
         note: 'Cut/fill, rough & fine grading, compaction' });
     }
 
-    // Auto-add erosion control for larger sites
-    if (siteAreaSF > 5000 && !items.some(i => i.id === 'erosion-control')) {
+    // Auto-add erosion control when significant ground disturbance occurs (>1000 SF)
+    if (totalDisturbedSF > 1000 && !items.some(i => i.id === 'erosion-control')) {
+      const erosionSF = Math.min(totalDisturbedSF, siteAreaSF);
       items.push({ id: 'erosion-control', category: 'Site Prep', name: 'Erosion & Sediment Control',
-        qty: siteAreaSF, unit: 'SF', unitCost: 2, total: siteAreaSF * 2,
+        qty: erosionSF, unit: 'SF', unitCost: 2, total: erosionSF * 2,
         note: 'Silt fence, inlet protection, stabilization matting' });
     }
 
@@ -332,6 +333,7 @@ const COST_MODULE = {
       byCategory[i.category].push(i);
     });
 
+    const isTargeted = items.length <= 4 && totalDisturbedSF < 1000;
     return {
       siteId: validSiteId,
       siteAreaSF,
@@ -340,7 +342,9 @@ const COST_MODULE = {
       constructionTotal,
       softCosts,
       grandTotal,
-      formattedTotal: this.formatCurrency(grandTotal)
+      formattedTotal: this.formatCurrency(grandTotal),
+      confidence: isTargeted ? 'targeted-intervention' : 'provisional-screening',
+      disclaimer: 'Provisional screening estimate, not a project budget. Assumes typical Mid-Atlantic institutional unit rates.'
     };
   },
 
@@ -423,8 +427,13 @@ const COST_MODULE = {
     const hasRainGarden = lower.includes('rain garden') || lower.includes('bioretention') || lower.includes('stormwater garden') || lower.includes('stormwater basin');
     const hasBioswale   = lower.includes('bioswale') || lower.includes('bio-swale') || lower.includes('drainage swale');
 
+    // Detect general intent to resurface paving or renovate whole site
+    const hasPavingIntent = /paver|paving|hardscape|walkway|walks|plaza|resurface|replace concrete|pervious|permeable|pathway|patio|boardwalk|brick|flagstone|asphalt|sidewalk/i.test(lower);
+    const isFullSiteRenovation = !lower.trim() || /make something beautiful|master plan|full redesign|complete transformation|transform the|living engineering laboratory|world-class sustainable/i.test(lower);
+    const hasPlantingIntent = /plant|flower|tree|shrub|garden|meadow|grass|lawn|sedge|rush|vegetat|soil|green|mulch|groundcover|fern|bioretention|rain garden/i.test(lower);
+
     // ── STEP 6: Distribute hardscape budget ──
-    // Always sums to hardSF exactly
+    // Always sums to hardSF exactly when hardscape or full renovation is requested
     if (detectedHardscape.length > 0) {
       const sfPerType = Math.floor(hardSF / detectedHardscape.length);
       detectedHardscape.forEach((id, i) => {
@@ -437,8 +446,8 @@ const COST_MODULE = {
         matchedItems.push({ id, name: item.name, qty, unit: 'SF', cat: 'Hardscape', unitCost: item.unitCost });
         enrichments.push(`${qty.toLocaleString()} SF ${item.name}`);
       });
-    } else if (hardSF > 0) {
-      // Default: full hardscape as permeable pavers (most SITES-appropriate)
+    } else if (hardSF > 0 && (hasPavingIntent || isFullSiteRenovation)) {
+      // Default: full hardscape as permeable pavers ONLY when paving or full site redesign was intended
       const defaultItem = this.getItem('permeable-paver');
       if (defaultItem) {
         matchedItems.push({ id: 'permeable-paver', name: defaultItem.name, qty: hardSF, unit: 'SF', cat: 'Hardscape', unitCost: defaultItem.unitCost });
@@ -482,8 +491,8 @@ const COST_MODULE = {
         matchedItems.push({ id, name: item.name, qty, unit: 'SF', cat: item.cat, unitCost: item.unitCost });
         enrichments.push(`${qty.toLocaleString()} SF ${item.name}`);
       });
-    } else if (remainingSoftSF > 0) {
-      // Default softscape: topsoil amendment as the base layer for all planting
+    } else if (remainingSoftSF > 0 && (hasPlantingIntent || isFullSiteRenovation)) {
+      // Default softscape: topsoil amendment ONLY when planting or full site redesign was intended
       const topo = this.getItem('topsoil-amendment');
       if (topo) {
         matchedItems.push({ id: 'topsoil-amendment', name: topo.name, qty: remainingSoftSF, unit: 'SF', cat: 'Planting', unitCost: topo.unitCost });

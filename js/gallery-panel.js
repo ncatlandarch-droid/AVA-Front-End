@@ -523,7 +523,10 @@ const GALLERY = {
         </div>
         <div class="community-card-info">
           <div class="community-card-header">
-            <span class="community-card-author">${escapeHTML(d.authorName || 'Designer')}</span>
+            <span class="community-card-author">
+              ${escapeHTML(d.authorName || 'Designer')}
+              ${d.source === 'auto' ? '<span style="margin-left:6px;font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(253,185,39,0.18);color:#FDB927;border:1px solid rgba(253,185,39,0.4);font-weight:600;" title="Auto-generated concept template">Auto-Design</span>' : ''}
+            </span>
             <span class="community-card-site">${escapeHTML(siteName)}</span>
           </div>
           <div class="community-card-score" style="display:flex;align-items:center;justify-content:space-between;">

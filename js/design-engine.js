@@ -76,7 +76,7 @@ function scoreSITESv2(prompt) {
   if (!config) return new Array(10).fill(0);
   const km = (typeof KEYWORD_MATCH !== 'undefined') ? KEYWORD_MATCH : null;
   const lower = prompt.toLowerCase();
-  const iterBonus = Math.min(state.iterationCount, 15);
+  const iterBonus = Math.min(state.iterationCount || 0, 15);
   return config.sections.map(s => {
     // Pure assumed sections (no keywords) get fixed points only
     if (s.assumed && (!s.keywords || s.keywords.length === 0)) return s.assumedPts || 0;

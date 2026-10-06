@@ -195,13 +195,17 @@ Format your response EXACTLY as valid JSON:
 
     if (isPreDesign) {
       badge.style.borderColor = 'rgba(253,185,39,0.4)';
+      const isCourtyard = config?.id === 'inspiration-courtyard';
+      const subLabel = isCourtyard
+        ? '📍 Screening Scenario (44 fixed + 19 floor)'
+        : '📍 Pre-Design Existing Conditions';
       badge.innerHTML = `
         <div style="display:flex;flex-direction:column;align-items:flex-start;">
-          <span style="font-size:10px;color:rgba(255,255,255,0.5);font-weight:600;letter-spacing:0.5px;">SITES v2 BASELINE</span>
-          <span style="font-size:12px;color:#e0e0e0;margin-top:2px;">📍 Pre-Design Existing Conditions</span>
+          <span style="font-size:10px;color:rgba(255,255,255,0.5);font-weight:600;letter-spacing:0.5px;">SITES v2 SCREENING BASELINE</span>
+          <span style="font-size:12px;color:#e0e0e0;margin-top:2px;">${subLabel}</span>
         </div>
         <div style="text-align:right;">
-          <span style="font-size:14px;font-weight:800;color:#FDB927;">${baseScore} pts</span>
+          <span style="font-size:14px;font-weight:800;color:#FDB927;">${baseScore} / 200 pts</span>
           <span style="display:block;font-size:10px;color:rgba(255,255,255,0.5);">Target: Certified 70+</span>
         </div>`;
     } else {

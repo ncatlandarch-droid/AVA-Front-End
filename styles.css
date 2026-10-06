@@ -3312,3 +3312,20 @@ body.workspace-active .projects-gallery-view { display: none !important; }
   color: #002244 !important;
   border-color: var(--aggie-gold, #FDB927) !important;
 }
+
+/* ── SITES v2 Baseline Transparency Chips ── */
+.baseline-lock-chip {
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(0, 70, 132, 0.12);
+  color: #004684;
+  border: 1px solid rgba(0, 70, 132, 0.25);
+  margin-left: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  vertical-align: middle;
+}
+

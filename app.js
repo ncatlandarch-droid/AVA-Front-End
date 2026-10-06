@@ -563,7 +563,10 @@ async function handleDesign(override) {
   }
 
   const DE_ref = window.DESIGN_ENGINE || {};
-  const finalPrompt = (prompt === 'boost') ? (DE_ref.getBoostPrompt ? DE_ref.getBoostPrompt() : '') : (prompt === 'make something beautiful') ? (DE_ref.getAutoDesignPrompt ? DE_ref.getAutoDesignPrompt() : '') : prompt;
+  const isAuto = (prompt === 'make something beautiful');
+  const isBoost = (prompt === 'boost');
+  state.lastDesignSource = isAuto ? 'auto' : (isBoost ? 'boost' : 'typed');
+  const finalPrompt = isBoost ? (DE_ref.getBoostPrompt ? DE_ref.getBoostPrompt() : '') : isAuto ? (DE_ref.getAutoDesignPrompt ? DE_ref.getAutoDesignPrompt() : '') : prompt;
   let designPrompt = finalPrompt;
   let expansionSummary = null;
   let siteAreaSF = 15000;
@@ -972,11 +975,15 @@ function initScorePanel() {
   container.innerHTML = sections.map((s, i) => {
     const pts = state.sectionScores[i];
     const pct = s.maxPts ? (pts / s.maxPts) * 100 : 0;
-    const assumed = s.assumed ? ' assumed' : '';
+    const isFixedAssumed = s.assumed && (!s.keywords || s.keywords.length === 0);
+    const assumed = isFixedAssumed ? ' assumed' : '';
     const descHtml = s.desc ? `<span class="section-score-desc">${s.desc}</span>` : '';
+    const lockBadge = isFixedAssumed
+      ? `<span class="baseline-lock-chip" title="Fixed pre-approved institutional baseline credit (${pts} pts)">🔒 Baseline</span>`
+      : '';
     return `<div class="section-score-row${assumed}">
       <div class="section-score-header">
-        <span class="section-score-name">${s.name}${s.assumed ? ' \u2713' : ''}</span>
+        <span class="section-score-name">${s.name}${lockBadge}</span>
         <span class="section-score-pts" id="pts-${s.id}">${pts}/${s.maxPts}</span>
       </div>
       ${descHtml}
@@ -2092,6 +2099,7 @@ function saveToCloud() {
   const est = state.currentCostEstimate;
   return COMMUNITY.saveDesign(state.activeSite, state.generatedImageBase64, {
     prompt: state.cumulativePrompts.join('; '),
+    source: state.lastDesignSource || 'typed',
     score: state.currentScore, tier: state.currentTier,
     sectionScores: state.sectionScores, iterationCount: state.iterationCount,
     cumulativePrompts: state.cumulativePrompts,
