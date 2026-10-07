@@ -427,10 +427,10 @@ const COST_MODULE = {
     const hasRainGarden = lower.includes('rain garden') || lower.includes('bioretention') || lower.includes('stormwater garden') || lower.includes('stormwater basin');
     const hasBioswale   = lower.includes('bioswale') || lower.includes('bio-swale') || lower.includes('drainage swale');
 
-    // Detect general intent to resurface paving or renovate whole site
-    const hasPavingIntent = /paver|paving|hardscape|walkway|walks|plaza|resurface|replace concrete|pervious|permeable|pathway|patio|boardwalk|brick|flagstone|asphalt|sidewalk/i.test(lower);
+    // Detect general intent to resurface paving or renovate whole site (narrowed to prevent false hardscape triggers on incidental mentions)
+    const hasPavingIntent = /\b(?:resurface|replace concrete|permeable paver|pervious concrete|porous paving|timber boardwalk|pave|paving|pavers|hardscape)\b|\b(?:new|install|replace|paved)\s+(?:walkway|plaza|pathway|sidewalk)\b|\b(?:brick|stone|flagstone|granite|permeable)\s+(?:paver|paving|path|walkway|plaza|patio)\b/i.test(lower);
     const isFullSiteRenovation = !lower.trim() || /make something beautiful|master plan|full redesign|complete transformation|transform the|living engineering laboratory|world-class sustainable/i.test(lower);
-    const hasPlantingIntent = /plant|flower|tree|shrub|garden|meadow|grass|lawn|sedge|rush|vegetat|soil|green|mulch|groundcover|fern|bioretention|rain garden/i.test(lower);
+    const hasPlantingIntent = /\b(?:plant|plants|planting|planted|flower|flowers|tree|trees|shrub|shrubs|garden|gardens|meadow|turf|lawn|grass|sedge|rush|vegetat\w*|soil|mulch|groundcover|fern|bioretention|rain garden)\b|\bgreen(?:\s+(?:space|buffer|infrastructure|landscape))\b/i.test(lower);
 
     // ── STEP 6: Distribute hardscape budget ──
     // Always sums to hardSF exactly when hardscape or full renovation is requested
