@@ -37,4 +37,15 @@ assert(matchesSec6.includes('seating'), 'Sec 6 must match seating');
 assert(matchesSec6.includes('shade'), 'Sec 6 must match shade');
 assert.strictEqual(matchesSec10.length, 0, 'Sec 10 must have ZERO matches (no false AI hit!)');
 
+// Test 6: Courtyard keyword full-word stems
+assert.strictEqual(KM.buildRegex('meditation').test('a quiet meditation nook'), true, 'meditation must match');
+assert.strictEqual(KM.buildRegex('walkway').test('paved walkways connecting plazas'), true, 'walkway must match walkways');
+assert.strictEqual(KM.buildRegex('socializing').test('space for socializing'), true, 'socializing must match');
+assert.strictEqual(KM.buildRegex('drip irrigation').test('install drip irrigation'), true, 'drip irrigation must match');
+assert.strictEqual(KM.buildRegex('water storage').test('cistern for water storage'), true, 'water storage must match');
+assert.strictEqual(KM.buildRegex('water recycling').test('greywater and water recycling'), true, 'water recycling must match');
+assert.strictEqual(KM.buildRegex('sustainable').test('sustainable materials and pavers'), true, 'sustainable must match');
+assert.strictEqual(KM.buildRegex('smart irrigation').test('smart irrigation controllers'), true, 'smart irrigation must match');
+
 console.log('\n✅ All Word Boundary and Acronym Tests Passed!\n');
+
