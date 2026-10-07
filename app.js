@@ -1635,14 +1635,14 @@ function addTypingIndicator() {
 
 function escapeHTML(str) { const d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
 
-function showToast(msg, type = 'info') {
+function showToast(msg, type = 'info', ms) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
   const t = document.createElement('div');
   t.className = `toast ${type}`;
   t.textContent = msg;
   container.appendChild(t);
-  setTimeout(() => t.remove(), 3000);
+  setTimeout(() => t.remove(), ms || (type === 'error' || type === 'warn' ? 7000 : 3000));
 }
 
 function openModal(id) { document.getElementById(id)?.classList.add('active'); }
@@ -1778,7 +1778,7 @@ function showSavePrompt() {
     prompt.classList.add('visible');
     speakAVA('Nice design! Would you like to save it to the community gallery?');
     // Auto-dismiss after 15 seconds
-    setTimeout(() => dismissSavePrompt(), 15000);
+    setTimeout(() => dismissSavePrompt(), 40000);
   }
 }
 
@@ -1789,25 +1789,15 @@ function dismissSavePrompt() {
 
 async function handleSavePrompt() {
   dismissSavePrompt();
-  // If anonymous, offer sign-in for credit — but save either way
-  if (!COMMUNITY.user || COMMUNITY.user.isAnonymous) {
-    addChatMessage('ava', 'Sign in with Google to put your name on this design! Or it will save anonymously.');
-    speakAVA('Sign in with Google to put your name on this design, or it will save anonymously.');
-    COMMUNITY.signIn();
-    // Poll briefly to catch a fast sign-in before auto-saving anonymously
-    let waited = 0;
-    await new Promise(r => {
-      const poll = setInterval(() => {
-        waited += 500;
-        if ((COMMUNITY.user && !COMMUNITY.user.isAnonymous) || waited >= 8000) {
-          clearInterval(poll); r();
-        }
-      }, 500);
-    });
-  }
-  // saveDesign owns the "Saving..." → success/error toast sequence
+  // Save first, as a guest. A Google pop-up is blocked on many phones and in-app browsers,
+  // so signing in is offered afterwards instead of being forced before the save.
   const saved = await saveToCloud();
-  if (saved) speakAVA('Your design has been saved to the community gallery. Others can now see and build on your work!');
+  if (saved) {
+    speakAVA('Your design has been saved to the community gallery. Others can now see and build on your work!');
+    if (!COMMUNITY.user || COMMUNITY.user.isAnonymous) {
+      addChatMessage('ava', 'Saved! It shows under a guest name. <a href="#" onclick="COMMUNITY.signIn();return false;" style="color:#FDB927;font-weight:700">Sign in with Google</a> if you want your name on it (optional).', false);
+    }
+  }
 }
 
 

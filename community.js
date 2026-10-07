@@ -46,7 +46,10 @@ const COMMUNITY = {
           GALLERY._started = true;
           GALLERY.init();
         }
+        // A save that failed earlier (poor signal, tab discarded) is offered again
+        setTimeout(() => this.offerPendingSave(), 2500);
       });
+      window.addEventListener('online', () => this.offerPendingSave());
 
       console.log('[AVA] ✅ Firebase initialized');
     } catch (e) {
@@ -65,7 +68,9 @@ const COMMUNITY = {
       await this.auth.signInAnonymously();
       console.log('[AVA] 👤 Anonymous auth activated — users can save designs without login');
     } catch (e) {
-      console.warn('[AVA] Anonymous auth failed:', e.message);
+      console.warn('[AVA] Anonymous auth failed:', e.code, e.message);
+      await new Promise(r => setTimeout(r, 800));
+      try { await this.auth.signInAnonymously(); } catch (e2) { console.warn('[AVA] Anonymous auth retry failed:', e2.code); }
     }
   },
 
@@ -170,20 +175,33 @@ const COMMUNITY = {
 
   async saveDesign(siteId, imageBase64, metadata) {
     if (!this.initialized) { showToast('Firebase not configured — contact site admin', 'warn'); return false; }
-    // Anonymous users CAN save — no sign-in required
-    if (!this.user) {
-      await this._autoAuth();
-      if (!this.user) { showToast('Unable to authenticate — please try again', 'warn'); return false; }
+    if (this._saving) { showToast('Still saving — please wait a moment', 'info'); return false; }
+    const sig = `${siteId}|${(imageBase64 || '').length}|${(metadata && metadata.prompt) || ''}`;
+    if (this._lastSavedSig === sig) { showToast('This design is already saved', 'info'); return true; }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      await this._keepDraft(siteId, imageBase64, metadata);
+      showToast('You are offline. Your design is kept on this device; tap Save again when you have signal.', 'warn', 8000);
+      return false;
     }
-
-    showToast('Saving your design...', 'info');
-
+    this._saving = true;
     try {
-      // Upload image to Firebase Storage
-      const imageRef = this.storage.ref(`designs/${Date.now()}_${siteId}.png`);
-      const blob = await (await fetch(`data:image/png;base64,${imageBase64}`)).blob();
-      await imageRef.put(blob);
-      const imageUrl = await imageRef.getDownloadURL();
+      // Anonymous users CAN save — no sign-in required
+      if (!this.user) {
+        for (let i = 0; i < 3 && !this.user; i++) await this._autoAuth();
+        if (!this.user) {
+          await this._keepDraft(siteId, imageBase64, metadata);
+          showToast('Could not start a guest session. If AVA is open inside another app (Messages, Instagram, Canvas), open it in Safari or Chrome and try again. Your design is kept on this device.', 'error', 10000);
+          return false;
+        }
+      }
+      showToast('Saving your design… keep this tab open', 'info', 6000);
+
+      const img = await this._prepareImage(imageBase64);
+      const imageRef = this.storage.ref(`designs/${Date.now()}_${siteId}.${img.ext}`);
+      const imageUrl = await this._retry(async () => {
+        await this._withTimeout(imageRef.put(img.blob, { contentType: img.type }), 90000, 'Upload timed out');
+        return imageRef.getDownloadURL();
+      }, 3);
 
       // Determine author name
       const authorName = this.user.isAnonymous
@@ -193,10 +211,8 @@ const COMMUNITY = {
       // Build cost fields at root level so gallery can read them directly
       const est = metadata.costEstimate || {};
       const grandTotal = est.grandTotal || 0;
-
-      // Save to Firestore
       const config = SITE_CONFIGS[siteId];
-      await this.db.collection('designs').add({
+      await this._retry(() => this.db.collection('designs').add({
         siteId,
         authorName,
         authorPhotoUrl: this.user.photoURL || '',
@@ -211,30 +227,101 @@ const COMMUNITY = {
         cumulativePrompts: metadata.cumulativePrompts || [],
         gps: { lat: config?.lat || 0, lng: config?.lng || 0 },
         votes: 0,
-        // Cost data at root level — gallery reads grandTotal directly
         grandTotal,
         constructionTotal: est.constructionTotal || 0,
         cost: grandTotal > 0 ? `$${Math.round(grandTotal).toLocaleString()}` : null,
         costItemCount: est.itemCount || 0,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
+      }), 3);
 
-      showToast('Design saved to community gallery! 🎉', 'success');
+      this._lastSavedSig = sig;
+      await this._clearDraft();
+      showToast('Design saved to community gallery! 🎉', 'success', 5000);
       console.log('[AVA] 💾 Design saved to Firestore — grandTotal:', grandTotal);
       return true;
     } catch (e) {
       console.error('[AVA] Save error:', e.code, e.message);
-      if (e.code === 'storage/unauthorized') {
-        showToast('Save failed: Storage permission denied. Try signing in with Google.', 'error');
-      } else if (e.code === 'permission-denied') {
-        showToast('Save failed: Database permission denied. Try refreshing the page.', 'error');
-      } else if (e.code === 'storage/quota-exceeded') {
-        showToast('Save failed: Storage quota exceeded. Contact site admin.', 'error');
-      } else {
-        showToast(`Save failed: ${e.message || 'Check your connection and try again.'}`, 'error');
-      }
+      await this._keepDraft(siteId, imageBase64, metadata);
+      let msg;
+      if (e.code === 'storage/unauthorized') msg = 'Save failed: storage permission denied. Try refreshing the page.';
+      else if (e.code === 'permission-denied') msg = 'Save failed: database permission denied. Try refreshing the page.';
+      else if (e.code === 'storage/quota-exceeded') msg = 'Save failed: storage quota exceeded. Contact the site admin.';
+      else msg = `Save failed (${e.message || 'connection problem'}). Your design is kept on this device. Tap Save again when your signal is better.`;
+      showToast(msg, 'error', 9000);
       return false;
+    } finally {
+      this._saving = false;
     }
+  },
+
+  /* ═══════ SAVE HELPERS (phone-friendly) ═══════ */
+
+  // Downscale to <= 1600 px JPEG so cellular uploads are small; fall back to raw PNG bytes
+  async _prepareImage(imageBase64) {
+    const b64 = String(imageBase64 || '').replace(/^data:[^,]+,/, '');
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'data:image/png;base64,' + b64; });
+      const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+      if (blob && blob.size > 0) return { blob, ext: 'jpg', type: 'image/jpeg' };
+    } catch (e) { console.warn('[AVA] Image downscale failed, sending original:', e.message); }
+    const bin = atob(b64); const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return { blob: new Blob([u8], { type: 'image/png' }), ext: 'png', type: 'image/png' };
+  },
+
+  _withTimeout(promise, ms, msg) {
+    return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
+  },
+
+  async _retry(fn, tries = 3) {
+    let last;
+    for (let i = 0; i < tries; i++) {
+      try { return await fn(); } catch (e) {
+        last = e;
+        if (e && (e.code === 'permission-denied' || e.code === 'storage/unauthorized' || e.code === 'storage/quota-exceeded')) throw e;
+        await new Promise(r => setTimeout(r, 1000 * (i + 1) * (i + 1)));
+      }
+    }
+    throw last;
+  },
+
+  /* A failed save is kept in IndexedDB (a phone tab can be discarded at any time) and can be retried */
+  _draftDB() {
+    return new Promise((res, rej) => {
+      if (!window.indexedDB) return rej(new Error('no indexedDB'));
+      const rq = indexedDB.open('ava_drafts', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+      rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+    });
+  },
+  async _keepDraft(siteId, imageBase64, metadata) {
+    try {
+      const db = await this._draftDB();
+      await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ siteId, imageBase64, metadata, at: Date.now() }, 'pending'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+    } catch (e) { console.warn('[AVA] Could not keep draft:', e.message); }
+  },
+  async _clearDraft() {
+    try { const db = await this._draftDB(); db.transaction('kv', 'readwrite').objectStore('kv').delete('pending'); } catch (e) { /* ignore */ }
+  },
+  async _readDraft() {
+    try {
+      const db = await this._draftDB();
+      return await new Promise(res => { const r = db.transaction('kv').objectStore('kv').get('pending'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); });
+    } catch (e) { return null; }
+  },
+  async retryPendingSave() {
+    const d = await this._readDraft();
+    if (!d) { showToast('No unsaved design found', 'info'); return false; }
+    return this.saveDesign(d.siteId, d.imageBase64, d.metadata);
+  },
+  async offerPendingSave() {
+    const d = await this._readDraft();
+    if (!d || typeof addChatMessage !== 'function') return;
+    addChatMessage('ava', 'You have a design that did not finish saving. <a href="#" onclick="COMMUNITY.retryPendingSave();return false;" style="color:#FDB927;font-weight:700">Tap here to try again</a>.', false);
   },
 
   async updateDesignCost(designId, costData) {
