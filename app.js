@@ -554,8 +554,12 @@ async function handleDesign(override) {
 
   // Detect if user prompt is a Q&A question / help request instead of a design command
   const lowerPrompt = prompt.toLowerCase().trim();
-  const isQuestion = lowerPrompt.endsWith('?') ||
+  // A polite request such as "Can you add a pond?" or "Could you put benches under the tree?" is a DESIGN request,
+  // not a question. Only treat it as Q&A when it has no design verb (phones often add "?" or polite openers).
+  const hasDesignVerb = /\b(add|adding|put|place|plant|install|build|create|include|insert|replace|remove|change|swap|move|make|use|want|need|would like|i'd like|show me|give me|more|less|bigger|smaller|instead)\b/.test(lowerPrompt);
+  const looksLikeQuestion = lowerPrompt.endsWith('?') ||
     /^(how|what|why|where|who|can you|could you|help|tell me|explain|is there|are there|does|do i|should i)\b/.test(lowerPrompt);
+  const isQuestion = looksLikeQuestion && !hasDesignVerb;
 
   if (isQuestion) {
     answerUserQuestion(prompt);
