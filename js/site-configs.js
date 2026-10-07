@@ -196,7 +196,7 @@ const SITE_CONFIGS = {
     },
     projectGoals: {
       focus: 'engineering-ecology-showcase',
-      avoid: ['parking lot expansion', 'impervious asphalt paving', 'chemical pesticides', 'invasive non-native species'],
+      avoid: ['decorative water features', 'reflecting pools', 'fountains', 'water channels'],
       prioritize: ['Patrick Blanc living walls', 'rain gardens at downspouts', 'parametric overhead structures', 'engineering heritage', 'permaculture guilds', 'parking lot screening'],
       character: 'Patrick Blanc-inspired — engineering meets ecology. The crown jewel where dramatic living walls celebrate the #1 producer of Black engineers.'
     },
