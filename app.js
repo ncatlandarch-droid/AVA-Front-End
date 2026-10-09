@@ -23,6 +23,7 @@ let state = {
   iterateMode: true,  // true = build on previous image, false = fresh from original baseline
   referenceImageBase64: null, referenceImageMimeType: null,
   designHistory: [],       // P3: undo history — array of { imageBase64, scores, tier, prompts, score }
+  currentHistoryIndex: -1, // Tracks active history design without truncating history stack
   seasonalImages: {}       // P1: cached seasonal images { spring, summer, fall, winter }
 };
 
@@ -295,7 +296,7 @@ function openDesignSheet(siteId) {
   state.iterationCount = 0; state.cumulativePrompts = [];
   state.workingBaselineBase64 = null; state.originalBaselineBase64 = null;
   state.generatedImageBase64 = null; state.currentCostEstimate = null;
-  state.designHistory = []; state.seasonalImages = {};
+  state.designHistory = []; state.currentHistoryIndex = -1; state.seasonalImages = {};
   if (typeof _visionCostCache !== 'undefined') _visionCostCache.clear();
 
   const costBadge = document.getElementById('costBadge');
@@ -2074,6 +2075,7 @@ function resetDesign() {
   state.iterationCount = 0;
   state.cumulativePrompts = [];
   state.designHistory = [];
+  state.currentHistoryIndex = -1;
   state.sectionScores = new Array(10).fill(0);
   state.currentScore = 0;
   state.currentTier = 'none';
@@ -2495,6 +2497,7 @@ function pushHistory() {
     prompts: [...state.cumulativePrompts],
     iteration: state.iterationCount
   });
+  state.currentHistoryIndex = state.designHistory.length - 1;
   updateHistoryTimeline();
   const undoBtn = document.getElementById('btnUndo');
   if (undoBtn && state.designHistory.length > 1) undoBtn.style.display = '';
@@ -2502,23 +2505,15 @@ function pushHistory() {
 
 function undoDesign() {
   if (state.designHistory.length < 2) { showToast('Nothing to undo', 'info'); return; }
-  // Pop current, restore previous
-  state.designHistory.pop();
-  const prev = state.designHistory[state.designHistory.length - 1];
-  state.generatedImageBase64 = prev.imageBase64;
-  state.workingBaselineBase64 = prev.imageBase64;
-  state.sectionScores = [...prev.scores];
-  state.currentScore = prev.score;
-  state.currentTier = prev.tier;
-  state.cumulativePrompts = [...prev.prompts];
-  state.iterationCount = prev.iteration;
-  displayGeneratedImage(prev.imageBase64);
-  updateScoreDisplay(prev.score, prev.scores);
-  document.getElementById('iterationBadge').textContent = `Iteration ${prev.iteration}`;
-  addChatMessage('ava', '↩️ Reverted to previous iteration.');
-  if (state.designHistory.length < 2) document.getElementById('btnUndo').style.display = 'none';
-  updateHistoryTimeline();
-  showToast('Design undone', 'success');
+  const currentIdx = (typeof state.currentHistoryIndex === 'number' && state.currentHistoryIndex >= 0)
+    ? state.currentHistoryIndex
+    : state.designHistory.length - 1;
+  if (currentIdx > 0) {
+    selectHistory(currentIdx - 1);
+    showToast('Viewing previous iteration', 'info');
+  } else {
+    showToast('Already at earliest iteration', 'info');
+  }
 }
 
 function updateHistoryTimeline() {
@@ -2526,21 +2521,29 @@ function updateHistoryTimeline() {
   if (!timeline) return;
   if (state.designHistory.length < 1) { timeline.style.display = 'none'; return; }
   timeline.style.display = 'flex';
+  const activeIdx = (typeof state.currentHistoryIndex === 'number' && state.currentHistoryIndex >= 0 && state.currentHistoryIndex < state.designHistory.length)
+    ? state.currentHistoryIndex
+    : state.designHistory.length - 1;
+
   timeline.innerHTML = state.designHistory.map((h, i) => {
-    const isActive = i === state.designHistory.length - 1;
+    const isActive = i === activeIdx;
     const src = h.imageBase64.startsWith('data:') ? h.imageBase64 : `data:image/png;base64,${h.imageBase64}`;
-    return `<div class="history-thumb ${isActive ? 'active' : ''}" onclick="restoreHistory(${i})" title="Iteration ${h.iteration} — ${h.score} pts">
+    return `<div class="history-thumb ${isActive ? 'active' : ''}" onclick="selectHistory(${i})" title="Iteration ${h.iteration} — ${h.score} pts (Click to view)">
       <img src="${src}" alt="Iter ${h.iteration}">
       <span class="history-thumb-label">#${h.iteration}</span>
     </div>`;
   }).join('');
-  timeline.scrollLeft = timeline.scrollWidth;
+  const activeThumb = timeline.querySelector('.history-thumb.active');
+  if (activeThumb) {
+    activeThumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  } else {
+    timeline.scrollLeft = timeline.scrollWidth;
+  }
 }
 
-function restoreHistory(index) {
+function selectHistory(index) {
   if (index < 0 || index >= state.designHistory.length) return;
-  // Trim history to selected point
-  state.designHistory = state.designHistory.slice(0, index + 1);
+  state.currentHistoryIndex = index;
   const entry = state.designHistory[index];
   state.generatedImageBase64 = entry.imageBase64;
   state.workingBaselineBase64 = entry.imageBase64;
@@ -2549,12 +2552,25 @@ function restoreHistory(index) {
   state.currentTier = entry.tier;
   state.cumulativePrompts = [...entry.prompts];
   state.iterationCount = entry.iteration;
+
   displayGeneratedImage(entry.imageBase64);
   updateScoreDisplay(entry.score, entry.scores);
-  document.getElementById('iterationBadge').textContent = `Iteration ${entry.iteration}`;
-  addChatMessage('ava', `↩️ Restored to iteration ${entry.iteration}.`);
+
+  const badge = document.getElementById('iterationBadge');
+  if (badge) {
+    badge.textContent = `Iteration ${entry.iteration} of ${state.designHistory.length}`;
+  }
+
+  addChatMessage('ava', `👀 Viewing <strong>Iteration ${entry.iteration}</strong> of ${state.designHistory.length} (${entry.score} pts). Tap any thumbnail to compare versions freely.`);
   updateHistoryTimeline();
-  if (state.designHistory.length < 2) document.getElementById('btnUndo').style.display = 'none';
+
+  const undoBtn = document.getElementById('btnUndo');
+  if (undoBtn) undoBtn.style.display = state.currentHistoryIndex > 0 ? '' : 'none';
+}
+
+// Backward compatibility alias for any existing caller
+function restoreHistory(index) {
+  selectHistory(index);
 }
 
 // ========== SEASONAL VIEWS (P1) ==========

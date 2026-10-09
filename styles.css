@@ -336,36 +336,90 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
 }
 
 .ava-chat-messages {
-  flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
-  padding: 8px 0; min-height: 0;
+  flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+  padding: 10px 4px; min-height: 0;
+  scrollbar-width: thin;
 }
 .chat-msg {
-  padding: 10px 14px; border-radius: var(--radius-md); font-size: 13px; line-height: 1.6;
-  animation: fadeIn 0.3s ease;
+  padding: 12px 16px; border-radius: var(--radius-md); font-size: 14.5px; line-height: 1.55;
+  animation: fadeIn 0.25s ease;
+  word-break: break-word;
+  position: relative;
 }
 .chat-msg.ava {
-  background: rgba(17,17,17,0.06); border: 1px solid rgba(17,17,17,0.1);
-  border-left: 3px solid var(--think-black);
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid rgba(0, 48, 135, 0.16);
+  border-left: 4px solid #003087;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+  align-self: flex-start;
+  max-width: 94%;
+}
+.chat-msg.ava::before {
+  content: 'AVA';
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #003087;
+  background: rgba(0, 48, 135, 0.08);
+  padding: 2px 7px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+.chat-msg.ava strong {
+  color: #003087;
+  font-weight: 700;
+}
+.chat-msg.ava em {
+  color: #475569;
+  font-style: italic;
+}
+.chat-msg.ava a {
+  color: #003087;
+  text-decoration: underline;
+  font-weight: 600;
 }
 .chat-msg.user {
-  background: rgba(253,185,39,0.08); border: 1px solid rgba(253,185,39,0.15);
-  align-self: flex-end; max-width: 90%;
+  background: linear-gradient(135deg, #003087 0%, #001f5c 100%);
+  color: #ffffff;
+  border: 1px solid rgba(253, 185, 39, 0.4);
+  box-shadow: 0 3px 10px rgba(0, 48, 135, 0.25);
+  align-self: flex-end;
+  max-width: 88%;
+  border-radius: 16px 16px 4px 16px;
+  font-weight: 500;
+}
+.chat-msg.user::before {
+  content: 'YOU';
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #FDB927;
+  margin-bottom: 4px;
+  opacity: 0.95;
 }
 .ava-chat-input { border-top: 1px solid var(--border-color); padding-top: 10px; flex-shrink: 0; }
 .ava-input-row { display: flex; gap: 8px; }
 .ava-input-row textarea {
-  flex: 1; resize: none; border-radius: var(--radius-md); padding: 10px 14px;
-  background: rgba(0,0,0,0.03); border: 1px solid var(--border-color);
-  color: var(--text-primary); font-family: var(--font-family); font-size: 13px;
-  outline: none; transition: border-color 0.2s;
+  flex: 1; resize: none; border-radius: var(--radius-md); padding: 12px 14px;
+  background: #ffffff; border: 1.5px solid rgba(0, 48, 135, 0.25);
+  color: #0f172a; font-family: var(--font-family); font-size: 15px; line-height: 1.4;
+  outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.04);
 }
-.ava-input-row textarea:focus { border-color: var(--think-black); }
+.ava-input-row textarea:focus { border-color: #003087; box-shadow: 0 0 0 3px rgba(0,48,135,0.15); }
 .ava-send-btn {
-  width: 42px; height: 42px; border-radius: var(--radius-md); border: none;
-  background: var(--think-black); color: #fff; cursor: pointer;
+  width: 46px; height: 46px; border-radius: var(--radius-md); border: none;
+  background: linear-gradient(135deg, #003087 0%, #001a4d 100%);
+  color: #FDB927; cursor: pointer;
   display: flex; align-items: center; justify-content: center; transition: all 0.2s; flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0,48,135,0.3);
 }
-.ava-send-btn:hover { transform: scale(1.05); box-shadow: 0 4px 16px rgba(17,17,17,0.3); }
+.ava-send-btn:hover { transform: scale(1.05); box-shadow: 0 4px 16px rgba(0,48,135,0.4); }
 .ava-send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 .ava-send-btn.loading { animation: pulse 1.5s infinite; }
 
@@ -811,21 +865,39 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
 
 /* ── Design History Timeline ── */
 .history-timeline {
-  display: flex; gap: 6px; padding: 6px 0; overflow-x: auto;
+  display: flex; gap: 8px; padding: 8px 4px; overflow-x: auto;
   scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+  align-items: center;
 }
 .history-thumb {
-  width: 56px; height: 56px; border-radius: 8px; overflow: hidden;
+  width: 58px; height: 58px; border-radius: 10px; overflow: hidden;
   border: 2px solid var(--border-color); cursor: pointer;
-  flex-shrink: 0; transition: all 0.2s; position: relative;
+  flex-shrink: 0; transition: all 0.2s ease; position: relative;
+  background: #000;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
-.history-thumb:hover { border-color: var(--think-black); transform: scale(1.08); }
-.history-thumb.active { border-color: var(--ava-gold); box-shadow: 0 0 0 2px var(--ava-gold); }
-.history-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.history-thumb:hover {
+  border-color: #003087;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+.history-thumb.active {
+  border-color: var(--ava-gold);
+  box-shadow: 0 0 0 3px rgba(253, 185, 39, 0.5), 0 4px 14px rgba(253, 185, 39, 0.35);
+  transform: scale(1.06);
+}
+.history-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .history-thumb-label {
   position: absolute; bottom: 0; left: 0; right: 0;
-  font-size: 8px; font-weight: 700; text-align: center;
-  background: rgba(0,0,0,0.6); color: #fff; padding: 1px 0;
+  font-size: 9px; font-weight: 800; text-align: center;
+  background: rgba(0,0,0,0.78); color: #fff; padding: 2px 0;
+  letter-spacing: 0.5px;
+}
+.history-thumb.active .history-thumb-label {
+  background: var(--ava-gold);
+  color: #003087;
+  font-weight: 900;
 }
 
 /* ── Seasonal Modal ── */
@@ -1385,8 +1457,22 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
   }
-  .sheet-col-canvas { order: 1; min-height: 40vh; flex-shrink: 0; }
-  .sheet-col-chat   { order: 2; min-height: 180px; max-height: 40vh; overflow-y: auto; flex-shrink: 0; }
+  .sheet-col-canvas { order: 1; min-height: 36vh; flex-shrink: 0; }
+  .sheet-col-chat   {
+    order: 2;
+    min-height: 280px;
+    max-height: none;
+    overflow-y: visible;
+    flex-shrink: 0;
+    background: #ffffff;
+    border-radius: 16px;
+    margin: 10px 8px;
+    padding: 16px;
+    border: 1px solid rgba(0, 48, 135, 0.14);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  }
+  .ava-chat-panel { height: auto; min-height: 260px; }
+  .ava-chat-messages { min-height: 160px; max-height: 340px; padding: 8px 2px; }
   .sheet-col-score  { order: 3; flex-shrink: 0; padding-bottom: 80px; }
   .map-workspace { grid-template-columns: 1fr; }
   .map-col-ava { display: none; }
@@ -2698,11 +2784,12 @@ body.workspace-active .projects-gallery-view { display: none !important; }
 /* ── Mobile Chat Slide-Up Panel ── */
 .ava-mobile-chat {
   display: none; /* only shown via media query */
-  position: fixed; bottom: 0; left: 0; right: 0; z-index: 250;
-  height: 70dvh; height: 70vh; max-height: 600px;
-  background: var(--bg-light);
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 350;
+  height: 75dvh; height: 75vh; max-height: 640px;
+  background: #ffffff;
   border-radius: 20px 20px 0 0;
-  box-shadow: 0 -8px 40px rgba(0,0,0,0.2);
+  box-shadow: 0 -8px 40px rgba(0,0,0,0.35);
+  border-top: 3px solid var(--ava-gold);
   transform: translateY(100%);
   transition: transform 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94);
   flex-direction: column; overflow: hidden;
@@ -2713,14 +2800,17 @@ body.workspace-active .projects-gallery-view { display: none !important; }
 .ava-mobile-chat-handle {
   display: flex; align-items: center; justify-content: center;
   padding: 8px; flex-shrink: 0; cursor: grab;
+  background: linear-gradient(135deg, #003087 0%, #001f5c 100%);
 }
 .ava-mobile-chat-handle::before {
-  content: ''; width: 40px; height: 4px; border-radius: 2px;
-  background: rgba(0,0,0,0.15);
+  content: ''; width: 42px; height: 4px; border-radius: 2px;
+  background: rgba(255,255,255,0.4);
 }
 .ava-mobile-chat-header {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 0 16px 12px; border-bottom: 1px solid var(--border-color);
+  padding: 4px 16px 12px;
+  background: linear-gradient(135deg, #003087 0%, #001f5c 100%);
+  border-bottom: 1px solid rgba(253,185,39,0.3);
   flex-shrink: 0;
 }
 .ava-mobile-chat-header-left {
@@ -2730,21 +2820,25 @@ body.workspace-active .projects-gallery-view { display: none !important; }
   width: 40px; height: 40px; border-radius: 50%; object-fit: cover;
   border: 2px solid var(--ava-gold);
 }
-.ava-mobile-chat-name { font-size: 16px; font-weight: 700; color: var(--text-primary); }
-.ava-mobile-chat-role { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+.ava-mobile-chat-name { font-size: 17px; font-weight: 800; color: #ffffff; }
+.ava-mobile-chat-role { font-size: 11px; color: var(--ava-gold); font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; }
 .ava-mobile-chat-close {
   width: 36px; height: 36px; border-radius: 50%; border: none;
-  background: rgba(0,0,0,0.05); cursor: pointer;
+  background: rgba(255,255,255,0.18); color: #ffffff; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
+  transition: background 0.2s;
 }
+.ava-mobile-chat-close:hover { background: rgba(255,255,255,0.3); }
 .ava-mobile-chat-close .material-symbols-outlined { font-size: 20px; }
 .ava-mobile-chat-messages {
-  flex: 1; overflow-y: auto; padding: 12px 16px;
+  flex: 1; overflow-y: auto; padding: 14px 16px;
+  background: #f1f5f9;
+  display: flex; flex-direction: column; gap: 10px;
   -webkit-overflow-scrolling: touch;
 }
 .ava-mobile-chat-input {
-  padding: 12px 16px; border-top: 1px solid var(--border-color);
-  flex-shrink: 0; background: var(--bg-surface);
+  padding: 12px 16px; border-top: 1px solid rgba(0,48,135,0.12);
+  flex-shrink: 0; background: #ffffff;
 }
 
 /* ── Tablet breakpoint (≤900px) — enhanced ── */
@@ -2857,7 +2951,24 @@ body.workspace-active .projects-gallery-view { display: none !important; }
 
   /* Design workspace stacked */
   .sheet-content { display: flex !important; flex-direction: column; overflow-y: auto !important; }
-  .sheet-col-chat { max-height: 35vh; overflow-y: auto; }
+  .sheet-col-chat {
+    min-height: 280px;
+    max-height: none;
+    overflow-y: visible;
+    margin: 8px 4px;
+    padding: 14px;
+    border-radius: 14px;
+    background: #ffffff;
+    border: 1px solid rgba(0, 48, 135, 0.15);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.07);
+  }
+  .ava-chat-panel { height: auto; min-height: 260px; }
+  .ava-chat-messages { min-height: 150px; max-height: 300px; padding: 6px 2px; }
+  .chat-msg { font-size: 14px; padding: 11px 13px; }
+  .ava-input-row textarea,
+  #avaMobileChatInput {
+    font-size: 16px !important; /* 16px prevents iOS Safari auto-zoom on mobile */
+  }
   .sheet-col-score {
     max-height: none;
     overflow-y: auto;
