@@ -315,7 +315,9 @@ function openDesignSheet(siteId) {
   const btnSeasonal = document.getElementById('btnSeasonal'); if (btnSeasonal) btnSeasonal.style.display = 'none';
   const btnEditRegion = document.getElementById('btnEditRegion'); if (btnEditRegion) btnEditRegion.style.display = 'none';
   if (typeof INFILL_TOOL !== 'undefined' && INFILL_TOOL.isActive) INFILL_TOOL.deactivate();
+  const versionsBar = document.getElementById('versionsBar'); if (versionsBar) versionsBar.style.display = 'none';
   const timeline = document.getElementById('historyTimeline'); if (timeline) { timeline.style.display = 'none'; timeline.innerHTML = ''; }
+  const iterChip = document.getElementById('iterationContextChip'); if (iterChip) iterChip.style.display = 'none';
 
   if (window.AVA_TTS) AVA_TTS.stop();
 
@@ -686,7 +688,7 @@ async function handleDesign(override) {
 
     } else if (result?.imageBase64) {
       // ── Visualization Mode: display rendered image ──
-      state.iterationCount++;
+      state.iterationCount = state.designHistory.length + 1;
       document.getElementById('iterationBadge').textContent = `Iteration ${state.iterationCount}`;
       // Show iteration mode toggle after first generation
       const iterateBar = document.getElementById('iterateBar');
@@ -734,6 +736,15 @@ async function handleDesign(override) {
       generateMission(scores, totalScore);
       generateScoreFeedback(oldScores, scores, totalScore, finalPrompt);
       pushHistory();
+
+      // Auto-scroll on phone/tablet so user immediately sees their generated design and version strip
+      if (window.innerWidth <= 900) {
+        setTimeout(() => {
+          const view = document.getElementById('beforeAfterView');
+          if (view) view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 150);
+      }
+
       // ── Ecological Fit Score — runs async, non-blocking ──
       if (window.ECO_FIT && window.AVA_PLANTS) {
         const _ecoText = [finalPrompt, result?.text || '', state.cumulativePrompts.join('. ')].join(' ');
@@ -960,6 +971,8 @@ function initScorePanel() {
 
   const maxTotal = sys.max || sections.reduce((sum, s) => sum + (s.maxPts || 0), 0) || 200;
   document.getElementById('scoreValue').textContent = baselineScore.toString();
+  const navScoreVal = document.getElementById('navScoreVal');
+  if (navScoreVal) navScoreVal.textContent = baselineScore.toString();
   document.querySelector('.score-ring-max').textContent = `/${maxTotal}`;
   const offset = 326.73 - (baselineScore / maxTotal) * 326.73;
   document.getElementById('scoreRingProgress').style.strokeDashoffset = offset.toString();
@@ -1038,6 +1051,8 @@ function updateScoreDisplay(total, scores) {
   const maxTotal = sys.max || sections.reduce((sum, s) => sum + s.maxPts, 0) || 200;
 
   document.getElementById('scoreValue').textContent = total;
+  const navScoreVal = document.getElementById('navScoreVal');
+  if (navScoreVal) navScoreVal.textContent = total;
   document.querySelector('.score-ring-max').textContent = `/${maxTotal}`;
   const circumference = 326.73;
   document.getElementById('scoreRingProgress').style.strokeDashoffset =
@@ -2064,9 +2079,12 @@ function submitPPGIS() {
 // ========== ITERATION MODE ==========
 function setIterateMode(on) {
   state.iterateMode = on;
-  document.getElementById('btnIterateOn').classList.toggle('active', on);
-  document.getElementById('btnIterateFresh').classList.toggle('active', !on);
-  showToast(on ? 'Build On: next design builds on your current work' : 'Start Fresh: next design starts from original photo', 'info');
+  const btnOn = document.getElementById('btnIterateOn');
+  const btnFresh = document.getElementById('btnIterateFresh');
+  if (btnOn) btnOn.classList.toggle('active', on);
+  if (btnFresh) btnFresh.classList.toggle('active', !on);
+  _updateIterationContextChip();
+  showToast(on ? 'Build On: next design builds on your selected version' : 'Start Fresh: next design starts from original photo', 'info');
 }
 
 function resetDesign() {
@@ -2085,8 +2103,12 @@ function resetDesign() {
   document.getElementById('iterateBar').style.display = 'none';
   document.getElementById('iterationBadge').textContent = '';
   document.getElementById('canvasActions').style.display = 'none';
+  const versionsBar = document.getElementById('versionsBar');
+  if (versionsBar) versionsBar.style.display = 'none';
   const timeline = document.getElementById('historyTimeline');
   if (timeline) timeline.innerHTML = '';
+  const chip = document.getElementById('iterationContextChip');
+  if (chip) chip.style.display = 'none';
   initScorePanel();
   addChatMessage('ava', '↩️ Design reset! Starting fresh from the original baseline.');
   showToast('Design reset to original', 'info');
@@ -2444,16 +2466,30 @@ function initBeforeAfterSlider() {
   document.addEventListener('mouseup', () => dragging = false);
   document.addEventListener('mousemove', e => { if (dragging) updateSlider(e.clientX); });
 
-  // Touch events — critical for mobile
+  // Touch events — critical for mobile: touch handle knob or drag across canvas
   document.addEventListener('touchstart', e => {
-    if (e.target.closest('#sliderHandle') || e.target.closest('.ba-handle-knob')) { dragging = true; e.preventDefault(); }
-  }, { passive: false });
+    if (e.target.closest('#sliderHandle') || e.target.closest('.ba-handle-knob') ||
+       (e.target.closest('#beforeAfterView') && !e.target.closest('.cost-badge') && !e.target.closest('#infillCanvas') && !e.target.closest('button') && !e.target.closest('.hud-btn'))) {
+      dragging = true;
+      if (e.touches && e.touches[0]) updateSlider(e.touches[0].clientX);
+    }
+  }, { passive: true });
   document.addEventListener('touchend', () => dragging = false);
   document.addEventListener('touchmove', e => {
     if (!dragging) return;
-    e.preventDefault();
-    updateSlider(e.touches[0].clientX);
-  }, { passive: false });
+    if (e.touches && e.touches[0]) updateSlider(e.touches[0].clientX);
+  }, { passive: true });
+
+  // Tap baseline or designed labels to snap slider
+  document.addEventListener('click', e => {
+    if (e.target.closest('.ba-label-before')) {
+      const overlay = getOverlay(); const handle = getHandle();
+      if (overlay && handle) { overlay.style.clipPath = 'inset(0 0 0 98%)'; handle.style.left = '98%'; }
+    } else if (e.target.closest('.ba-label-after')) {
+      const overlay = getOverlay(); const handle = getHandle();
+      if (overlay && handle) { overlay.style.clipPath = 'inset(0 0 0 2%)'; handle.style.left = '2%'; }
+    }
+  });
 
   // Double-click snap: toggle 0% ↔ 100%
   document.addEventListener('dblclick', e => {
@@ -2486,58 +2522,78 @@ function initBeforeAfterSlider() {
   });
 }
 
-// ========== DESIGN HISTORY / UNDO (P3) ==========
+// ========== DESIGN HISTORY & VERSIONING ==========
 function pushHistory() {
   if (!state.generatedImageBase64) return;
+  const iterNum = state.designHistory.length + 1;
+  const parentIter = (typeof state.currentHistoryIndex === 'number' && state.currentHistoryIndex >= 0 && state.designHistory[state.currentHistoryIndex])
+    ? state.designHistory[state.currentHistoryIndex].iteration
+    : (state.designHistory.length > 0 ? state.designHistory[state.designHistory.length - 1].iteration : 0);
+
   state.designHistory.push({
     imageBase64: state.generatedImageBase64,
     scores: [...state.sectionScores],
     tier: state.currentTier,
     score: state.currentScore,
     prompts: [...state.cumulativePrompts],
-    iteration: state.iterationCount
+    iteration: iterNum,
+    parentIteration: parentIter
   });
   state.currentHistoryIndex = state.designHistory.length - 1;
+  state.iterationCount = iterNum;
+
+  const badge = document.getElementById('iterationBadge');
+  if (badge) badge.textContent = `Iteration ${iterNum} of ${state.designHistory.length}`;
+
   updateHistoryTimeline();
   const undoBtn = document.getElementById('btnUndo');
-  if (undoBtn && state.designHistory.length > 1) undoBtn.style.display = '';
+  if (undoBtn && state.designHistory.length > 0) undoBtn.style.display = '';
 }
 
 function undoDesign() {
-  if (state.designHistory.length < 2) { showToast('Nothing to undo', 'info'); return; }
-  const currentIdx = (typeof state.currentHistoryIndex === 'number' && state.currentHistoryIndex >= 0)
+  if (state.designHistory.length < 1) { showToast('Nothing to undo', 'info'); return; }
+  const currentIdx = (typeof state.currentHistoryIndex === 'number')
     ? state.currentHistoryIndex
     : state.designHistory.length - 1;
   if (currentIdx > 0) {
     selectHistory(currentIdx - 1);
     showToast('Viewing previous iteration', 'info');
+  } else if (currentIdx === 0) {
+    selectBaseline();
+    showToast('Viewing site baseline', 'info');
   } else {
-    showToast('Already at earliest iteration', 'info');
+    showToast('Already at site baseline', 'info');
   }
 }
 
-function updateHistoryTimeline() {
-  const timeline = document.getElementById('historyTimeline');
-  if (!timeline) return;
-  if (state.designHistory.length < 1) { timeline.style.display = 'none'; return; }
-  timeline.style.display = 'flex';
-  const activeIdx = (typeof state.currentHistoryIndex === 'number' && state.currentHistoryIndex >= 0 && state.currentHistoryIndex < state.designHistory.length)
-    ? state.currentHistoryIndex
-    : state.designHistory.length - 1;
+function selectBaseline() {
+  state.currentHistoryIndex = -1;
+  state.workingBaselineBase64 = null;
+  const config = SITE_CONFIGS[state.activeSite];
+  if (!config) return;
 
-  timeline.innerHTML = state.designHistory.map((h, i) => {
-    const isActive = i === activeIdx;
-    const src = h.imageBase64.startsWith('data:') ? h.imageBase64 : `data:image/png;base64,${h.imageBase64}`;
-    return `<div class="history-thumb ${isActive ? 'active' : ''}" onclick="selectHistory(${i})" title="Iteration ${h.iteration} — ${h.score} pts (Click to view)">
-      <img src="${src}" alt="Iter ${h.iteration}">
-      <span class="history-thumb-label">#${h.iteration}</span>
-    </div>`;
-  }).join('');
-  const activeThumb = timeline.querySelector('.history-thumb.active');
-  if (activeThumb) {
-    activeThumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-  } else {
-    timeline.scrollLeft = timeline.scrollWidth;
+  const baView = document.getElementById('beforeAfterView');
+  if (baView) baView.style.display = 'none';
+  const baseView = document.getElementById('baselineView');
+  if (baseView) {
+    baseView.style.display = 'block';
+    const baseImg = document.getElementById('baselineImg');
+    if (baseImg) baseImg.src = config.baselineImage;
+  }
+
+  initScorePanel();
+
+  const badge = document.getElementById('iterationBadge');
+  if (badge) badge.textContent = 'Baseline (Original Site)';
+
+  addChatMessage('ava', `👀 Viewing <strong>Original Site Baseline</strong> (${state.currentScore} pts). Type a prompt below or tap Auto-Design to create a fresh design variation from scratch.`);
+  updateHistoryTimeline();
+
+  const undoBtn = document.getElementById('btnUndo');
+  if (undoBtn) undoBtn.style.display = 'none';
+
+  if (window.innerWidth <= 900) {
+    baseView?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 }
 
@@ -2553,6 +2609,11 @@ function selectHistory(index) {
   state.cumulativePrompts = [...entry.prompts];
   state.iterationCount = entry.iteration;
 
+  const baseView = document.getElementById('baselineView');
+  if (baseView) baseView.style.display = 'none';
+  const baView = document.getElementById('beforeAfterView');
+  if (baView) baView.style.display = 'block';
+
   displayGeneratedImage(entry.imageBase64);
   updateScoreDisplay(entry.score, entry.scores);
 
@@ -2561,16 +2622,143 @@ function selectHistory(index) {
     badge.textContent = `Iteration ${entry.iteration} of ${state.designHistory.length}`;
   }
 
-  addChatMessage('ava', `👀 Viewing <strong>Iteration ${entry.iteration}</strong> of ${state.designHistory.length} (${entry.score} pts). Tap any thumbnail to compare versions freely.`);
+  addChatMessage('ava', `👀 Viewing <strong>Iteration ${entry.iteration}</strong> of ${state.designHistory.length} (${entry.score} pts). You can now iterate directly from this version!`);
   updateHistoryTimeline();
 
   const undoBtn = document.getElementById('btnUndo');
-  if (undoBtn) undoBtn.style.display = state.currentHistoryIndex > 0 ? '' : 'none';
+  if (undoBtn) undoBtn.style.display = '';
+
+  if (window.innerWidth <= 900) {
+    baView?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 // Backward compatibility alias for any existing caller
 function restoreHistory(index) {
   selectHistory(index);
+}
+
+function updateHistoryTimeline() {
+  const versionsBar = document.getElementById('versionsBar');
+  const timeline = document.getElementById('historyTimeline');
+  if (!timeline) return;
+  if (state.designHistory.length < 1) {
+    if (versionsBar) versionsBar.style.display = 'none';
+    timeline.style.display = 'none';
+    return;
+  }
+  if (versionsBar) versionsBar.style.display = 'block';
+  timeline.style.display = 'flex';
+
+  const config = SITE_CONFIGS[state.activeSite] || {};
+  const baselineSrc = config.baselineImage || '';
+  const isBaselineActive = state.currentHistoryIndex === -1;
+  const activeIdx = (typeof state.currentHistoryIndex === 'number' && state.currentHistoryIndex >= 0 && state.currentHistoryIndex < state.designHistory.length)
+    ? state.currentHistoryIndex
+    : (isBaselineActive ? -1 : state.designHistory.length - 1);
+
+  // Baseline thumbnail
+  let html = `
+    <div class="history-thumb baseline-thumb ${isBaselineActive ? 'active' : ''}" onclick="selectBaseline()" title="Original Site Baseline (Click to view)">
+      <img src="${baselineSrc}" alt="Baseline">
+      <span class="history-thumb-score">Base</span>
+      <span class="history-thumb-label">BASELINE</span>
+    </div>
+  `;
+
+  // Iteration thumbnails
+  html += state.designHistory.map((h, i) => {
+    const isActive = i === activeIdx;
+    const src = h.imageBase64.startsWith('data:') ? h.imageBase64 : `data:image/png;base64,${h.imageBase64}`;
+    return `
+      <div class="history-thumb ${isActive ? 'active' : ''}" onclick="selectHistory(${i})" title="Iteration ${h.iteration} — ${h.score} pts (Click to view & iterate)">
+        <img src="${src}" alt="Iter ${h.iteration}">
+        <span class="history-thumb-score">${h.score} pts</span>
+        <span class="history-thumb-label">#${h.iteration}</span>
+      </div>
+    `;
+  }).join('');
+
+  timeline.innerHTML = html;
+
+  const countEl = document.getElementById('versionsCount');
+  if (countEl) countEl.textContent = `${state.designHistory.length} ${state.designHistory.length === 1 ? 'version' : 'versions'}`;
+
+  const statusEl = document.getElementById('versionsBarStatus');
+  if (statusEl) {
+    if (isBaselineActive) {
+      statusEl.textContent = 'Viewing: Original Baseline';
+    } else if (activeIdx >= 0 && state.designHistory[activeIdx]) {
+      const activeEntry = state.designHistory[activeIdx];
+      statusEl.textContent = `Viewing: Version #${activeEntry.iteration} (${activeEntry.score} pts)`;
+    }
+  }
+
+  _updateIterationContextChip();
+
+  const activeThumb = timeline.querySelector('.history-thumb.active');
+  if (activeThumb) {
+    activeThumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  } else {
+    timeline.scrollLeft = timeline.scrollWidth;
+  }
+}
+
+function _updateIterationContextChip() {
+  const chip = document.getElementById('iterationContextChip');
+  const label = document.getElementById('iterContextLabel');
+  const btnIterOn = document.getElementById('btnIterateOn');
+  if (!chip || !label) return;
+
+  if (state.designHistory.length === 0) {
+    chip.style.display = 'none';
+    return;
+  }
+  chip.style.display = 'flex';
+
+  const isBaseline = state.currentHistoryIndex === -1;
+  const activeEntry = (state.currentHistoryIndex >= 0 && state.designHistory[state.currentHistoryIndex])
+    ? state.designHistory[state.currentHistoryIndex]
+    : state.designHistory[state.designHistory.length - 1];
+
+  if (!state.iterateMode || isBaseline) {
+    label.innerHTML = `🆕 <strong>Starting Fresh</strong> from original baseline photo`;
+    if (btnIterOn) btnIterOn.textContent = `🔄 Build on Version #${activeEntry?.iteration || 1}`;
+  } else {
+    label.innerHTML = `🔄 <strong>Iterating on:</strong> Version #${activeEntry.iteration} (${activeEntry.score} pts)`;
+    if (btnIterOn) btnIterOn.textContent = `🔄 Build on Version #${activeEntry.iteration}`;
+  }
+}
+
+function scrollWorkspaceTo(target) {
+  ['Canvas', 'Prompt', 'Score'].forEach(name => {
+    const btn = document.getElementById(`navBtn${name}`);
+    if (btn) btn.classList.toggle('active', name.toLowerCase() === target.toLowerCase());
+  });
+
+  if (target === 'canvas') {
+    const el = (document.getElementById('beforeAfterView')?.style.display !== 'none')
+      ? document.getElementById('beforeAfterView')
+      : document.getElementById('baselineView');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (target === 'prompt') {
+    const el = document.getElementById('promptInput') || document.querySelector('.sheet-col-chat');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const input = document.getElementById('promptInput');
+    if (input) setTimeout(() => input.focus(), 300);
+  } else if (target === 'score') {
+    const el = document.querySelector('.sheet-col-score');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function scrollToVersionsBar() {
+  const bar = document.getElementById('versionsBar');
+  if (bar && bar.style.display !== 'none') {
+    bar.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    scrollWorkspaceTo('canvas');
+  }
 }
 
 // ========== SEASONAL VIEWS (P1) ==========

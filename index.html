@@ -252,6 +252,19 @@
       </button>
     </div>
 
+    <!-- Mobile Workspace Tabs (Visible on mobile/tablet) -->
+    <div class="sheet-mobile-nav" id="sheetMobileNav">
+      <button class="sheet-nav-btn active" id="navBtnCanvas" onclick="scrollWorkspaceTo('canvas')">
+        <span class="material-symbols-outlined">visibility</span> Visual & Versions
+      </button>
+      <button class="sheet-nav-btn" id="navBtnPrompt" onclick="scrollWorkspaceTo('prompt')">
+        <span class="material-symbols-outlined">edit_note</span> Prompt & Chat
+      </button>
+      <button class="sheet-nav-btn" id="navBtnScore" onclick="scrollWorkspaceTo('score')">
+        <span class="material-symbols-outlined">award_star</span> Scores (<span id="navScoreVal">0</span>)
+      </button>
+    </div>
+
     <!-- Sheet Content — 3 Column Layout -->
     <div class="sheet-content">
       <!-- Column 1: AVA Chat -->
@@ -280,6 +293,14 @@
               <img id="refImageThumb" src="" alt="Reference">
               <button class="ref-image-remove" onclick="removeRefImage()" title="Remove reference image">&times;</button>
               <span class="ref-image-label" data-i18n="design.refAttached">Reference image attached</span>
+            </div>
+            <!-- Active Iteration Context Banner -->
+            <div class="iteration-context-chip" id="iterationContextChip" style="display:none">
+              <div class="iter-context-left">
+                <span class="material-symbols-outlined iter-context-icon">change_circle</span>
+                <span class="iter-context-label" id="iterContextLabel">Iterating on: Version 1</span>
+              </div>
+              <button class="iter-view-btn" onclick="scrollToVersionsBar()" title="View and switch versions">Versions ▾</button>
             </div>
             <div class="ava-input-row">
               <button class="ava-ref-upload-btn" onclick="document.getElementById('refImageInput').click()" title="Attach a reference image for design inspiration">
@@ -423,6 +444,19 @@
           <div class="draw-tool-hint">ESC cancel · Del remove</div>
         </div>
 
+        <!-- Design Versions Bar (Timeline) -->
+        <div class="versions-bar" id="versionsBar" style="display:none">
+          <div class="versions-bar-header">
+            <div class="versions-bar-title">
+              <span class="material-symbols-outlined">layers</span>
+              <span>Design Versions</span>
+              <span class="versions-count" id="versionsCount">0 versions</span>
+            </div>
+            <div class="versions-bar-status" id="versionsBarStatus">Viewing: Original Baseline</div>
+          </div>
+          <div class="history-timeline" id="historyTimeline"></div>
+        </div>
+
         <!-- Canvas Actions -->
         <div class="canvas-actions" id="canvasActions" style="display:none">
           <button onclick="undoDesign()" class="undo-btn" id="btnUndo" style="display:none"><span class="material-symbols-outlined">undo</span> Undo</button>
@@ -454,8 +488,6 @@
           <button onclick="resetDesign()"><span class="material-symbols-outlined">restart_alt</span> Reset</button>
           <button onclick="saveToCloud()" class="save-community-btn"><span class="material-symbols-outlined">favorite</span> Save to Community</button>
         </div>
-        <!-- Design History Timeline -->
-        <div class="history-timeline" id="historyTimeline" style="display:none"></div>
       </div>
 
       <!-- Column 3: Score Panel -->
