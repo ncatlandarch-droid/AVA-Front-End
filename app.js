@@ -339,6 +339,7 @@ function openDesignSheet(siteId) {
   const chat = document.getElementById('avaChatMessages');
   chat.innerHTML = '';
   addChatMessage('ava', `Welcome to ${config.name}! ${config.history.summary} Tell me what you'd like to design, or click ✨ Auto-Design.`, true);
+  _offerSessionRestore(siteId);
 
 
   if (siteId.startsWith('parcel_') && config.imageBounds && window.DESIGN_CANVAS) {
@@ -2240,6 +2241,12 @@ function downloadPNG(targetSize) {
 
     // Determine output size
     let outW = origW, outH = origH;
+    // iOS Safari refuses canvases over about 16.7 million pixels (blank or failed file), so cap there
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIOS && targetSize && targetSize > 4000) {
+      showToast('On iPhone and iPad the largest download is 4000 px. Use a computer for the 36" and 45" print sizes.', 'warn', 8000);
+      targetSize = 4000;
+    }
     if (targetSize && targetSize > Math.max(origW, origH)) {
       // Print sizes are square (e.g., 45"×45" = 6750×6750)
       outW = targetSize;
@@ -2927,3 +2934,70 @@ async function downloadSeasonalComposite() {
   a.click();
   showToast('Composite downloaded!', 'success');
 }
+
+
+// ========== KEEP AN IN-PROGRESS DESIGN (iPhone discards background tabs) ==========
+// When the page is hidden (switching apps, locking the phone), the current design is kept in IndexedDB
+// for this device only. Opening the same site again within 12 hours offers to bring it back.
+function _sessionDB() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no indexedDB'));
+    const rq = indexedDB.open('ava_session', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+  });
+}
+
+async function _keepSession() {
+  if (!state.activeSite || !state.generatedImageBase64) return;
+  try {
+    const db = await _sessionDB();
+    db.transaction('kv', 'readwrite').objectStore('kv').put({
+      siteId: state.activeSite, at: Date.now(),
+      image: state.generatedImageBase64, mime: state.generatedImageMimeType || 'image/png',
+      prompts: [...(state.cumulativePrompts || [])], iterationCount: state.iterationCount || 1,
+      sectionScores: [...(state.sectionScores || [])], score: state.currentScore || 0, tier: state.currentTier || 'none',
+      source: state.lastDesignSource || 'typed'
+    }, 'last');
+  } catch (e) { console.warn('[AVA] Could not keep session:', e.message); }
+}
+
+async function _readSession() {
+  try {
+    const db = await _sessionDB();
+    return await new Promise(res => { const r = db.transaction('kv').objectStore('kv').get('last'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); });
+  } catch (e) { return null; }
+}
+
+async function _offerSessionRestore(siteId) {
+  const s0 = await _readSession();
+  if (!s0 || s0.siteId !== siteId || Date.now() - s0.at > 12 * 3600 * 1000 || state.generatedImageBase64) return;
+  addChatMessage('ava', `You have an unfinished design from earlier (${s0.prompts.length} step${s0.prompts.length === 1 ? '' : 's'}). <a href="#" onclick="restoreSession();return false;" style="color:#FDB927;font-weight:700">Tap to bring it back</a>.`, false);
+}
+
+async function restoreSession() {
+  const s0 = await _readSession();
+  if (!s0 || s0.siteId !== state.activeSite) { showToast('Nothing to restore', 'info'); return; }
+  state.generatedImageBase64 = s0.image;
+  state.workingBaselineBase64 = s0.image;           // the next prompt builds on the restored design
+  state.generatedImageMimeType = s0.mime;
+  state.cumulativePrompts = [...s0.prompts];
+  state.sectionScores = [...s0.sectionScores];
+  state.currentScore = s0.score; state.currentTier = s0.tier;
+  state.lastDesignSource = s0.source;
+  state.designHistory = [];
+  const cfg = SITE_CONFIGS[state.activeSite];
+  try { if (!state.originalBaselineBase64 && cfg) state.originalBaselineBase64 = await imageToBase64(cfg.baselineImage); } catch (e) { /* the before image stays the photo */ }
+  const beforeImg = document.getElementById('beforeImg');
+  if (beforeImg && state.originalBaselineBase64) beforeImg.src = state.originalBaselineBase64.startsWith('data:') ? state.originalBaselineBase64 : `data:image/png;base64,${state.originalBaselineBase64}`;
+  displayGeneratedImage(s0.image);
+  pushHistory();
+  state.iterationCount = Math.max(state.iterationCount, s0.iterationCount);
+  const iterateBar = document.getElementById('iterateBar');
+  if (iterateBar) iterateBar.style.display = 'flex';
+  if (typeof updateScoreDisplay === 'function') updateScoreDisplay(state.currentScore, state.sectionScores);
+  addChatMessage('ava', 'Your design is back. Type your next idea to keep building on it.', false);
+}
+
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _keepSession(); });
+window.addEventListener('pagehide', _keepSession);
