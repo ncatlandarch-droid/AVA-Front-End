@@ -319,11 +319,20 @@ function openDesignSheet(siteId) {
   const timeline = document.getElementById('historyTimeline'); if (timeline) { timeline.style.display = 'none'; timeline.innerHTML = ''; }
   const iterChip = document.getElementById('iterationContextChip'); if (iterChip) iterChip.style.display = 'none';
 
-  if (window.AVA_TTS) AVA_TTS.stop();
+  if (window.AVA_TTS) {
+    AVA_TTS.stop();
+    const isMuted = AVA_TTS.isMuted();
+    document.querySelectorAll('.ava-voice-toggle').forEach(vt => {
+      vt.classList.toggle('muted', isMuted);
+      vt.classList.remove('speaking');
+      vt.title = isMuted ? 'AVA Voice OFF — click to unmute' : 'AVA Voice ON — click to mute';
+    });
+  }
 
   initScorePanel();
   document.getElementById('designSheet').classList.add('open');
   document.body.classList.add('workspace-active');
+  scrollWorkspaceTo('canvas');
 
   if (window.GEO?.isReady()) GEO.focusSite(siteId);
 
@@ -2461,9 +2470,18 @@ function initBeforeAfterSlider() {
 
   // Mouse events
   document.addEventListener('mousedown', e => {
-    if (e.target.closest('#sliderHandle') || e.target.closest('.ba-handle-knob')) { dragging = true; e.preventDefault(); }
+    if (e.target.closest('#sliderHandle') || e.target.closest('.ba-handle-knob')) {
+      dragging = true;
+      getView()?.classList.add('is-dragging');
+      e.preventDefault();
+    }
   });
-  document.addEventListener('mouseup', () => dragging = false);
+  document.addEventListener('mouseup', () => {
+    if (dragging) {
+      dragging = false;
+      getView()?.classList.remove('is-dragging');
+    }
+  });
   document.addEventListener('mousemove', e => { if (dragging) updateSlider(e.clientX); });
 
   // Touch events — critical for mobile: touch handle knob or drag across canvas
@@ -2471,10 +2489,16 @@ function initBeforeAfterSlider() {
     if (e.target.closest('#sliderHandle') || e.target.closest('.ba-handle-knob') ||
        (e.target.closest('#beforeAfterView') && !e.target.closest('.cost-badge') && !e.target.closest('#infillCanvas') && !e.target.closest('button') && !e.target.closest('.hud-btn'))) {
       dragging = true;
+      getView()?.classList.add('is-dragging');
       if (e.touches && e.touches[0]) updateSlider(e.touches[0].clientX);
     }
   }, { passive: true });
-  document.addEventListener('touchend', () => dragging = false);
+  document.addEventListener('touchend', () => {
+    if (dragging) {
+      dragging = false;
+      getView()?.classList.remove('is-dragging');
+    }
+  });
   document.addEventListener('touchmove', e => {
     if (!dragging) return;
     if (e.touches && e.touches[0]) updateSlider(e.touches[0].clientX);
@@ -2708,13 +2732,16 @@ function _updateIterationContextChip() {
   const chip = document.getElementById('iterationContextChip');
   const label = document.getElementById('iterContextLabel');
   const btnIterOn = document.getElementById('btnIterateOn');
-  if (!chip || !label) return;
+  const vqiActiveTag = document.getElementById('vqiActiveTag');
+  const vqiModeText = document.getElementById('vqiModeText');
 
   if (state.designHistory.length === 0) {
-    chip.style.display = 'none';
+    if (chip) chip.style.display = 'none';
+    if (vqiActiveTag) vqiActiveTag.textContent = 'Baseline photo active';
+    if (vqiModeText) vqiModeText.textContent = '🆕 Fresh from Baseline';
     return;
   }
-  chip.style.display = 'flex';
+  if (chip) chip.style.display = 'flex';
 
   const isBaseline = state.currentHistoryIndex === -1;
   const activeEntry = (state.currentHistoryIndex >= 0 && state.designHistory[state.currentHistoryIndex])
@@ -2722,12 +2749,42 @@ function _updateIterationContextChip() {
     : state.designHistory[state.designHistory.length - 1];
 
   if (!state.iterateMode || isBaseline) {
-    label.innerHTML = `🆕 <strong>Starting Fresh</strong> from original baseline photo`;
+    if (label) label.innerHTML = `🆕 <strong>Starting Fresh</strong> from original baseline photo`;
     if (btnIterOn) btnIterOn.textContent = `🔄 Build on Version #${activeEntry?.iteration || 1}`;
+    if (vqiActiveTag) vqiActiveTag.innerHTML = `Baseline active (Fresh mode)`;
+    if (vqiModeText) vqiModeText.innerHTML = `🆕 Switch to Build On`;
   } else {
-    label.innerHTML = `🔄 <strong>Iterating on:</strong> Version #${activeEntry.iteration} (${activeEntry.score} pts)`;
+    if (label) label.innerHTML = `🔄 <strong>Iterating on:</strong> Version #${activeEntry.iteration} (${activeEntry.score} pts)`;
     if (btnIterOn) btnIterOn.textContent = `🔄 Build on Version #${activeEntry.iteration}`;
+    if (vqiActiveTag) vqiActiveTag.innerHTML = `Iterating on: <strong>Version #${activeEntry.iteration}</strong> (${activeEntry.score} pts)`;
+    if (vqiModeText) vqiModeText.innerHTML = `🔄 Build on #${activeEntry.iteration}`;
   }
+}
+
+function toggleIterateMode() {
+  setIterateMode(!state.iterateMode);
+}
+
+function handleVqiDesign() {
+  const input = document.getElementById('vqiInput');
+  const val = input ? input.value.trim() : '';
+  if (!val) {
+    showToast('Please type a design idea to iterate', 'info');
+    if (input) input.focus();
+    return;
+  }
+  const promptInput = document.getElementById('promptInput');
+  if (promptInput) promptInput.value = val;
+  input.value = '';
+  handleDesign();
+}
+
+function handleVqiChip(chipText) {
+  const promptInput = document.getElementById('promptInput');
+  if (promptInput) promptInput.value = chipText;
+  const vqiInput = document.getElementById('vqiInput');
+  if (vqiInput) vqiInput.value = '';
+  handleDesign();
 }
 
 function scrollWorkspaceTo(target) {

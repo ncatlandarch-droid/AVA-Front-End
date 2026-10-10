@@ -247,9 +247,34 @@
         <span id="sheetSiteName">Select a site</span>
         <span class="sheet-iteration-badge" id="iterationBadge">Iteration 0</span>
       </div>
-      <button class="sheet-close-btn" onclick="closeDesignSheet()" title="Close">
-        <span class="material-symbols-outlined">close</span>
-      </button>
+      <div class="sheet-header-actions">
+        <!-- AVA Voice Toggle — global mute/unmute with SVG state icons -->
+        <button class="sheet-voice-btn ava-voice-toggle" id="sheetVoiceToggle"
+                onclick="window.AVA_TTS && AVA_TTS.toggleMute()"
+                title="AVA Voice ON — click to mute">
+          <!-- Idle: subtle speaker -->
+          <svg class="avt-icon avt-idle" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          </svg>
+          <!-- Speaking: animated waveform bars -->
+          <svg class="avt-icon avt-speaking" width="18" height="18" viewBox="0 0 20 18" fill="currentColor" aria-hidden="true">
+            <rect class="wb wb1" x="0"   y="6" width="3.5" height="6"  rx="1.75"/>
+            <rect class="wb wb2" x="5.5" y="2" width="3.5" height="14" rx="1.75"/>
+            <rect class="wb wb3" x="11"  y="4" width="3.5" height="10" rx="1.75"/>
+            <rect class="wb wb4" x="16.5" y="7" width="3.5" height="4"  rx="1.75"/>
+          </svg>
+          <!-- Muted: speaker with X -->
+          <svg class="avt-icon avt-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+        <button class="sheet-close-btn" onclick="closeDesignSheet()" title="Close">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
     </div>
 
     <!-- Mobile Workspace Tabs (Visible on mobile/tablet) -->
@@ -455,6 +480,34 @@
             <div class="versions-bar-status" id="versionsBarStatus">Viewing: Original Baseline</div>
           </div>
           <div class="history-timeline" id="historyTimeline"></div>
+
+          <!-- In-Situ Quick-Iterate Dock (Mobile & Desktop In-Canvas Iteration) -->
+          <div class="versions-quick-iterate" id="versionsQuickIterate">
+            <div class="vqi-info-row">
+              <div class="vqi-provenance">
+                <span class="material-symbols-outlined vqi-icon">change_circle</span>
+                <span class="vqi-active-tag" id="vqiActiveTag">Baseline Active</span>
+              </div>
+              <button class="vqi-mode-btn" id="vqiModeBtn" onclick="toggleIterateMode()" title="Toggle: Build on this version vs Start fresh from baseline">
+                <span id="vqiModeText">🔄 Build on this</span>
+              </button>
+            </div>
+            <div class="vqi-input-row">
+              <input type="text" id="vqiInput" class="vqi-input" placeholder="Add native rain garden, stone benches, solar lighting..." enterkeyhint="go" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();handleVqiDesign();}">
+              <button class="vqi-send-btn" id="vqiSendBtn" onclick="handleVqiDesign()" title="Generate iteration">
+                <span class="material-symbols-outlined">auto_awesome</span>
+                <span>Iterate</span>
+              </button>
+            </div>
+            <div class="vqi-chips-scroll">
+              <span class="vqi-chips-label">Quick adds:</span>
+              <button class="vqi-chip" onclick="handleVqiChip('Add native pollinator rain garden with river stone borders')">+ Rain Garden</button>
+              <button class="vqi-chip" onclick="handleVqiChip('Add accessible teakwood and stone seating plaza with shade')">+ Seating Plaza</button>
+              <button class="vqi-chip" onclick="handleVqiChip('Add permeable brick pavers with low-glare LED path lighting')">+ Permeable Pavers</button>
+              <button class="vqi-chip" onclick="handleVqiChip('Add native canopy shade trees with educational interpretive signage')">+ Shade Trees</button>
+              <button class="vqi-chip boost" onclick="handleDesign('boost')" title="Boost weakest SITES v2 score area">🎯 Boost Weakest</button>
+            </div>
+          </div>
         </div>
 
         <!-- Canvas Actions -->

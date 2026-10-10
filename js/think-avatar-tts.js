@@ -186,18 +186,43 @@ const ThinkAvatarTTS = (() => {
     // ═══════════════════════════════════════
 
     function _playFile(url) {
+      const gen = _generation;
       return new Promise(async (resolve, reject) => {
         try {
+          if (_isMuted || gen !== _generation) {
+            _setSpeaking(false);
+            return resolve();
+          }
+
           const audioCtx = _getAudioContext();
           if (audioCtx.state === 'suspended') await audioCtx.resume();
 
+          if (_isMuted || gen !== _generation) {
+            _setSpeaking(false);
+            return resolve();
+          }
+
           _setSpeaking(true);
 
-          const response = await fetch(url);
+          _abortController = new AbortController();
+          const response = await fetch(url, { signal: _abortController.signal });
+          if (_isMuted || gen !== _generation) {
+            _setSpeaking(false);
+            return resolve();
+          }
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
           const arrayBuffer = await response.arrayBuffer();
+          if (_isMuted || gen !== _generation) {
+            _setSpeaking(false);
+            return resolve();
+          }
+
           const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+          if (_isMuted || gen !== _generation) {
+            _setSpeaking(false);
+            return resolve();
+          }
 
           _currentSource = audioCtx.createBufferSource();
           _currentSource.buffer = audioBuffer;
@@ -212,7 +237,11 @@ const ThinkAvatarTTS = (() => {
           _currentSource.start(0);
         } catch (err) {
           _setSpeaking(false);
-          reject(err);
+          if (err.name === 'AbortError' || gen !== _generation || _isMuted) {
+            resolve();
+          } else {
+            reject(err);
+          }
         }
       });
     }
@@ -228,6 +257,11 @@ const ThinkAvatarTTS = (() => {
       if (audioCtx.state === 'suspended') {
         console.log(`[${NAME} TTS] Resuming suspended AudioContext...`);
         await audioCtx.resume();
+      }
+
+      if (_isMuted || gen !== _generation) {
+        _setSpeaking(false);
+        return;
       }
 
       _setSpeaking(true);
@@ -249,8 +283,8 @@ const ThinkAvatarTTS = (() => {
         });
 
         // Check if stop was called while waiting for response
-        if (gen !== _generation) {
-          console.log(`[${NAME} TTS] Generation changed during fetch, discarding`);
+        if (gen !== _generation || _isMuted) {
+          console.log(`[${NAME} TTS] Generation changed or muted during fetch, discarding`);
           _setSpeaking(false);
           return;
         }
@@ -284,9 +318,15 @@ const ThinkAvatarTTS = (() => {
                   voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE_NAME } }
                 }
               }
-            })
+            }),
+            signal
           }
         );
+
+        if (gen !== _generation || _isMuted) {
+          _setSpeaking(false);
+          return;
+        }
 
         if (!response.ok) {
           const errText = await response.text().catch(() => '');
@@ -296,13 +336,18 @@ const ThinkAvatarTTS = (() => {
         data = await response.json();
       }
 
+      if (gen !== _generation || _isMuted) {
+        _setSpeaking(false);
+        return;
+      }
+
       const audioPart = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
 
       if (!audioPart?.inlineData) {
         throw new Error('No audio data in Gemini response');
       }
 
-      await _playLiveAudio(audioPart.inlineData, audioCtx);
+      await _playLiveAudio(audioPart.inlineData, audioCtx, gen);
     }
 
     // ═══════════════════════════════════════
@@ -310,9 +355,14 @@ const ThinkAvatarTTS = (() => {
     // CRITICAL: WAV wrapper + decodeAudioData eliminates static
     // ═══════════════════════════════════════
 
-    function _playLiveAudio(inlineData, audioCtx) {
+    function _playLiveAudio(inlineData, audioCtx, gen) {
       return new Promise(async (resolve, reject) => {
         try {
+          if (_isMuted || (typeof gen === 'number' && gen !== _generation)) {
+            _setSpeaking(false);
+            return resolve();
+          }
+
           const raw = atob(inlineData.data);
           const pcmBytes = new Uint8Array(raw.length);
           for (let i = 0; i < raw.length; i++) pcmBytes[i] = raw.charCodeAt(i);
@@ -347,6 +397,12 @@ const ThinkAvatarTTS = (() => {
           // Browser-native decoding — eliminates static
           const audioBuffer = await audioCtx.decodeAudioData(wavBuffer);
 
+          if (_isMuted || (typeof gen === 'number' && gen !== _generation)) {
+            console.log(`[${NAME} TTS] Discarding decoded audio (stopped or muted during decode)`);
+            _setSpeaking(false);
+            return resolve();
+          }
+
           _currentSource = audioCtx.createBufferSource();
           _currentSource.buffer = audioBuffer;
           _currentSource.connect(audioCtx.destination);
@@ -360,7 +416,11 @@ const ThinkAvatarTTS = (() => {
           _currentSource.start(0);
         } catch (err) {
           _setSpeaking(false);
-          reject(err);
+          if (_isMuted || (typeof gen === 'number' && gen !== _generation)) {
+            resolve();
+          } else {
+            reject(err);
+          }
         }
       });
     }
@@ -370,15 +430,15 @@ const ThinkAvatarTTS = (() => {
     // ═══════════════════════════════════════
 
     function toggleMute() {
-      // If speaking, stop instead of toggling
-      if (_isSpeaking) {
-        console.log(`[${NAME} TTS] toggleMute — currently speaking, stopping instead`);
-        stop();
-        return _isMuted;
-      }
-
+      // Toggle mute state
       _isMuted = !_isMuted;
       localStorage.setItem(MUTE_STORAGE_KEY, String(_isMuted));
+
+      // Always stop active speech when muting (or whenever toggle is pressed while speaking)
+      if (_isMuted || _isSpeaking) {
+        stop();
+      }
+
       _updateAvatarState();
       onMuteChanged(_isMuted);
 
@@ -425,9 +485,18 @@ const ThinkAvatarTTS = (() => {
 
       // Stop current audio playback
       if (_currentSource) {
-        try { _currentSource.stop(); } catch (e) {}
+        try {
+          _currentSource.onended = null;
+          _currentSource.stop(0);
+        } catch (e) {}
         _currentSource = null;
       }
+
+      // Suspend AudioContext to instantly silence any buffered hardware audio
+      if (_audioContext && _audioContext.state === 'running') {
+        try { _audioContext.suspend(); } catch (e) {}
+      }
+
       _setSpeaking(false);
     }
 
