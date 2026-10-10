@@ -260,6 +260,9 @@ window.GEO = (() => {
      MODE A — CESIUM 3D
   ════════════════════════════════════════════════════════ */
 
+  // Phones and small tablets have far less graphics memory than a laptop: lighter 3D settings there.
+  const _IS_PHONE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820);
+
   function _loadCesium(mapsKey, cesiumToken) {
     if (window.Cesium) { _cemOnLoaded(mapsKey, cesiumToken); return; }
 
@@ -315,8 +318,29 @@ window.GEO = (() => {
         infoBox:                false,
         imageryProvider:        false,
         shouldAnimate:          false,
-        creditContainer:        creditDiv
+        creditContainer:        creditDiv,
+        requestRenderMode:      _IS_PHONE,
+        maximumRenderTimeChange: _IS_PHONE ? Infinity : 0.0
       });
+
+      if (_IS_PHONE) {
+        // Draw at a lower pixel density and coarser terrain on phones
+        _cemViewer.resolutionScale = Math.min(1, 1.5 / (window.devicePixelRatio || 1));
+        _cemViewer.scene.globe.maximumScreenSpaceError = 4;
+        _cemViewer.scene.fog.enabled = true;
+      }
+      // If the phone runs out of graphics memory, switch to the 2D map instead of leaving a blank screen
+      _cemViewer.scene.canvas.addEventListener('webglcontextlost', (ev) => {
+        ev.preventDefault();
+        console.warn('[AVA GEO] WebGL context lost — switching to the 2D map');
+        if (typeof showToast === 'function') showToast('The 3D view ran out of memory on this device, so AVA switched to the 2D map.', 'warn', 8000);
+        try { _cemViewer.destroy(); } catch (e) { /* already gone */ }
+        _cemViewer = null;
+        const cesiumEl = document.getElementById('cesium-container');
+        if (cesiumEl) cesiumEl.remove();
+        _mode = 'leaflet';
+        _initLeaflet();
+      }, false);
 
       // Auto-fit overview to all project locations
       const _initOv = _cemComputeOverview();
@@ -339,7 +363,8 @@ window.GEO = (() => {
       if (mapsKey) {
         try {
           const tileset = await Cesium.Cesium3DTileset.fromUrl(
-            `https://tile.googleapis.com/v1/3dtiles/root.json?key=${encodeURIComponent(mapsKey)}`
+            `https://tile.googleapis.com/v1/3dtiles/root.json?key=${encodeURIComponent(mapsKey)}`,
+            _IS_PHONE ? { maximumScreenSpaceError: 24, cacheBytes: 192 * 1024 * 1024, maximumCacheOverflowBytes: 64 * 1024 * 1024 } : {}
           );
           _cemViewer.scene.primitives.add(tileset);
           _cemGoogleTileset = tileset;  // Store ref for drone scan toggle
@@ -418,14 +443,20 @@ window.GEO = (() => {
     // ─── Auto-switch: plan view → Google Maps ───
     // When camera pitch reaches near -80° (looking straight down),
     // automatically switch to Google Maps satellite for a cleaner plan view.
-    if (_mapsKey) {
+    if (_mapsKey && !_IS_PHONE) {
       let _planSwitchDebounce = null;
+      // Only a camera move the user made can trigger the switch, not AVA's own fly-tos
+      let _userMoved = false;
+      ['pointerdown', 'wheel', 'touchstart'].forEach(ev =>
+        _cemViewer.scene.canvas.addEventListener(ev, () => { _userMoved = true; }, { passive: true }));
       _cemViewer.camera.moveEnd.addEventListener(() => {
         if (_mode !== 'cesium') return;  // already switched
+        if (!_userMoved) return;
         clearTimeout(_planSwitchDebounce);
         _planSwitchDebounce = setTimeout(() => {
           const pitchDeg = Cesium.Math.toDegrees(_cemViewer.camera.pitch);
-          if (pitchDeg < -78) {
+          _userMoved = false;
+          if (pitchDeg < -85) {
             // Save Cesium camera state for return trip
             const pos = _cemViewer.camera.positionCartographic;
             _savedCesiumView = {
@@ -652,7 +683,7 @@ window.GEO = (() => {
       try {
         const resource = await Cesium.IonResource.fromAssetId(assets.pointCloud);
         const tileset = await Cesium.Cesium3DTileset.fromUrl(resource, {
-          maximumScreenSpaceError: 8
+          maximumScreenSpaceError: _IS_PHONE ? 16 : 8
         });
         _cemViewer.scene.primitives.add(tileset);
         _droneLayers.pointCloud = tileset;
@@ -667,7 +698,7 @@ window.GEO = (() => {
       try {
         const meshResource = await Cesium.IonResource.fromAssetId(assets.mesh);
         const meshTileset = await Cesium.Cesium3DTileset.fromUrl(meshResource, {
-          maximumScreenSpaceError: 4
+          maximumScreenSpaceError: _IS_PHONE ? 12 : 4
         });
         _cemViewer.scene.primitives.add(meshTileset);
         _droneLayers.mesh = meshTileset;
@@ -804,8 +835,10 @@ window.GEO = (() => {
     const altAboveTerrain = Math.min(spanM * 1.5, 15000);
 
     if (spanM > 1000) {
-      // Multiple spread-out sites: look straight down so all markers are in frame
-      return { lng: centerLng, lat: centerLat, height: CAMPUS_ALT + altAboveTerrain, pitch: -90, latOffset: 0 };
+      // Multiple spread-out sites: a steep but tilted view keeps all markers in frame and stays in 3D.
+      // (Looking straight down at -90 tripped the automatic switch to the flat map.)
+      const h = altAboveTerrain * 1.15;
+      return { lng: centerLng, lat: centerLat, height: CAMPUS_ALT + h, pitch: -62, latOffset: (h / Math.tan(62 * Math.PI / 180)) / 111000 };
     }
     // Tight cluster: use perspective pitch with south offset
     const latOffset = (altAboveTerrain * 0.839) / 111000;
