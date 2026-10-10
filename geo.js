@@ -519,6 +519,9 @@ window.GEO = (() => {
         return Cesium.Cartesian3.fromDegrees(site.lng, site.lat, alt);
       }, false);
 
+      // The pin may already exist if the project list loaded while the 3D tiles were loading
+      const _existing = _cemViewer.entities.getById(site.id);
+      if (_existing) _cemViewer.entities.remove(_existing);
       const entity = _cemViewer.entities.add({
         id:       site.id,
         name:     site.name,
