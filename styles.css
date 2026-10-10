@@ -3684,3 +3684,161 @@ body.workspace-active .projects-gallery-view { display: none !important; }
     .modal-card { min-height: 100dvh; }
   }
 }
+
+/* ============================================================
+   COMMUNITY SHARE CONSENT DIALOG (Mobile-First, Zero-Scroll)
+   Inspiration Courtyard Disclaimer Modal & Prompt Notices
+   ============================================================ */
+
+#communityShareConsentModal.active {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 10050;
+}
+
+.community-consent-card {
+  background: #0f172a !important;
+  color: #ffffff;
+  border: 1px solid rgba(253, 185, 39, 0.4);
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  width: 100%;
+  max-width: 380px;
+  min-height: auto !important;
+  max-height: calc(100vh - 32px);
+  padding: 22px 20px 20px;
+  box-sizing: border-box;
+  animation: modalIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  overflow: visible !important;
+  margin: auto;
+}
+
+.community-consent-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.community-consent-icon {
+  color: #FDB927;
+  font-size: 26px;
+  flex-shrink: 0;
+}
+
+.community-consent-title {
+  margin: 0;
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.community-consent-body p {
+  margin: 0 0 20px 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.community-consent-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.community-consent-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.18s ease;
+  border: none;
+  box-sizing: border-box;
+}
+
+.community-consent-btn.cancel {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.community-consent-btn.cancel:hover,
+.community-consent-btn.cancel:active {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.community-consent-btn.share {
+  background: linear-gradient(135deg, #FDB927 0%, #E5A520 100%);
+  color: #002244;
+  box-shadow: 0 4px 14px rgba(253, 185, 39, 0.35);
+}
+
+.community-consent-btn.share:hover,
+.community-consent-btn.share:active {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(253, 185, 39, 0.5);
+}
+
+/* Prompt Notice Typography */
+.ava-prompt-notice {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.72);
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.think-footer-disclaimer {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 11px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.65);
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+/* Phone screen optimization (<= 480px & 375px) */
+@media (max-width: 480px) {
+  #communityShareConsentModal {
+    padding: 12px;
+  }
+  .community-consent-card {
+    max-width: 350px !important;
+    min-height: auto !important;
+    padding: 18px 16px 16px !important;
+    border-radius: 14px;
+  }
+  .community-consent-title {
+    font-size: 17px;
+  }
+  .community-consent-body p {
+    font-size: 13px;
+    line-height: 1.45;
+    margin-bottom: 16px;
+  }
+  .community-consent-btn {
+    min-height: 44px;
+    font-size: 14px;
+  }
+}
+

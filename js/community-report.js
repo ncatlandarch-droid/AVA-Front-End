@@ -69,6 +69,7 @@ const COMMUNITY_REPORT = {
 
     const totalDesigns = designs.length;
     const authorsSet = new Set();
+    const uniqueUsersSet = new Set();
     const sitesMap = {};
     let totalScore = 0;
     let scoredCount = 0;
@@ -88,6 +89,8 @@ const COMMUNITY_REPORT = {
       const siteName = siteConfig?.name || siteConfig?.shortName || siteId;
 
       if (d.authorName) authorsSet.add(d.authorName);
+      const userKey = d.userId || d.user_id || d.authorEmail || d.authorName || d.id;
+      if (userKey) uniqueUsersSet.add(userKey);
       if (!sitesMap[siteId]) sitesMap[siteId] = { siteId, siteName, count: 0, totalScore: 0 };
       sitesMap[siteId].count++;
 
@@ -168,6 +171,7 @@ const COMMUNITY_REPORT = {
     return {
       totalDesigns,
       uniqueAuthors: authorsSet.size || totalDesigns,
+      uniqueUsers: uniqueUsersSet.size || (totalDesigns ? 1 : 0),
       sitesSummary: Object.values(sitesMap),
       averageScore: scoredCount ? Math.round(totalScore / scoredCount) : 0,
       totalCost,
@@ -570,8 +574,8 @@ const COMMUNITY_REPORT = {
       <div class="kpi-grid">
         <div class="kpi-tile">
           <div class="kpi-value">${analysis.totalDesigns}</div>
-          <div class="kpi-label">Community Designs</div>
-          <div class="kpi-sub">${analysis.uniqueAuthors} Unique Contributors</div>
+          <div class="kpi-label">Consented Designs</div>
+          <div class="kpi-sub">${analysis.uniqueUsers || analysis.uniqueAuthors} Real Unique Users</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-value">${analysis.averageScore} / 200</div>
@@ -886,12 +890,15 @@ const COMMUNITY_REPORT = {
     const readme = `# AVA Community Design & Ideas Synthesis Archive
 Generated: ${new Date().toLocaleString()}
 Campus Project: ${options.siteName || 'All Sites'}
-Total Designs Included: ${total}
+Total Consented Designs: ${total}
+Real Unique Users: ${analysis.uniqueUsers || 0}
+Disclaimer Policy Version: ${window.DISCLAIMER_CONFIG?.version || '2026-10-v1'}
+Notice Cutoff Date (PROMPT_NOTICE_SINCE): ${window.PROMPT_NOTICE_SINCE || '2026-10-10T15:00:00.000Z'}
 
 ## Contents of this Archive:
 1. images/ — Full-resolution generated PNG designs for each community participant.
 2. Community_Design_Report.html — Executive report with descriptions, keywords, ideas, and embedded design plates (opens offline in any web browser and prints to PDF).
-3. Community_Designs_Summary.csv — Complete spreadsheet with participant names, prompts, keywords, scores, and costs.
+3. Community_Designs_Summary.csv — Complete spreadsheet with participant names, unique user IDs, consent status, prompts, keywords, scores, and costs.
 4. Community_Ideas_Synthesis.json — Structured machine-readable data for researchers and planning committees.
 
 Published via AVA V.4 (Adaptive Visualization Assistant)
@@ -959,15 +966,18 @@ NC A&T State University • Think! Design and Planning, LLC
 
   _generateCsvString(analysis) {
     const headers = [
-      'Index', 'Site_Name', 'Author_Name', 'Date', 'SITES_Score', 'SITES_Tier',
-      'Est_Cost', 'Extracted_Keywords', 'Extracted_Ideas', 'Prompt', 'Image_Filename'
+      'Index', 'Site_Name', 'Author_Name', 'User_ID', 'Date', 'Consent_Given', 'Disclaimer_Version',
+      'SITES_Score', 'SITES_Tier', 'Est_Cost', 'Extracted_Keywords', 'Extracted_Ideas', 'Prompt', 'Image_Filename'
     ];
     const escapeCsv = (str) => `"${String(str || '').replace(/"/g, '""')}"`;
     const rows = analysis.enrichedDesigns.map(d => [
       d.index,
       escapeCsv(d.siteName),
       escapeCsv(d.authorName || 'Designer'),
+      escapeCsv(d.userId || d.user_id || 'anonymous'),
       escapeCsv(d.dateFormatted),
+      d.consent_given ? 'Yes' : 'No',
+      escapeCsv(d.disclaimer_version || '2026-10-v1'),
       d.sitesScore || 0,
       escapeCsv(d.tier || 'none'),
       escapeCsv(d.formattedCost),
@@ -976,7 +986,14 @@ NC A&T State University • Think! Design and Planning, LLC
       escapeCsv(d.prompts.join(' // ')),
       escapeCsv(d.localImageFilename || d.imageUrl)
     ]);
-    return [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
+    const summaryMeta = [
+      `# AVA Inspiration Courtyard Community Synthesis Export`,
+      `# Total Consented Designs: ${analysis.totalDesigns}`,
+      `# Real Unique Users: ${analysis.uniqueUsers || 0}`,
+      `# Disclaimer Version: ${window.DISCLAIMER_CONFIG?.version || '2026-10-v1'}`,
+      `# Notice Cutoff: ${window.PROMPT_NOTICE_SINCE || '2026-10-10T15:00:00.000Z'}`
+    ].join('\r\n');
+    return summaryMeta + '\r\n' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
   },
 
   async _ensureJSZip() {
@@ -1027,18 +1044,41 @@ NC A&T State University • Think! Design and Planning, LLC
     if (el) el.style.display = 'none';
   },
 
+  /* ═══════ ELIGIBLE DESIGNS FILTER (Consent & Privacy Compliance) ═══════ */
+
+  getEligibleDesigns(designsList) {
+    const list = Array.isArray(designsList)
+      ? designsList
+      : ((window.GALLERY && Array.isArray(GALLERY.allDesigns)) ? GALLERY.allDesigns : []);
+    const noticeCutoff = window.PROMPT_NOTICE_SINCE || '2026-10-10T15:00:00.000Z';
+    return list.filter(d => {
+      // Exclude legacy pre-disclaimer designs
+      if (d.pre_disclaimer === true) return false;
+      // Exclude test/demo sessions
+      if (d.is_test === true) return false;
+      // Must have affirmative public sharing consent recorded
+      if (d.consent_given !== true && d.consentGiven !== true) return false;
+      // Exclude prompts saved prior to prompt notice date
+      const createdIso = d.consent_at || (d.createdAt?.toDate ? d.createdAt.toDate().toISOString() : null);
+      if (createdIso && createdIso < noticeCutoff) return false;
+      return true;
+    });
+  },
+
   /* ═══════ EXPORT DIALOG / MODAL TRIGGER ═══════ */
 
   openExportModal() {
-    const allDesigns = (window.GALLERY && Array.isArray(GALLERY.allDesigns)) ? GALLERY.allDesigns : [];
+    const allDesigns = this.getEligibleDesigns();
     if (!allDesigns.length) {
-      if (typeof showToast === 'function') showToast('No community designs found to generate report', 'info');
+      if (typeof showToast === 'function') {
+        showToast('No eligible community designs to export yet. (Pre-disclaimer and test records are excluded).', 'info', 6000);
+      }
       return;
     }
 
     const currentFilter = (window.GALLERY && GALLERY.currentFilter) ? GALLERY.currentFilter : 'all';
-    const filteredDesigns = (window.GALLERY && typeof GALLERY.getFilteredDesigns === 'function')
-      ? GALLERY.getFilteredDesigns()
+    const filteredDesigns = currentFilter !== 'all'
+      ? allDesigns.filter(d => d.siteId === currentFilter)
       : allDesigns;
 
     let modal = document.getElementById('communityReportModal');
@@ -1067,6 +1107,7 @@ NC A&T State University • Think! Design and Planning, LLC
           <p style="font-size:13px;color:rgba(255,255,255,0.7);line-height:1.6;margin-bottom:20px;">
             Generate an executive-grade report containing all participant descriptions, natural language keywords, 
             categorized ideas (Stormwater, Native Ecology, Social Spaces, Technology), and full-resolution generated design images.
+            Only publicly-consented community submissions are included.
           </p>
 
           <!-- Scope Selection -->
@@ -1137,7 +1178,7 @@ NC A&T State University • Think! Design and Planning, LLC
     const scopeRadio = document.querySelector('input[name="reportScope"]:checked');
     const scope = scopeRadio ? scopeRadio.value : 'all';
 
-    const allDesigns = (window.GALLERY && Array.isArray(GALLERY.allDesigns)) ? GALLERY.allDesigns : [];
+    const allDesigns = this.getEligibleDesigns();
     const currentFilter = (window.GALLERY && GALLERY.currentFilter) ? GALLERY.currentFilter : 'all';
 
     let selectedDesigns = allDesigns;
@@ -1149,7 +1190,7 @@ NC A&T State University • Think! Design and Planning, LLC
     }
 
     if (!selectedDesigns.length) {
-      if (typeof showToast === 'function') showToast('No designs found for the selected scope', 'warn');
+      if (typeof showToast === 'function') showToast('No eligible consented designs found for the selected scope', 'warn');
       return;
     }
 

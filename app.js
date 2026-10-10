@@ -2115,10 +2115,10 @@ function resetDesign() {
 }
 
 // ========== SAVE TO CLOUD ==========
-function saveToCloud() {
-  if (!state.generatedImageBase64) { showToast('Generate a design first', 'warn'); return Promise.resolve(false); }
+async function saveToCloud() {
+  if (!state.generatedImageBase64) { showToast('Generate a design first', 'warn'); return false; }
   const est = state.currentCostEstimate;
-  return COMMUNITY.saveDesign(state.activeSite, state.generatedImageBase64, {
+  return await COMMUNITY.saveDesign(state.activeSite, state.generatedImageBase64, {
     prompt: state.cumulativePrompts.join('; '),
     source: state.lastDesignSource || 'typed',
     score: state.currentScore, tier: state.currentTier,

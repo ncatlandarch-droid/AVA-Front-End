@@ -605,6 +605,23 @@
     </div>
   </div>
 
+  <!-- Community Share Consent Modal (Inspiration Courtyard) -->
+  <div class="modal-overlay" id="communityShareConsentModal" role="dialog" aria-modal="true" aria-labelledby="communityConsentTitle">
+    <div class="community-consent-card">
+      <div class="community-consent-header">
+        <span class="material-symbols-outlined community-consent-icon">public</span>
+        <h3 id="communityConsentTitle" class="community-consent-title">Share your design publicly?</h3>
+      </div>
+      <div class="community-consent-body">
+        <p id="communityConsentBody">This makes your design public. It may appear on the AVA community board and in Inspiration Courtyard exhibits, presentations, reports and fundraising materials. Please don't include personal information such as names, phone numbers or photos of people.</p>
+      </div>
+      <div class="community-consent-actions">
+        <button type="button" class="community-consent-btn cancel" id="communityConsentCancelBtn">Cancel</button>
+        <button type="button" class="community-consent-btn share" id="communityConsentShareBtn">Share</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Community Modal -->
   <div class="modal-overlay" id="communityModal">
     <div class="modal-card modal-lg">
@@ -1026,6 +1043,7 @@
           <div class="ava-welcome-step"><span class="material-symbols-outlined">trending_up</span><span>Track your SITES v2 score</span></div>
           <div class="ava-welcome-step"><span class="material-symbols-outlined">groups</span><span>Save and share with the community</span></div>
         </div>
+        <p class="ava-prompt-notice">AVA is part of the Inspiration Courtyard project by N.C. A&T Landscape Architecture and the College of Engineering. Prompts you enter may be saved to help us improve the design.</p>
       </div>
       <div class="ava-welcome-actions">
         <button class="ava-welcome-btn primary" onclick="dismissWelcome(true)"><span class="material-symbols-outlined">palette</span> Start Designing</button>
@@ -1045,7 +1063,10 @@
   </div>
 
   <!-- Legal Footer -->
-  <div class="think-footer" data-i18n="footer.legal">© 2026 Think! Design and Planning, LLC. All Rights Reserved. &nbsp;·&nbsp; AVA is a proprietary product of Think! Design and Planning, LLC.</div>
+  <div class="think-footer">
+    <div style="margin-bottom:4px;" data-i18n="footer.legal">© 2026 Think! Design and Planning, LLC. All Rights Reserved. &nbsp;·&nbsp; AVA is a proprietary product of Think! Design and Planning, LLC.</div>
+    <div class="think-footer-disclaimer">AVA is part of the Inspiration Courtyard project by N.C. A&T Landscape Architecture and the College of Engineering. Prompts you enter may be saved to help us improve the design.</div>
+  </div>
 
 </body>
 </html>

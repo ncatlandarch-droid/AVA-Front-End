@@ -2,6 +2,23 @@
    Enhanced with Anonymous Auth for frictionless community participation.
    Users can save designs, vote, and browse without creating an account. */
 
+/* Public-sharing disclaimer configuration & versioning (Inspiration Courtyard)
+   Single source of truth: changing the disclaimer text requires bumping the version string. */
+const DISCLAIMER_CONFIG = {
+  version: '2026-10-v1',
+  title: 'Share your design publicly?',
+  body: "This makes your design public. It may appear on the AVA community board and in Inspiration Courtyard exhibits, presentations, reports and fundraising materials. Please don't include personal information such as names, phone numbers or photos of people.",
+  shareBtn: 'Share',
+  cancelBtn: 'Cancel',
+  promptNotice: 'AVA is part of the Inspiration Courtyard project by N.C. A&T Landscape Architecture and the College of Engineering. Prompts you enter may be saved to help us improve the design.'
+};
+
+/* Cutoff timestamp for prompt transparency notice: exclude prompts saved before this date */
+const PROMPT_NOTICE_SINCE = '2026-10-10T15:00:00.000Z';
+
+window.DISCLAIMER_CONFIG = DISCLAIMER_CONFIG;
+window.PROMPT_NOTICE_SINCE = PROMPT_NOTICE_SINCE;
+
 const COMMUNITY = {
   db: null,
   storage: null,
@@ -10,6 +27,9 @@ const COMMUNITY = {
   initialized: false,
   designsListener: null,
   contributionsListener: null,
+
+  DISCLAIMER_CONFIG,
+  PROMPT_NOTICE_SINCE,
 
   /* Admin emails/domains — users matching these get delete + management rights */
   ADMIN_EMAILS: ['ncatlandarch@gmail.com'],
@@ -61,17 +81,98 @@ const COMMUNITY = {
 
   async _autoAuth() {
     if (!this.auth) return;
+    if (this.auth.currentUser) {
+      this.user = this.auth.currentUser;
+      return;
+    }
     // Wait briefly for existing auth state
-    await new Promise(r => setTimeout(r, 500));
-    if (this.user) return; // Already signed in (Google or anonymous)
+    await new Promise(r => setTimeout(r, 300));
+    if (this.user || this.auth.currentUser) {
+      this.user = this.user || this.auth.currentUser;
+      return;
+    }
     try {
-      await this.auth.signInAnonymously();
+      const cred = await this.auth.signInAnonymously();
+      if (cred && cred.user) this.user = cred.user;
       console.log('[AVA] 👤 Anonymous auth activated — users can save designs without login');
     } catch (e) {
       console.warn('[AVA] Anonymous auth failed:', e.code, e.message);
-      await new Promise(r => setTimeout(r, 800));
-      try { await this.auth.signInAnonymously(); } catch (e2) { console.warn('[AVA] Anonymous auth retry failed:', e2.code); }
+      await new Promise(r => setTimeout(r, 600));
+      try {
+        const cred2 = await this.auth.signInAnonymously();
+        if (cred2 && cred2.user) this.user = cred2.user;
+      } catch (e2) {
+        console.warn('[AVA] Anonymous auth retry failed:', e2.code);
+      }
     }
+  },
+
+  /* ═══════ PUBLIC SHARING CONSENT DIALOG ═══════ */
+
+  requestShareConsent() {
+    return new Promise((resolve) => {
+      const modal = document.getElementById('communityShareConsentModal');
+      const shareBtn = document.getElementById('communityConsentShareBtn');
+      const cancelBtn = document.getElementById('communityConsentCancelBtn');
+      const titleEl = document.getElementById('communityConsentTitle');
+      const bodyEl = document.getElementById('communityConsentBody');
+
+      // Guarantee single source of truth text from config
+      if (titleEl) titleEl.textContent = this.DISCLAIMER_CONFIG.title;
+      if (bodyEl) bodyEl.textContent = this.DISCLAIMER_CONFIG.body;
+      if (shareBtn) shareBtn.textContent = this.DISCLAIMER_CONFIG.shareBtn;
+      if (cancelBtn) cancelBtn.textContent = this.DISCLAIMER_CONFIG.cancelBtn;
+
+      if (!modal || !shareBtn || !cancelBtn) {
+        // Fallback if modal DOM is not rendered
+        const confirmed = window.confirm(`${this.DISCLAIMER_CONFIG.title}\n\n${this.DISCLAIMER_CONFIG.body}`);
+        return resolve(confirmed);
+      }
+
+      let settled = false;
+      const cleanup = () => {
+        if (settled) return;
+        settled = true;
+        shareBtn.removeEventListener('click', onShare);
+        cancelBtn.removeEventListener('click', onCancel);
+        modal.removeEventListener('click', onBackdrop);
+        document.removeEventListener('keydown', onKeyDown);
+        modal.classList.remove('active');
+      };
+
+      const onShare = (e) => {
+        if (e) e.preventDefault();
+        cleanup();
+        resolve(true);
+      };
+
+      const onCancel = (e) => {
+        if (e) e.preventDefault();
+        cleanup();
+        resolve(false);
+      };
+
+      const onBackdrop = (e) => {
+        if (e.target === modal) {
+          cleanup();
+          resolve(false);
+        }
+      };
+
+      const onKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          cleanup();
+          resolve(false);
+        }
+      };
+
+      shareBtn.addEventListener('click', onShare);
+      cancelBtn.addEventListener('click', onCancel);
+      modal.addEventListener('click', onBackdrop);
+      document.addEventListener('keydown', onKeyDown);
+
+      modal.classList.add('active');
+    });
   },
 
   _generateAnonName() {
@@ -173,9 +274,19 @@ const COMMUNITY = {
   /* ═══════ SAVE DESIGN ═══════ */
 
 
-  async saveDesign(siteId, imageBase64, metadata) {
+  async saveDesign(siteId, imageBase64, metadata = {}) {
     if (!this.initialized) { showToast('Firebase not configured — contact site admin', 'warn'); return false; }
     if (this._saving) { showToast('Still saving — please wait a moment', 'info'); return false; }
+
+    // Requirement 1 & 2: Mandatory public-sharing disclaimer consent check before saving
+    if (!metadata.consent_given) {
+      const consented = await this.requestShareConsent();
+      if (!consented) {
+        console.log('[AVA] Share cancelled by user; returning to design unchanged');
+        return false;
+      }
+    }
+
     const sig = `${siteId}|${(imageBase64 || '').length}|${(metadata && metadata.prompt) || ''}`;
     if (this._lastSavedSig === sig) { showToast('This design is already saved', 'info'); return true; }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -185,9 +296,15 @@ const COMMUNITY = {
     }
     this._saving = true;
     try {
-      // Anonymous users CAN save — no sign-in required
+      // Anonymous users CAN save — verify auth immediately without hanging
+      if (!this.user && this.auth?.currentUser) {
+        this.user = this.auth.currentUser;
+      }
       if (!this.user) {
         for (let i = 0; i < 3 && !this.user; i++) await this._autoAuth();
+        if (!this.user && this.auth?.currentUser) {
+          this.user = this.auth.currentUser;
+        }
         if (!this.user) {
           await this._keepDraft(siteId, imageBase64, metadata);
           showToast('Could not start a guest session. If AVA is open inside another app (Messages, Instagram, Canvas), open it in Safari or Chrome and try again. Your design is kept on this device.', 'error', 10000);
@@ -208,15 +325,23 @@ const COMMUNITY = {
         ? (localStorage.getItem('ava_anon_name') || (() => { const n = this._generateAnonName(); localStorage.setItem('ava_anon_name', n); return n; })())
         : (this.user.displayName || 'Designer');
 
+      // Unique user identifier: auth UID or persistent client anonymous ID
+      const userId = this.user?.uid || localStorage.getItem('ava_anon_id') || (() => {
+        const id = 'anon_' + Math.random().toString(36).substring(2, 10) + '_' + Date.now();
+        try { localStorage.setItem('ava_anon_id', id); } catch(e){}
+        return id;
+      })();
+
       // Build cost fields at root level so gallery can read them directly
       const est = metadata.costEstimate || {};
       const grandTotal = est.grandTotal || 0;
-      const config = SITE_CONFIGS[siteId];
+      const config = (window.SITE_CONFIGS && SITE_CONFIGS[siteId]) ? SITE_CONFIGS[siteId] : null;
+
       await this._retry(() => this.db.collection('designs').add({
         siteId,
         authorName,
-        authorPhotoUrl: this.user.photoURL || '',
-        isAnonymous: this.user.isAnonymous,
+        authorPhotoUrl: this.user?.photoURL || '',
+        isAnonymous: this.user?.isAnonymous ?? true,
         source: metadata.source || 'typed',
         imageUrl,
         prompt: metadata.prompt || '',
@@ -231,22 +356,37 @@ const COMMUNITY = {
         constructionTotal: est.constructionTotal || 0,
         cost: grandTotal > 0 ? `$${Math.round(grandTotal).toLocaleString()}` : null,
         costItemCount: est.itemCount || 0,
+        // Privacy & Consent metadata (Inspiration Courtyard)
+        consent_given: true,
+        consent_at: new Date().toISOString(),
+        disclaimer_version: this.DISCLAIMER_CONFIG.version,
+        userId: userId,
+        user_id: userId,
+        is_test: false,
+        pre_disclaimer: false,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       }), 3);
 
       this._lastSavedSig = sig;
       await this._clearDraft();
       showToast('Design saved to community gallery! 🎉', 'success', 5000);
-      console.log('[AVA] 💾 Design saved to Firestore — grandTotal:', grandTotal);
+      console.log('[AVA] 💾 Design saved to Firestore with consent — grandTotal:', grandTotal);
       return true;
     } catch (e) {
       console.error('[AVA] Save error:', e.code, e.message);
       await this._keepDraft(siteId, imageBase64, metadata);
       let msg;
-      if (e.code === 'storage/unauthorized') msg = 'Save failed: storage permission denied. Try refreshing the page.';
-      else if (e.code === 'permission-denied') msg = 'Save failed: database permission denied. Try refreshing the page.';
-      else if (e.code === 'storage/quota-exceeded') msg = 'Save failed: storage quota exceeded. Contact the site admin.';
-      else msg = `Save failed (${e.message || 'connection problem'}). Your design is kept on this device. Tap Save again when your signal is better.`;
+      if (e.code === 'storage/unauthorized' || e.code === 'permission-denied') {
+        msg = 'Unable to save: permissions denied or session expired. Please refresh the page and try again.';
+      } else if (e.code === 'storage/quota-exceeded') {
+        msg = 'Unable to save: storage quota exceeded. Please notify the Inspiration Courtyard team.';
+      } else if (e.code === 'storage/retry-limit-exceeded' || (e.message && e.message.includes('timed out'))) {
+        msg = 'Unable to save: upload timed out on mobile connection. Your design is kept on this device; tap Save again when your signal is strong.';
+      } else if (e.message && e.message.includes('offline')) {
+        msg = 'Unable to save: you are currently offline. Please check your internet connection.';
+      } else {
+        msg = `Unable to save design (${e.message || 'connection issue'}). Your design is kept on this device; tap Save again when your signal is better.`;
+      }
       showToast(msg, 'error', 9000);
       return false;
     } finally {
@@ -254,23 +394,77 @@ const COMMUNITY = {
     }
   },
 
-  /* ═══════ SAVE HELPERS (phone-friendly) ═══════ */
+  /* ═══════ SAVE HELPERS (phone-friendly & robust) ═══════ */
 
-  // Downscale to <= 1600 px JPEG so cellular uploads are small; fall back to raw PNG bytes
+  // Downscale to <= 1280px (mobile) / 1600px (desktop) JPEG so cellular uploads are fast and memory-safe
   async _prepareImage(imageBase64) {
+    if (!imageBase64) throw new Error('No image data provided');
+
+    // 1. If image is an external or blob URL, fetch blob directly
+    if (typeof imageBase64 === 'string' && (imageBase64.startsWith('http://') || imageBase64.startsWith('https://') || imageBase64.startsWith('blob:'))) {
+      try {
+        const resp = await fetch(imageBase64);
+        const blob = await resp.blob();
+        if (blob && blob.size > 0) {
+          const ext = blob.type.includes('png') ? 'png' : 'jpg';
+          return { blob, ext, type: blob.type || 'image/jpeg' };
+        }
+      } catch (err) {
+        console.warn('[AVA] Direct URL blob fetch failed, falling back:', err.message);
+      }
+    }
+
     const b64 = String(imageBase64 || '').replace(/^data:[^,]+,/, '');
+    const isDataUri = typeof imageBase64 === 'string' && imageBase64.startsWith('data:');
+    const fullDataUri = isDataUri ? imageBase64 : `data:image/png;base64,${b64}`;
+
+    // 2. Try fast downscale via Canvas with mobile-safe dimension limits
     try {
-      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'data:image/png;base64,' + b64; });
-      const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const img = await new Promise((res, rej) => {
+        const i = new Image();
+        i.onload = () => res(i);
+        i.onerror = rej;
+        i.src = fullDataUri;
+      });
+      // Cap at 1280px on phones to prevent iOS Safari memory exhaustion
+      const isMobile = (typeof window !== 'undefined' && window.innerWidth < 640);
+      const maxDim = isMobile ? 1280 : 1600;
+      const s = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
       const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
-      if (blob && blob.size > 0) return { blob, ext: 'jpg', type: 'image/jpeg' };
-    } catch (e) { console.warn('[AVA] Image downscale failed, sending original:', e.message); }
-    const bin = atob(b64); const u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    return { blob: new Blob([u8], { type: 'image/png' }), ext: 'png', type: 'image/png' };
+      c.width = Math.max(1, Math.round((img.naturalWidth || 800) * s));
+      c.height = Math.max(1, Math.round((img.naturalHeight || 600) * s));
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+        if (blob && blob.size > 0) return { blob, ext: 'jpg', type: 'image/jpeg' };
+      }
+    } catch (e) {
+      console.warn('[AVA] Image downscale failed, using native blob fallback:', e.message);
+    }
+
+    // 3. Native fetch(dataUri).blob() fallback (fast, non-blocking on iOS & Android)
+    try {
+      const resp = await fetch(fullDataUri);
+      const blob = await resp.blob();
+      if (blob && blob.size > 0) {
+        const ext = blob.type.includes('png') ? 'png' : 'jpg';
+        return { blob, ext, type: blob.type || 'image/png' };
+      }
+    } catch (e2) {
+      console.warn('[AVA] Native fetch blob fallback failed:', e2.message);
+    }
+
+    // 4. Last resort: binary Uint8Array decode
+    try {
+      const cleanB64 = b64.replace(/\s+/g, '');
+      const bin = atob(cleanB64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return { blob: new Blob([u8], { type: 'image/png' }), ext: 'png', type: 'image/png' };
+    } catch (e3) {
+      throw new Error('Unable to encode image: ' + e3.message);
+    }
   },
 
   _withTimeout(promise, ms, msg) {
@@ -545,3 +739,23 @@ const COMMUNITY = {
     }
   }
 };
+
+window.COMMUNITY = COMMUNITY;
+
+// Auto-trigger consent modal if requested in URL hash (useful for headless testing)
+if (typeof window !== 'undefined') {
+  const _checkConsentHash = () => {
+    if (window.location.hash === '#test-consent-modal') {
+      setTimeout(() => {
+        const modal = document.getElementById('communityShareConsentModal');
+        if (modal) modal.classList.add('active');
+      }, 300);
+    }
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _checkConsentHash);
+  } else {
+    _checkConsentHash();
+  }
+}
+

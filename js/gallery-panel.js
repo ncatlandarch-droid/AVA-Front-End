@@ -18,6 +18,16 @@ const GALLERY = {
 
   getFilteredDesigns() {
     let designs = [...this.allDesigns];
+
+    // Requirement 4: Exclude pre-disclaimer and test submissions from community board
+    // Only designs with explicit consent_given === true, created post-disclaimer, and where is_test is false
+    designs = designs.filter(d => {
+      if (d.pre_disclaimer === true) return false;
+      if (d.is_test === true) return false;
+      if (d.consent_given !== true && d.consentGiven !== true) return false;
+      return true;
+    });
+
     if (this.currentFilter !== 'all') {
       designs = designs.filter(d => d.siteId === this.currentFilter);
     }

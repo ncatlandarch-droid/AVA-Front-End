@@ -644,7 +644,72 @@ const ADMIN = {
     a.click();
     URL.revokeObjectURL(url);
     showToast('Project exported as JSON', 'success');
+  },
+
+  /* ═══════ DISCLAIMER & PRIVACY MIGRATION (Inspiration Courtyard) ═══════ */
+
+  async runDisclaimerMigration() {
+    if (!window.COMMUNITY || !COMMUNITY.db) {
+      if (typeof showToast === 'function') showToast('Firebase Firestore not connected', 'warn');
+      return;
+    }
+    if (typeof showToast === 'function') showToast('Running privacy & disclaimer migration...', 'info');
+
+    try {
+      const snap = await COMMUNITY.db.collection('designs').get();
+      let updatedCount = 0;
+      let testCount = 0;
+      let communityCount = 0;
+      const results = [];
+
+      for (const doc of snap.docs) {
+        const d = doc.data();
+        const promptText = (d.prompt || '') + ' ' + (d.cumulativePrompts ? d.cumulativePrompts.join(' ') : '');
+        const author = d.authorName || '';
+
+        // Test session identification
+        const isAdminAuthor = author === 'N.C. A&T Landscape Architecture';
+        const isBoilerplatePrompt = 
+          promptText.includes('Transform the Monroe Hall') ||
+          promptText.includes('Transform this cleared woodland') ||
+          promptText.includes('Transform the Holland Bowl') ||
+          promptText.includes('create an inspirational courtyard with a') ||
+          promptText.includes('[QUANTIT');
+        
+        const isTest = isAdminAuthor || isBoilerplatePrompt || d.source === 'auto';
+        if (isTest) testCount++;
+        else communityCount++;
+
+        // Only update if not already migrated or missing fields
+        if (d.pre_disclaimer !== true || d.is_test !== isTest) {
+          await doc.ref.update({
+            pre_disclaimer: true,
+            is_test: isTest
+          });
+          updatedCount++;
+        }
+
+        results.push({
+          id: doc.id,
+          author,
+          isTest,
+          preDisclaimer: true,
+          promptSnippet: promptText.slice(0, 50).replace(/\n/g, ' ')
+        });
+      }
+
+      console.table(results);
+      const msg = `Privacy migration complete: ${updatedCount} records updated. (${testCount} test/demo, ${communityCount} preserved community).`;
+      console.log('[AVA Migration]', msg);
+      if (typeof showToast === 'function') showToast(msg, 'success', 8000);
+      return { total: snap.docs.length, updatedCount, testCount, communityCount, results };
+    } catch (e) {
+      console.error('[AVA Migration Error]:', e);
+      if (typeof showToast === 'function') showToast('Migration error: ' + e.message, 'error', 8000);
+    }
   }
 };
 
 window.ADMIN = ADMIN;
+window.runDisclaimerMigration = () => ADMIN.runDisclaimerMigration();
+

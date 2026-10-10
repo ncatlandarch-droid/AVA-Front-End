@@ -12,8 +12,8 @@ service cloud.firestore {
     match /designs/{designId} {
       allow read: if true;
       allow create: if request.auth != null;
-      allow update: if request.auth != null
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes']);
+      allow update: if isAdmin() || (request.auth != null
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes']));
       allow delete: if isAdmin();
     }
 
