@@ -109,7 +109,9 @@ async function runMigration() {
         body: JSON.stringify({
           fields: {
             pre_disclaimer: { booleanValue: true },
-            is_test: { booleanValue: item.isTest }
+            is_test: { booleanValue: item.isTest },
+            is_archived: { booleanValue: true },
+            archive_status: { stringValue: 'historical_archive' }
           }
         })
       });

@@ -681,13 +681,13 @@ const ADMIN = {
         else communityCount++;
 
         // Only update if not already migrated or missing fields
-        if (d.pre_disclaimer !== true || d.is_test !== isTest) {
           await doc.ref.update({
             pre_disclaimer: true,
-            is_test: isTest
+            is_test: isTest,
+            is_archived: true,
+            archive_status: 'historical_archive'
           });
           updatedCount++;
-        }
 
         results.push({
           id: doc.id,
