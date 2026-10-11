@@ -4029,3 +4029,98 @@ body.workspace-active .projects-gallery-view { display: none !important; }
   }
 }
 
+
+/* ===================================================================
+   PHONE MODE (js/phone-mode.js adds html.phone-mode on touch phones)
+   One screen: picture on top, conversation in the middle, prompt pinned
+   at the bottom. Turn off with ?full=1 or More -> Full version.
+   =================================================================== */
+html.phone-mode .sheet-mobile-nav { display: none !important; }
+html.phone-mode .bottom-sheet.open .sheet-content {
+  display: flex !important; flex-direction: column !important; gap: 0 !important;
+  overflow: hidden !important; height: 100% !important; min-height: 0 !important; padding: 0 !important;
+}
+html.phone-mode .sheet-header { padding: 8px 12px !important; }
+html.phone-mode .sheet-iteration-badge { display: none !important; }
+
+/* picture */
+html.phone-mode .sheet-col-canvas {
+  order: 1 !important; flex: 0 0 auto !important; min-height: 0 !important; max-height: 46dvh;
+  position: relative; padding: 8px 10px 0 !important; overflow: visible !important; gap: 6px !important;
+}
+html.phone-mode .sheet-col-canvas .canvas-viewport { max-height: 36dvh; border-radius: 12px; overflow: hidden; }
+html.phone-mode .sheet-col-canvas .canvas-viewport img { max-height: 36dvh; object-fit: cover; }
+html.phone-mode .history-timeline, html.phone-mode #versionsBar { display: none !important; }
+
+/* actions: big Save + More */
+html.phone-mode #canvasActions { display: none; flex-wrap: wrap !important; gap: 8px !important; padding: 4px 0 6px !important; justify-content: stretch !important; }
+html.phone-mode #canvasActions[style*="flex"] { display: flex !important; }
+html.phone-mode #canvasActions > * { display: none !important; }
+html.phone-mode #canvasActions > .save-community-btn,
+html.phone-mode #canvasActions > .pm-more-btn { display: flex !important; justify-content: center; min-height: 48px; font-size: 16px; border-radius: 12px; }
+html.phone-mode #canvasActions > .save-community-btn { flex: 1 1 60%; }
+html.phone-mode #canvasActions > .pm-more-btn { flex: 1 1 30%; }
+html.phone-mode #canvasActions.pm-more-open > *:not(.save-community-btn):not(.pm-more-btn):not([style*="none"]) {
+  display: flex !important; flex: 1 1 45%; min-height: 44px; justify-content: center;
+}
+html.phone-mode #canvasActions.pm-more-open > .pm-full-btn { display: flex !important; flex: 1 1 100%; background: transparent; color: var(--text-secondary, #555); border: 1px dashed rgba(0,0,0,0.25); }
+
+/* conversation + prompt */
+html.phone-mode .sheet-col-chat {
+  order: 2 !important; flex: 1 1 auto !important; min-height: 0 !important; display: flex !important;
+  flex-direction: column !important; overflow: hidden !important; padding: 0 !important;
+}
+html.phone-mode .ava-chat-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+html.phone-mode #designAvatarBlock, html.phone-mode #missionCard { display: none !important; }
+html.phone-mode #avaChatMessages { flex: 1 1 auto; min-height: 60px; overflow-y: auto; padding: 8px 12px; font-size: 15px; }
+html.phone-mode .ava-chat-input {
+  flex: 0 0 auto; padding: 6px 10px calc(8px + env(safe-area-inset-bottom)) !important;
+  background: var(--bg-surface, #fff); border-top: 1px solid rgba(0,0,0,0.08);
+}
+html.phone-mode .ava-input-actions .ava-action-chip,
+html.phone-mode .ava-ref-upload-btn { display: none !important; }
+html.phone-mode .ava-input-actions { margin-top: 6px; }
+html.phone-mode .ava-auto-design-btn { min-height: 40px; font-size: 14px; }
+html.phone-mode #promptInput { font-size: 16px !important; min-height: 44px; max-height: 96px; }
+html.phone-mode #btnVisualize { min-width: 48px; min-height: 48px; }
+html.phone-mode .ava-iterate-bar { gap: 6px; flex-wrap: wrap; }
+html.phone-mode .ava-iterate-bar button { min-height: 40px; font-size: 14px; }
+
+/* idea chips */
+html.phone-mode .pm-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+html.phone-mode .pm-chips::-webkit-scrollbar { display: none; }
+.pm-chip {
+  flex: 0 0 auto; min-height: 38px; padding: 8px 14px; border-radius: 19px; font-size: 14px; font-weight: 600;
+  background: rgba(253,185,39,0.14); color: var(--think-black-deep, #111); border: 1px solid rgba(253,185,39,0.55);
+  touch-action: manipulation;
+}
+.pm-chip:active { transform: scale(0.97); }
+
+/* score: badge in header, full panel slides up */
+.pm-score-badge {
+  display: inline-flex; align-items: baseline; gap: 2px; min-height: 40px; padding: 6px 12px; margin-right: 6px;
+  border-radius: 20px; background: var(--think-black-deep, #111); color: var(--ava-gold, #FDB927);
+  font-weight: 800; font-size: 16px; border: 0;
+}
+.pm-score-badge small { color: rgba(255,255,255,0.6); font-weight: 600; font-size: 11px; }
+html.phone-mode .sheet-col-score {
+  display: none !important; position: fixed !important; left: 0; right: 0; bottom: 0; top: 18dvh; z-index: 9500;
+  background: var(--bg-light, #f5f6fa); border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,0.25);
+  overflow-y: auto !important; padding: 48px 16px calc(24px + env(safe-area-inset-bottom)) !important;
+}
+html.phone-mode.pm-score-open .sheet-col-score { display: flex !important; }
+.pm-score-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 22px; border: 0; background: rgba(0,0,0,0.06); }
+html:not(.phone-mode) .pm-score-badge, html:not(.phone-mode) .pm-score-close, html:not(.phone-mode) .pm-chips,
+html:not(.phone-mode) .pm-more-btn, html:not(.phone-mode) .pm-full-btn, html:not(.phone-mode) .pm-drawing { display: none !important; }
+
+/* drawing overlay */
+.pm-drawing {
+  display: none; position: absolute; inset: 8px 10px 0; z-index: 20; border-radius: 12px;
+  background: rgba(17,17,17,0.72); color: #fff; text-align: center;
+  flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px;
+}
+.pm-drawing.show { display: flex; }
+.pm-drawing strong { font-size: 18px; }
+.pm-drawing span { font-size: 14px; opacity: 0.85; max-width: 260px; }
+.pm-spinner { width: 40px; height: 40px; border-radius: 50%; border: 4px solid rgba(255,255,255,0.25); border-top-color: var(--ava-gold, #FDB927); animation: pmspin 0.9s linear infinite; }
+@keyframes pmspin { to { transform: rotate(360deg); } }
