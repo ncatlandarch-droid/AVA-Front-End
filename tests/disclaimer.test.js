@@ -9,9 +9,9 @@ console.log('══════════════════════�
 console.log('[Test 1] Verifying exact disclaimer text and version constant...');
 
 const DISCLAIMER_CONFIG = {
-  version: '2026-10-v1',
+  version: '2026-10-v2',
   title: 'Share your design publicly?',
-  body: "This makes your design public. It may appear on the AVA community board and in Inspiration Courtyard exhibits, presentations, reports and fundraising materials. Please don't include personal information such as names, phone numbers or photos of people.",
+  body: "This makes your design public. It may appear on the AVA community board and in Inspiration Courtyard exhibits, presentations and reports. Please don't include personal information such as names, phone numbers or photos of people.",
   shareBtn: 'Share',
   cancelBtn: 'Cancel',
   promptNotice: 'AVA is part of the Inspiration Courtyard project by N.C. A&T Landscape Architecture and the College of Engineering. Prompts you enter may be saved to help us improve the design.'
@@ -19,11 +19,11 @@ const DISCLAIMER_CONFIG = {
 
 const PROMPT_NOTICE_SINCE = '2026-10-10T15:00:00.000Z';
 
-assert.strictEqual(DISCLAIMER_CONFIG.version, '2026-10-v1', 'Version must be 2026-10-v1');
+assert.strictEqual(DISCLAIMER_CONFIG.version, '2026-10-v2', 'Version must be 2026-10-v2');
 assert.strictEqual(DISCLAIMER_CONFIG.title, 'Share your design publicly?', 'Title must match exact wording');
 assert.strictEqual(
   DISCLAIMER_CONFIG.body,
-  "This makes your design public. It may appear on the AVA community board and in Inspiration Courtyard exhibits, presentations, reports and fundraising materials. Please don't include personal information such as names, phone numbers or photos of people.",
+  "This makes your design public. It may appear on the AVA community board and in Inspiration Courtyard exhibits, presentations and reports. Please don't include personal information such as names, phone numbers or photos of people.",
   'Body must match exact wording'
 );
 assert.strictEqual(DISCLAIMER_CONFIG.shareBtn, 'Share', 'Share button label must be Share');
@@ -77,7 +77,7 @@ assert.strictEqual(savedRecord, null, 'No database record should be written on C
 const shareResult = simulateShareFlow('Share');
 assert.strictEqual(shareResult.saved, true, 'Share must trigger save');
 assert.strictEqual(savedRecord.consent_given, true, 'Saved record must record consent_given: true');
-assert.strictEqual(savedRecord.disclaimer_version, '2026-10-v1', 'Saved record must record disclaimer_version: 2026-10-v1');
+assert.strictEqual(savedRecord.disclaimer_version, '2026-10-v2', 'Saved record must record disclaimer_version: 2026-10-v2');
 assert(savedRecord.consent_at && !isNaN(Date.parse(savedRecord.consent_at)), 'consent_at must be valid UTC timestamp');
 assert.strictEqual(savedRecord.userId, 'test_student_user_123', 'Saved record must store userId');
 assert.strictEqual(savedRecord.is_test, false, 'Student submission must have is_test: false');

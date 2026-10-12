@@ -5,9 +5,9 @@
 /* Public-sharing disclaimer configuration & versioning (Inspiration Courtyard)
    Single source of truth: changing the disclaimer text requires bumping the version string. */
 const DISCLAIMER_CONFIG = {
-  version: '2026-10-v1',
+  version: '2026-10-v2',
   title: 'Share your design publicly?',
-  body: "This makes your design public. It may appear on the AVA community board and in Inspiration Courtyard exhibits, presentations, reports and fundraising materials. Please don't include personal information such as names, phone numbers or photos of people.",
+  body: "This makes your design public. It may appear on the AVA community board and in Inspiration Courtyard exhibits, presentations and reports. Please don't include personal information such as names, phone numbers or photos of people.",
   shareBtn: 'Share',
   cancelBtn: 'Cancel',
   promptNotice: 'AVA is part of the Inspiration Courtyard project by N.C. A&T Landscape Architecture and the College of Engineering. Prompts you enter may be saved to help us improve the design.'
