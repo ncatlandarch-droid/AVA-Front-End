@@ -349,9 +349,16 @@ window.GEO = (() => {
         orientation: { heading: 0, pitch: Cesium.Math.toRadians(_initOv.pitch), roll: 0 }
       });
 
-      // Always add ESRI place-name labels as a base imagery layer.
-      // These appear on flat/terrain areas and between 3D tile buildings —
-      // giving street names and city labels without requiring any API key.
+      // 1. Base Satellite Imagery (ESRI World Imagery — high-res worldwide satellite, zero-config)
+      // Always present so the globe is never a blank blue void, regardless of 3D tiles status.
+      _cemViewer.imageryLayers.addImageryProvider(
+        new Cesium.UrlTemplateImageryProvider({
+          url:    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          credit: new Cesium.Credit('Tiles © Esri, Maxar, Earthstar Geographics', true)
+        })
+      );
+
+      // 2. Reference Overlay (Boundaries, County Lines & City/Place Names)
       _cemViewer.imageryLayers.addImageryProvider(
         new Cesium.UrlTemplateImageryProvider({
           url:    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
@@ -359,7 +366,12 @@ window.GEO = (() => {
         })
       );
 
-      // Load Google Photorealistic 3D Tiles (the actual 3D mesh)
+      // 3. 3D Elevation / Terrain (Cesium World Terrain)
+      Cesium.createWorldTerrainAsync({ requestVertexNormals: true })
+        .then(tp => { if (_cemViewer) _cemViewer.terrainProvider = tp; })
+        .catch(err => console.warn('[AVA GEO] Cesium World Terrain fallback:', err));
+
+      // 4. Google Photorealistic 3D Tiles (3D mesh buildings & photogrammetry)
       if (mapsKey) {
         try {
           const tileset = await Cesium.Cesium3DTileset.fromUrl(
@@ -368,21 +380,14 @@ window.GEO = (() => {
           );
           _cemViewer.scene.primitives.add(tileset);
           _cemGoogleTileset = tileset;  // Store ref for drone scan toggle
-          // Load Cesium World Terrain alongside 3D tiles so CLAMP_TO_GROUND
-          // has accurate ellipsoid heights — without this, pins clamp to sea level.
-          Cesium.createWorldTerrainAsync({ requestVertexNormals: false })
-            .then(tp => { if (_cemViewer) _cemViewer.terrainProvider = tp; })
-            .catch(() => {});
           if (placeholder) placeholder.style.display = 'none';
           if (typeof showToast === 'function') showToast('Geoscope 3D loaded', 'success');
         } catch (e) {
-          console.error('[AVA GEO] Google 3D Tiles failed:', e);
-          _cemLoadBaseImagery();
+          console.warn('[AVA GEO] Google 3D Tiles unavailable (Map Tiles API may be inactive on key) — using ESRI Satellite + Terrain:', e);
           if (placeholder) placeholder.style.display = 'none';
           if (typeof showToast === 'function') showToast('Geoscope terrain loaded', 'info');
         }
       } else {
-        _cemLoadBaseImagery();
         if (placeholder) placeholder.style.display = 'none';
       }
 
