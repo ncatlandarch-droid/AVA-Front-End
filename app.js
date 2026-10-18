@@ -306,7 +306,17 @@ function openDesignSheet(siteId) {
 
   document.getElementById('sheetSiteName').textContent = config.shortName;
   document.getElementById('iterationBadge').textContent = 'Iteration 0';
-  document.getElementById('baselineImg').src = config.baselineImage;
+  const baseImgEl = document.getElementById('baselineImg');
+  if (baseImgEl) {
+    baseImgEl.src = config.baselineImage;
+    const setAspect = () => {
+      if (baseImgEl.naturalWidth && baseImgEl.naturalHeight) {
+        document.documentElement.style.setProperty('--canvas-aspect', `${baseImgEl.naturalWidth} / ${baseImgEl.naturalHeight}`);
+      }
+    };
+    if (baseImgEl.complete) setAspect();
+    else baseImgEl.onload = setAspect;
+  }
   document.getElementById('baselineLabel').textContent = 'BASELINE — ' + config.name;
   document.getElementById('baselineView').style.display = 'block';
   document.getElementById('beforeAfterView').style.display = 'none';
@@ -1329,7 +1339,17 @@ function generateScoreFeedback(oldScores, newScores, totalScore, currentPrompt) 
 }
 
 function displayGeneratedImage(base64) {
-  document.getElementById('afterImg').src = `data:image/png;base64,${base64}`;
+  const afterImg = document.getElementById('afterImg');
+  if (afterImg) {
+    afterImg.src = `data:image/png;base64,${base64}`;
+    const setAspect = () => {
+      if (afterImg.naturalWidth && afterImg.naturalHeight) {
+        document.documentElement.style.setProperty('--canvas-aspect', `${afterImg.naturalWidth} / ${afterImg.naturalHeight}`);
+      }
+    };
+    if (afterImg.complete) setAspect();
+    else afterImg.onload = setAspect;
+  }
   document.getElementById('baselineView').style.display = 'none';
   document.getElementById('beforeAfterView').style.display = 'block';
   document.getElementById('canvasActions').style.display = 'flex';
