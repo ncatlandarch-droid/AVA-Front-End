@@ -73,12 +73,11 @@ html, body { height: 100%; overflow: hidden; font-family: var(--font-family); ba
 .think-footer {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 200;
   text-align: center; padding: 4px 16px;
-  min-height: 38px;
-  max-height: 48px;
+  height: 42px;
   box-sizing: border-box;
   font-size: 10px; font-weight: 500; letter-spacing: 0.4px;
-  color: rgba(255,255,255,0.55);
-  background: rgba(10, 14, 23, 0.88);
+  color: rgba(255,255,255,0.65);
+  background: rgba(10, 14, 23, 0.94);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   pointer-events: none;
@@ -208,9 +207,11 @@ html, body { height: 100%; overflow: hidden; font-family: var(--font-family); ba
 .project-card-btn .material-symbols-outlined { font-size: 18px; }
 
 /* Hide toggle + gallery + map workspace when design workspace is open */
-body.workspace-active .view-toggle { display: none; }
+body.workspace-active .view-toggle { display: none !important; }
 body.workspace-active .projects-gallery-view { display: none !important; }
-body.workspace-active .map-workspace { display: none; }
+body.workspace-active .map-workspace { display: none !important; }
+body.workspace-active .app-workspace,
+body.workspace-active #appWorkspace { display: none !important; visibility: hidden !important; }
 body.workspace-active .ava-mobile-fab { display: none !important; }
 body.workspace-active .ava-mobile-chat { display: none !important; }
 
@@ -282,7 +283,7 @@ body.workspace-active .ava-mobile-chat { display: none !important; }
 
 /* ===== DESIGN WORKSPACE (full-viewport, replaces map) ===== */
 .bottom-sheet {
-  position: fixed; top: 76px; left: 0; right: 0; bottom: 58px; z-index: 80;
+  position: fixed; top: 76px; left: 0; right: 0; bottom: 0; z-index: 80;
   background: var(--bg-light);
   display: flex; flex-direction: column;
   opacity: 0; pointer-events: none;
@@ -393,6 +394,8 @@ body.workspace-active .ava-mobile-chat { display: none !important; }
 .sheet-content {
   display: grid; grid-template-columns: 310px 1fr 250px;
   gap: 0; flex: 1; min-height: 0; overflow: hidden;
+  padding-bottom: 46px; /* Dedicated clearance for fixed footer */
+  box-sizing: border-box;
 }
 .sheet-content > .sheet-col {
   padding: 12px 14px; overflow-y: auto; border-right: 1px solid var(--border-color);
@@ -407,10 +410,19 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
 .sheet-col-chat {
   display: flex;
   flex-direction: column;
-  overflow-y: auto !important;
-  padding: 12px 14px 18px !important;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden !important;
+  padding: 10px 12px 6px !important;
+  box-sizing: border-box;
 }
-.ava-chat-panel { display: flex; flex-direction: column; min-height: 100%; }
+.ava-chat-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
 
 /* Large AVA Portrait in Chat */
 .ava-portrait-block {
@@ -758,11 +770,13 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
 .sheet-col-canvas {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  height: 100%;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 8px 14px 16px;
+  padding: 8px 14px 8px;
+  box-sizing: border-box;
 }
 .canvas-viewport {
   position: relative;
@@ -772,8 +786,8 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
   width: 100%;
   max-width: 100%;
   aspect-ratio: var(--canvas-aspect, 4 / 3);
-  max-height: calc(100vh - 380px);
-  min-height: 220px;
+  max-height: calc(100vh - 350px);
+  min-height: 200px;
   margin: 0 auto;
   border: 1px solid var(--border-color);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
@@ -1447,9 +1461,11 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
 
 /* ===== SCORE COLUMN ===== */
 .sheet-col-score {
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-  padding: 12px 14px 28px !important;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  height: 100%; min-height: 0;
+  padding: 10px 12px 12px !important;
   overflow-y: auto;
+  box-sizing: border-box;
 }
 .score-ring-container { position: relative; width: 100px; height: 100px; }
 .score-ring { width: 100%; height: 100%; transform: rotate(-90deg); }

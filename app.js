@@ -174,6 +174,7 @@ function switchView(view) {
 
   if (window.AVA_TTS) AVA_TTS.stop();
 
+  const isSheetOpen = document.body.classList.contains('workspace-active');
   if (view === 'projects') {
     if (appWorkspace) appWorkspace.style.display = 'none';
     projectsView.style.display = 'flex';
@@ -181,7 +182,7 @@ function switchView(view) {
     btnProjects.classList.add('active');
     buildProjectsGallery();
   } else {
-    if (appWorkspace) appWorkspace.style.display = 'grid';
+    if (appWorkspace) appWorkspace.style.display = isSheetOpen ? 'none' : 'grid';
     projectsView.style.display = 'none';
     btnMap.classList.add('active');
     btnProjects.classList.remove('active');
@@ -342,6 +343,8 @@ function openDesignSheet(siteId) {
   initScorePanel();
   document.getElementById('designSheet').classList.add('open');
   document.body.classList.add('workspace-active');
+  const appWs = document.getElementById('appWorkspace');
+  if (appWs) appWs.style.display = 'none';
   scrollWorkspaceTo('canvas');
 
   if (window.GEO?.isReady()) GEO.focusSite(siteId);
@@ -418,6 +421,8 @@ function closeDesignSheet() {
   if (window.AVA_TTS) AVA_TTS.stop();
   document.getElementById('designSheet').classList.remove('open');
   document.body.classList.remove('workspace-active');
+  const appWs = document.getElementById('appWorkspace');
+  if (appWs && state.currentView !== 'projects') appWs.style.display = 'grid';
   if (window.GEO?.isReady()) GEO.resetView();
 
   // Clear deep link hash
