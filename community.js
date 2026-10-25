@@ -321,9 +321,8 @@ const COMMUNITY = {
       }, 3);
 
       // Determine author name
-      const authorName = this.user.isAnonymous
-        ? (localStorage.getItem('ava_anon_name') || (() => { const n = this._generateAnonName(); localStorage.setItem('ava_anon_name', n); return n; })())
-        : (this.user.displayName || 'Designer');
+      // Always a generated handle: no real name is stored with a design, signed in or not (IRB HS26-0263 information sheet)
+      const authorName = localStorage.getItem('ava_anon_name') || (() => { const n = this._generateAnonName(); localStorage.setItem('ava_anon_name', n); return n; })();
 
       // Unique user identifier: auth UID or persistent client anonymous ID
       const userId = this.user?.uid || localStorage.getItem('ava_anon_id') || (() => {
@@ -340,7 +339,7 @@ const COMMUNITY = {
       await this._retry(() => this.db.collection('designs').add({
         siteId,
         authorName,
-        authorPhotoUrl: this.user?.photoURL || '',
+        authorPhotoUrl: '',
         isAnonymous: this.user?.isAnonymous ?? true,
         source: metadata.source || 'typed',
         imageUrl,
@@ -601,7 +600,7 @@ const COMMUNITY = {
     try {
       const data = {
         type,
-        authorName: this.user?.displayName || this._generateAnonName(),
+        authorName: localStorage.getItem('ava_anon_name') || this._generateAnonName(),
         content,
         tags: tags || [],
         gps,
