@@ -154,45 +154,38 @@ const SITE_CONFIGS = {
     college: 'College of Engineering', slogan: 'Digital Twin for Inspiration Courtyard',
     baselineImage: 'baselines/inspiration-courtyard.jpg',
     metrics: {
-      totalArea: 14845,              // source: studio boards v13f (14,844.78 SF working boundary; legacy was 12196)
-      totalAreaAcres: 0.34,          // source: studio boards v13f (0.3408 ac; legacy was 0.28)
-      elevationDrop: 3,              // source: studio boards v13f (~1m grade transition to east walk; legacy was 18)
+      totalArea: 17568,              // source: studio takeoff S27, corrected 24 Oct 2026 (17,567.7 SF hardscape + softscape inside the studio boundary; was 14845 summer model, 12196 legacy)
+      totalAreaAcres: 0.40,          // source: studio takeoff (0.403 ac)
+      elevationDrop: 3,              // source: studio boards (~1 m grade transition to east walk at the SE stair)
       soilType: 'Compacted Piedmont Clay', // unverified: no lab data (MI07)
-      seedGift: 140000,              // seed gift, not a project budget; target not set (legacy budget: 140000)
-      // ── Studio Baseline Surface Classes (Model-Derived, Provisional) ──
-      existingHardscapeSF: 7121,     // source: paved/built classes (5828.3 walks + 505.6 covered + 747.2 seating + 40.1 stairs; legacy was 9292)
-      existingPlazaSF: 5828,         // source: walks & plaza paving (5828.3 SF; legacy was 6238)
-      existingSoftscapeSF: 5624,     // source: lawn and planting ground (5623.97 SF; legacy was 2904)
-      existingClassesSF: {           // source: studio boards v13f registers P01, P02, A02, A03, A05, S03, S22
-        lawn: 5624,                  // lawn and planting ground
-        walks: 5828,                 // walks and plaza paving
-        covered: 506,                // covered paving under awnings (inferred)
-        seating: 747,                // raised concrete seating footprint
-        stairs: 40,                  // stairs including side walls
-        northStripMixed: 2100        // north Monroe strip: MIXED surface pending split
+      seedGift: 140000,              // $140,000 in hand; fundraising target not set here
+      // ── Studio takeoff (MEASURED off the studio basemap, S27) ──
+      existingHardscapeSF: 9011,     // source: 7409.7 walks + 770.6 seating and walls + 41.2 stair + 789.8 awnings (was 7121)
+      existingPlazaSF: 7410,         // source: walks and plaza paving 7409.7 SF (was 5828)
+      existingSoftscapeSF: 8556,     // source: softscape 8556.4 SF (was 5624)
+      existingClassesSF: {           // source: studio takeoff S27 / Key Sheet (SOFT 1-9, HARD 1-9)
+        lawn: 8556,                  // softscape (lawns, beds, planting spot)
+        walks: 7410,                 // walks and plaza paving
+        covered: 790,                // blue awnings (paving beneath counted as awning)
+        seating: 771,                // concrete seating and walls
+        stairs: 41                   // southeast stair
       },
-      northStripUnclassifiedSF: 2100,// source: north Monroe frontage (2099.7 SF unclassified)
-      canopyCoverPct: 14.9,          // source: 2,206 SF canopy area / 14,845 SF boundary (MI06)
+      northStripUnclassifiedSF: 0,   // no unclassified strip: the north lawn along Monroe Hall (2302 SF) is softscape in the studio takeoff
+      canopyCoverPct: 15.0,          // source: 2,642 SF crowns T1-T4 / 17,615 SF enclosed by the studio boundary
       buildingWallFace1SF: 4440,     // gross wall face, windows not netted, unverified, not in studio registers
       buildingWallFace2SF: 3796,     // gross wall face, windows not netted, unverified, not in studio registers
-      // totalAvailableWallSF: 8236, // removed: gross wall face, windows not netted, unverified, not in studio registers (legacy was 8236)
-      existingTrees: 3,              // source: mature canopy tree count (legacy was 1; crown traces ~63, 140, 38 m2)
+      existingTrees: 4,              // source: four mature trees T1-T4 (crowns ~63, 140, 38, 23 m2)
       existingSeatWalls: true,       // curved masonry seat walls present
       existingFurniture: true,       // metal table + seating cluster
       studioBaseline: {              // metadata provenance
-        date: '2026-10-06',
-        status: 'model-derived, provisional, not a survey',
-        source: 'studio boards v13f'
-      },
-      jeffOutline: {                 // separate labelled field; not reconciled with working boundary
-        totalSF: 17763.6,
-        hardscapeSF: 9163.63,
-        softscapeSF: 8599.96
+        date: '2026-10-25',
+        status: 'measured off the studio basemap; not a survey or property line',
+        source: 'studio takeoff S27 (corrected 24 Oct 2026); boards reissued 25 Oct 2026'
       }
     }, baselineScore: 63,            // assumed starting values supplied by Chris; see studio Board 05 (AS12)
     history: {
       title: 'Inspiration Courtyard — Monroe Hall Environs',
-      summary: 'An institutional courtyard and pedestrian thoroughfare framed by Monroe Hall, McNair Hall, and Fort IRC Building. Working boundary 0.34 acre (14,845 SF) comprising 48% paved or built surfaces (7,121 SF), 38% lawn and planting ground (5,624 SF), and a 14% unclassified north Monroe mixed strip (2,100 SF). Three mature canopy trees cover ~15% of the boundary, with about a third of unpaved ground worn. A $140K seed gift (not a project budget) targets soil remediation, stormwater bioretention, and native Piedmont biodiversity restoration.'
+      summary: 'An institutional courtyard and pedestrian thoroughfare framed by Monroe Hall, McNair Hall, and Fort IRC Building. Studio boundary of 0.40 acre (17,568 SF): 51% hardscape (9,011 SF) and 49% softscape (8,556 SF), measured off the studio basemap. Four mature canopy trees cover ~15% of the site, with about a third of unpaved ground worn. $140,000 in hand targets soil remediation, stormwater bioretention, and native Piedmont biodiversity restoration.'
     },
     projectGoals: {
       focus: 'engineering-ecology-showcase',
@@ -313,12 +306,12 @@ const SITE_CONFIGS = {
     pinColor: [0, 70, 132], tagClass: 'active', tagLabel: 'Inspiration Courtyard',
     popupDesc: 'Monroe Hall Courtyard — $140K seed gift SITES v2 ecological renovation',
     popupStats: [
-      { value: '0.34 ac', label: 'Area' },
+      { value: '0.40 ac', label: 'Area' },
       { value: '$140K', label: 'Seed Gift' },
       { value: 'Compacted Clay', label: 'Soil' },
       { value: '63/200', label: 'Baseline' }
     ],
-    siteContext: 'The Inspiration Courtyard is an institutional courtyard and pedestrian thoroughfare framed by Monroe Hall and McNair Hall — multi-story red brick buildings with horizontal window banding, classical stone entryway surrounds, enclosed pedestrian bridges, and covered walkways with arched metal roofing (bright blue corrugated metal awning canopies on engineering buildings). MONUMENT: "The Bent" (Tau Beta Pi engineering monument) — a bronze/metal sculpture mounted on a brick pedestal with a dedication plaque — serves as the central spatial node between buildings, interacting with the blue architectural canopy structure, concrete seat walls, and building entrances. CURRENT CONDITIONS: Working boundary of 0.34 acre (14,845 SF) comprising 48% paved or built surfaces (7,121 SF), 38% lawn and planting ground (5,624 SF), and a 14% unclassified north Monroe mixed strip (2,100 SF). Three mature canopy trees provide 14.9% canopy cover (2,206 SF), with approximately 34% of unpaved ground showing wear or bare soil. SOIL & WATER: Compacted Piedmont clay substrate with 4 building downspouts along the Monroe Hall frontage; stormwater currently managed through gray surface grates with no biological bioretention (Water: 2/36, Soil+Veg: 5/40). MATERIALS (6/28): Existing curved concrete seat walls, brick surfaces, and metal furnishings offer opportunities for adaptive reuse. GRADE & ACCESS: The courtyard floor is nearly level, transitioning ~3 ft (~1m) up to the east walkway via a 7-riser stair (with an ~84m stair-free route from the east). EDUCATION & INNOVATION: "The Bent" monument provides a pedagogical and heritage anchor for engineering identity, but currently lacks interpretive signage or environmental monitoring integration. PRIORITY INTERVENTIONS: (1) Soil decompaction and compost amendment in worn turf and root zones, (2) Bioretention rain gardens capturing Monroe Hall roof drainage, (3) Permeable pavers to improve infiltration and walking surfaces, (4) Native Piedmont planting palette (Eastern Redbud, Dogwood, Carex sedges, Inkberry, Joe-Pye Weed), (5) Interpretive and STEM educational elements, (6) Enhanced shaded seating and gathering spaces.',
+    siteContext: 'The Inspiration Courtyard is an institutional courtyard and pedestrian thoroughfare framed by Monroe Hall and McNair Hall — multi-story red brick buildings with horizontal window banding, classical stone entryway surrounds, enclosed pedestrian bridges, and covered walkways with arched metal roofing (bright blue corrugated metal awning canopies on engineering buildings). MONUMENT: "The Bent" (Tau Beta Pi engineering monument) — a bronze/metal sculpture mounted on a brick pedestal with a dedication plaque — serves as the central spatial node between buildings, interacting with the blue architectural canopy structure, concrete seat walls, and building entrances. CURRENT CONDITIONS: Studio boundary of 0.40 acre (17,568 SF), measured off the studio basemap: 51% hardscape (9,011 SF: walks and plaza 7,410, seating and walls 771, southeast stair 41, blue awnings 790) and 49% softscape (8,556 SF). Four mature canopy trees provide about 15% canopy cover (2,642 SF), with approximately 34% of unpaved ground showing wear or bare soil. SOIL & WATER: Compacted Piedmont clay substrate with 4 building downspouts along the Monroe Hall frontage; stormwater currently managed through gray surface grates with no biological bioretention (Water: 2/36, Soil+Veg: 5/40). MATERIALS (6/28): Existing curved concrete seat walls, brick surfaces, and metal furnishings offer opportunities for adaptive reuse. GRADE & ACCESS: The courtyard floor is nearly level, transitioning ~3 ft (~1m) up to the east walkway via a 7-riser stair (with an ~84m stair-free route from the east). EDUCATION & INNOVATION: "The Bent" monument provides a pedagogical and heritage anchor for engineering identity, but currently lacks interpretive signage or environmental monitoring integration. PRIORITY INTERVENTIONS: (1) Soil decompaction and compost amendment in worn turf and root zones, (2) Bioretention rain gardens capturing Monroe Hall roof drainage, (3) Permeable pavers to improve infiltration and walking surfaces, (4) Native Piedmont planting palette (Eastern Redbud, Dogwood, Carex sedges, Inkberry, Joe-Pye Weed), (5) Interpretive and STEM educational elements, (6) Enhanced shaded seating and gathering spaces.',
     team: [
       { name: 'Dr. Christopher Hopper', role: 'PI' },
       { name: 'AVA AI', role: 'Designer' },

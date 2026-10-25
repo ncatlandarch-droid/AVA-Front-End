@@ -469,15 +469,14 @@ window.COST_ENGINE = {
     let takeoffInfo = '';
     if (m.existingHardscapeSF) {
       takeoffInfo = `
-EXISTING CONDITIONS (from Studio Model v13f baseline):
-- Working boundary: ${m.totalArea || 14845} SF (${m.totalAreaAcres || 0.34} acres)
+EXISTING CONDITIONS (studio takeoff, measured off the studio basemap):
+- Studio boundary site: ${m.totalArea || 17568} SF (${m.totalAreaAcres || 0.40} acres)
 - Classified hardscape (paved/built): ${m.existingHardscapeSF} SF (walks/plaza: ${m.existingClassesSF?.walks || m.existingPlazaSF || 5828} SF, covered: ${m.existingClassesSF?.covered || 506} SF, seating: ${m.existingClassesSF?.seating || 747} SF, stairs: ${m.existingClassesSF?.stairs || 40} SF)
 - Existing softscape (lawn/planting ground): ${m.existingSoftscapeSF} SF
-- North Monroe frontage strip: ${m.northStripUnclassifiedSF || 2100} SF (MIXED surface, unclassified — do NOT add to hardscape or softscape)
 - Building wall face 1: ${m.buildingWallFace1SF || 0} SF (gross wall face, windows not netted, unverified)
 - Building wall face 2: ${m.buildingWallFace2SF || 0} SF (gross wall face, windows not netted, unverified)
 - Total available wall area for living walls: ${m.totalAvailableWallSF || 0} SF (gross wall face, unverified)
-- Existing mature canopy trees: ${m.existingTrees || 3}
+- Existing mature canopy trees: ${m.existingTrees || 4}
 
 IMPORTANT: For "living-wall", estimate what PERCENTAGE of the ${m.totalAvailableWallSF || 0} SF available wall area is covered with green/living wall in the image. Use that as your qty.
 For "demolition", use the classified hardscape area (${m.existingHardscapeSF} SF) as the maximum — only count surfaces being removed.

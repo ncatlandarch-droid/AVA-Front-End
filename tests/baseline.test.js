@@ -77,23 +77,22 @@ config.sections.forEach((s, idx) => {
   console.log(`  Section ${s.id} (${s.name}): ${benchmarkScores[idx]} / ${s.maxPts} (Floor: ${s.assumedPts || 0})`);
 });
 
-// Test 4: Verify metrics match Studio Model if updated
-if (config.metrics.totalArea === 14845) {
-  console.log('\n[Test 4] Verifying Studio Baseline Metrics:');
-  assert.strictEqual(config.metrics.totalArea, 14845, 'totalArea must be 14845');
-  assert.strictEqual(config.metrics.totalAreaAcres, 0.34, 'totalAreaAcres must be 0.34');
+// Test 4: Verify metrics match the studio takeoff (S27, corrected 24 Oct 2026)
+if (config.metrics.totalArea === 17568) {
+  console.log('\n[Test 4] Verifying studio takeoff metrics:');
+  assert.strictEqual(config.metrics.totalAreaAcres, 0.40, 'totalAreaAcres must be 0.40');
   assert.strictEqual(config.metrics.elevationDrop, 3, 'elevationDrop must be 3');
-  assert.strictEqual(config.metrics.existingHardscapeSF, 7121, 'existingHardscapeSF must be 7121');
-  assert.strictEqual(config.metrics.existingPlazaSF, 5828, 'existingPlazaSF must be 5828');
-  assert.strictEqual(config.metrics.existingSoftscapeSF, 5624, 'existingSoftscapeSF must be 5624');
-  assert.strictEqual(config.metrics.existingTrees, 3, 'existingTrees must be 3');
+  assert.strictEqual(config.metrics.existingHardscapeSF, 9011, 'existingHardscapeSF must be 9011');
+  assert.strictEqual(config.metrics.existingPlazaSF, 7410, 'existingPlazaSF must be 7410');
+  assert.strictEqual(config.metrics.existingSoftscapeSF, 8556, 'existingSoftscapeSF must be 8556');
+  assert.strictEqual(config.metrics.existingTrees, 4, 'existingTrees must be 4');
   assert.strictEqual(config.metrics.seedGift, 140000, 'seedGift must be 140000');
-  
-  // Boundary conservation check: hardscape + softscape + north strip == totalArea
-  const totalSum = config.metrics.existingHardscapeSF + config.metrics.existingSoftscapeSF + config.metrics.northStripUnclassifiedSF;
-  console.log(`  Hardscape (${config.metrics.existingHardscapeSF}) + Softscape (${config.metrics.existingSoftscapeSF}) + North Strip (${config.metrics.northStripUnclassifiedSF}) = ${totalSum} SF (Total: ${config.metrics.totalArea} SF)`);
-  assert(Math.abs(totalSum - config.metrics.totalArea) <= 1, 'Sum of classes must equal totalArea within 1 SF');
-  console.log('  ✅ Studio Model boundary conservation confirmed.');
+
+  // Conservation check: hardscape + softscape == site
+  const totalSum = config.metrics.existingHardscapeSF + config.metrics.existingSoftscapeSF + (config.metrics.northStripUnclassifiedSF || 0);
+  console.log(`  Hardscape (${config.metrics.existingHardscapeSF}) + Softscape (${config.metrics.existingSoftscapeSF}) = ${totalSum} SF (Total: ${config.metrics.totalArea} SF)`);
+  assert(Math.abs(totalSum - config.metrics.totalArea) <= 1, 'Hardscape + softscape must equal totalArea within 1 SF');
+  console.log('  ✅ Studio takeoff conservation confirmed.');
 
   // Test 5: Verify legacy literals do not appear as active code values
   const rawCode = fs.readFileSync(siteConfigsPath, 'utf8');
