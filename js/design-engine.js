@@ -353,8 +353,18 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
 
       if (!resp.ok) {
         const e = await resp.json().catch(() => ({}));
-        lastError = new Error(e?.error?.message || `${resp.status}`);
-        console.warn(`[AVA] Model ${model} failed: ${lastError.message}`);
+        const errMsg = e?.error?.message || `${resp.status}`;
+        lastError = new Error(errMsg);
+        console.warn(`[AVA] Model ${model} failed: ${errMsg}`);
+        if ((errMsg.includes("API key not valid") || resp.status === 400 || resp.status === 401) && state.geminiKey) {
+          console.warn("[AVA] Cached user API key is invalid, reverting to server key");
+          state.geminiKey = "";
+          localStorage.removeItem("ava_gemini_key");
+          try {
+            const kr = await fetch("/.netlify/functions/gemini-image-key", { method: "POST" });
+            if (kr.ok) apiKey = (await kr.json()).key;
+          } catch (_) {}
+        }
         continue;
       }
 
