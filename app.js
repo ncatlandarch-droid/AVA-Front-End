@@ -483,22 +483,8 @@ document.addEventListener('paste', (e) => {
   }
 });
 
-// Toggle Ecosystem Dropdown Menu
-function toggleEcosystemMenu(e) {
-  if (e) e.stopPropagation();
-  const dropdown = document.getElementById('ecosystemDropdown');
-  if (dropdown) dropdown.classList.toggle('show');
-}
-
 // Close dropdowns on outside click
 document.addEventListener('click', (e) => {
-  const ecoDropdown = document.getElementById('ecosystemDropdown');
-  const ecoBtn = document.getElementById('btnEcosystemMenu');
-  if (ecoDropdown && ecoDropdown.classList.contains('show')) {
-    if (!ecoDropdown.contains(e.target) && !ecoBtn.contains(e.target)) {
-      ecoDropdown.classList.remove('show');
-    }
-  }
   const dd = document.getElementById('downloadDropdown');
   if (dd && !dd.contains(e.target)) dd.classList.remove('open');
 });

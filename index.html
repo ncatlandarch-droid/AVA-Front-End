@@ -64,39 +64,6 @@
     </div>
 
     <div class="top-bar-right">
-      <!-- Think! Platform Ecosystem Grid -->
-      <div style="position:relative;">
-        <button id="btnEcosystemMenu" onclick="toggleEcosystemMenu(event)" title="Think! Platform Ecosystem" style="background:rgba(255,255,255,0.08); border:1px solid rgba(253,185,39,0.35); border-radius:20px; padding:3px 12px 3px 10px; height:36px; display:flex; align-items:center; gap:6px; cursor:pointer; color:#fff; font-family:'Outfit',sans-serif; flex-shrink:0;">
-          <span class="material-symbols-outlined" style="font-size:20px; color:#FDB927;">apps</span>
-          <span class="ecosystem-btn-label" style="font-size:12px; font-weight:700; color:#fff;">Ecosystem</span>
-          <span class="material-symbols-outlined" style="font-size:16px; color:rgba(255,255,255,0.6); margin-left:-2px;">expand_more</span>
-        </button>
-        <div class="ecosystem-dropdown" id="ecosystemDropdown" style="display:none;">
-          <div class="ecosystem-dropdown-header">Think! Platform Ecosystem</div>
-          <a href="https://thinkava.app" class="ecosystem-card active" onclick="event.preventDefault(); toggleEcosystemMenu(event);">
-            <img src="ava-logo.png" alt="AVA" class="eco-avatar" style="width:40px; height:40px; max-width:40px; max-height:40px; border-radius:50%; object-fit:cover; border:1.5px solid #FDB927;">
-            <div class="eco-info">
-              <div class="eco-title">AVA <span class="eco-current-badge">Active</span></div>
-              <div class="eco-desc">3D AI Visualization & SITES v2 Engine</div>
-            </div>
-          </a>
-          <a href="https://thinkisla.app" target="_blank" rel="noopener" class="ecosystem-card">
-            <img src="isla-avatar.jpg" alt="ISLA" class="eco-avatar" style="width:40px; height:40px; max-width:40px; max-height:40px; border-radius:50%; object-fit:cover; border:1.5px solid rgba(255,255,255,0.2);">
-            <div class="eco-info">
-              <div class="eco-title">ISLA 🐶</div>
-              <div class="eco-desc">LARE Accreditation & Exam Prep</div>
-            </div>
-          </a>
-          <a href="https://thinkemma.app" target="_blank" rel="noopener" class="ecosystem-card">
-            <img src="emma-avatar.png" alt="EMMA" class="eco-avatar" style="width:40px; height:40px; max-width:40px; max-height:40px; border-radius:50%; object-fit:cover; border:1.5px solid rgba(255,255,255,0.2);">
-            <div class="eco-info">
-              <div class="eco-title">EMMA 👩‍🎓</div>
-              <div class="eco-desc">Experiential Major Mapping & Portfolio Hub</div>
-            </div>
-          </a>
-        </div>
-      </div>
-
       <!-- Community Gallery -->
       <button class="top-btn" id="btnCommunity" onclick="openModal('communityModal')" title="Community Gallery">
         <span class="material-symbols-outlined">groups</span>
