@@ -1471,39 +1471,71 @@ function _downscaleForCost(base64) {
 }
 
 const CATEGORY_ICONS = {
-  'Hardscape':              'grid_on',
-  'Stormwater & Water':     'water_drop',
-  'Planting':               'forest',
+  'Hardscape':               'grid_on',
+  'Stormwater':              'water_drop',
+  'Stormwater & Water':      'water_drop',
+  'Planting':                'forest',
+  'Structures':              'chair',
   'Structures & Furnishings':'chair',
-  'Technology & Innovation':'sensors',
+  'Technology':              'sensors',
+  'Technology & Innovation': 'sensors',
+  'Site Prep':               'construction',
+  'Infrastructure':          'plumbing'
 };
+
+window._costModalUIState = { tab: 'takeoff', filter: 'ALL', highlightVendorId: null };
+
+function switchCostModalTab(tab, highlightVendorId) {
+  window._costModalUIState.tab = tab || 'takeoff';
+  window._costModalUIState.highlightVendorId = highlightVendorId || null;
+  if (highlightVendorId) window._costModalUIState.filter = 'ALL';
+  if (state.currentCostEstimate) _renderCostModal(state.currentCostEstimate);
+  if (highlightVendorId) {
+    setTimeout(() => {
+      const card = document.getElementById('ls-vendor-' + highlightVendorId);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+  }
+}
+
+function filterSourcingVendors(filterCode) {
+  window._costModalUIState.filter = filterCode || 'ALL';
+  window._costModalUIState.highlightVendorId = null;
+  if (state.currentCostEstimate) _renderCostModal(state.currentCostEstimate);
+}
 
 function openCostModal() {
   const body = document.getElementById('costModalBody');
   if (!body) return;
 
-  if (!state.generatedImageBase64) {
+  if (!state.generatedImageBase64 && (!state.cumulativePrompts || !state.cumulativePrompts.length)) {
     body.innerHTML = `<div class="cost-empty-state">
-      <span class="material-symbols-outlined">request_quote</span>
-      <p>Generate a design first — then click here to analyze costs.</p>
+      <span class="material-symbols-outlined" aria-hidden="true">request_quote</span>
+      <p>Generate a design first — then click here for itemized RS Means costs &amp; local Triad supplier matches.</p>
     </div>`;
     openModal('costModal');
     return;
   }
 
-  // Check cache first
-  const hash = _imageHash(state.generatedImageBase64);
+  // Check Vision cache first
+  const hash = state.generatedImageBase64 ? _imageHash(state.generatedImageBase64) : '';
   if (hash && _visionCostCache.has(hash)) {
     state.currentCostEstimate = _visionCostCache.get(hash);
     _renderCostModal(state.currentCostEstimate);
     return;
   }
 
+  // If prompt-based estimate exists and no image yet, render immediately
+  if (!state.generatedImageBase64 && state.currentCostEstimate) {
+    _renderCostModal(state.currentCostEstimate);
+    return;
+  }
+
   // Show analyzing state in modal
   body.innerHTML = `<div class="cost-empty-state" style="text-align:center">
-    <span class="material-symbols-outlined" style="font-size:48px;animation:spin 2s linear infinite">autorenew</span>
-    <p style="margin-top:12px;font-size:16px;font-weight:600">Analyzing your design...</p>
-    <p style="opacity:0.7;font-size:13px">AVA is counting trees, measuring walkways, and estimating materials from your image.</p>
+    <span class="material-symbols-outlined" aria-hidden="true" style="font-size:48px;animation:spin 2s linear infinite">autorenew</span>
+    <p style="margin-top:12px;font-size:16px;font-weight:600">Analyzing your design &amp; matching local suppliers...</p>
+    <p style="opacity:0.7;font-size:13px">AVA is counting trees, measuring walkways, pricing RS Means line items, and matching Triad small &amp; diverse firms.</p>
   </div>`;
   openModal('costModal');
 
@@ -1513,7 +1545,7 @@ function openCostModal() {
   if (badge) { badge.style.display = 'flex'; }
   if (badgeTotal) { badgeTotal.innerHTML = '<span style="opacity:0.7;font-size:0.8em">Analyzing...</span>'; }
 
-  // Run vision analysis NOW (on-demand, no delay needed)
+  // Run vision analysis NOW (on-demand)
   _runOnDemandCostAnalysis(state.generatedImageBase64, hash);
 }
 
@@ -1532,29 +1564,36 @@ async function _runOnDemandCostAnalysis(base64, hash) {
       _visionCostCache.set(hash, est);
       state.currentCostEstimate = est;
       
-      // Update badge with confidence range
       const badgeTotal = document.getElementById('costBadgeTotal');
       const rangeText = est.confidenceLow
         ? `${COST_MODULE.formatCurrency(est.grandTotal)} ±15%`
         : COST_MODULE.formatCurrency(est.grandTotal);
       if (badgeTotal) badgeTotal.textContent = rangeText;
-      console.log('[AVA Cost] ✅ Vision estimate:', COST_MODULE.formatCurrency(est.grandTotal), '±15% (' + est.items.length + ' items)');
+      console.log('[AVA Cost] Vision estimate:', COST_MODULE.formatCurrency(est.grandTotal), '(' + est.items.length + ' items)');
       
-      // Update modal if still open
       _renderCostModal(est);
       return;
     }
     throw new Error('Vision returned null');
   } catch (e) {
-    console.warn('[AVA Cost] On-demand analysis failed:', e.message);
+    console.warn('[AVA Cost] Vision fallback to surface-conservation takeoff:', e.message);
+    const fallbackEst = state.currentCostEstimate ||
+      (typeof COST_MODULE !== 'undefined' ? COST_MODULE.calculate(state.cumulativePrompts || [], state.activeSite) : null);
+    if (fallbackEst) {
+      state.currentCostEstimate = fallbackEst;
+      const badgeTotal = document.getElementById('costBadgeTotal');
+      if (badgeTotal) badgeTotal.textContent = COST_MODULE.formatCurrency(fallbackEst.grandTotal);
+      _renderCostModal(fallbackEst);
+      return;
+    }
     const body = document.getElementById('costModalBody');
     if (body) {
       body.innerHTML = `<div class="cost-empty-state" style="text-align:center">
-        <span class="material-symbols-outlined" style="font-size:48px;color:var(--warning)">cloud_off</span>
+        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:48px;color:var(--warning)">cloud_off</span>
         <p style="margin-top:12px;font-size:16px;font-weight:600">Analysis unavailable right now</p>
         <p style="opacity:0.7;font-size:13px">The AI is busy or rate-limited. Try again in 30-60 seconds.</p>
         <button onclick="openCostModal()" class="btn-secondary" style="margin-top:16px">
-          <span class="material-symbols-outlined">refresh</span> Try Again
+          <span class="material-symbols-outlined" aria-hidden="true">refresh</span> Try Again
         </button>
       </div>`;
     }
@@ -1569,10 +1608,16 @@ function _renderCostModal(est) {
   openModal('costModal');
 
   const config = SITE_CONFIGS[est.siteId];
+  const areaVal = est.areaSF || est.siteAreaSF || config?.metrics?.totalArea || 15000;
+  const hasSourcing = typeof window.LOCAL_SOURCING !== 'undefined';
+  const sourcing = hasSourcing ? window.LOCAL_SOURCING.analyzeEstimate(est) : null;
+  const uiState = window._costModalUIState || { tab: 'takeoff', filter: 'ALL', highlightVendorId: null };
+  const softRatePct = Math.round(((typeof COST_MODULE !== 'undefined' && COST_MODULE.SOFT_COST_RATE) ? COST_MODULE.SOFT_COST_RATE : 0.25) * 100);
+
   let html = `<div class="cost-summary-bar">
     <div>
       <div style="font-size:16px;font-weight:800">${config?.name || est.siteId}</div>
-      <div class="cost-summary-site">${Math.round(est.areaSF).toLocaleString()} SF · ${Object.keys(est.byCategory).length} categories · ${est.items.length} line items</div>
+      <div class="cost-summary-site">${Math.round(areaVal).toLocaleString()} SF · ${Object.keys(est.byCategory).length} categories · ${est.items.length} line items</div>
     </div>
     <div class="cost-summary-total">
       <div class="cost-summary-total-label">Total Project Estimate</div>
@@ -1580,54 +1625,182 @@ function _renderCostModal(est) {
     </div>
   </div>`;
 
-  Object.entries(est.byCategory).forEach(([cat, items]) => {
-    const icon = CATEGORY_ICONS[cat] || 'category';
-    const catTotal = items.reduce((s, i) => s + i.total, 0);
-    html += `<div class="cost-category-section">
-      <div class="cost-category-header">
-        <span class="material-symbols-outlined">${icon}</span>
-        ${cat}
-        <span style="margin-left:auto;font-weight:800;font-size:12px">${COST_MODULE.formatCurrency(catTotal)}</span>
+  if (sourcing) {
+    html += `<div class="ls-impact-banner" role="region" aria-label="SITES v2 Credit 6.10 Local and Diverse Economic Impact">
+      <div class="ls-impact-lead">
+        <svg class="ls-shield-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          <path d="m9 12 2 2 4-4"></path>
+        </svg>
+        <div>
+          <div class="ls-impact-title">Piedmont Triad Local, Small &amp; Diverse Sourcing Match</div>
+          <div class="ls-impact-sub">Supports <strong>SITES v2 C6.10 (Local Economy · 3 pts)</strong> &amp; <strong>C5.5 Regional Materials (&lt;50 mi)</strong></div>
+        </div>
       </div>
-      <table class="cost-table">
-        <thead><tr>
-          <th>Item</th>
-          <th class="num">Qty</th>
-          <th>Unit</th>
-          <th class="num">Unit Cost</th>
-          <th class="num">Total</th>
-        </tr></thead>
-        <tbody>`;
-    items.forEach(item => {
-      const unitLabel = item.unit === 'SF' ? '/SF' : item.unit === 'LF' ? '/LF' : ' ea';
-      html += `<tr>
-        <td>
-          <div class="cost-item-name">${item.name}</div>
-          <div class="cost-item-note">${item.note}</div>
-        </td>
-        <td class="num">${item.qty.toLocaleString()}</td>
-        <td>${item.unit}</td>
-        <td class="num">${COST_MODULE.formatCurrency(item.unitCost)}<span style="font-size:9px;opacity:.6">${unitLabel}</span></td>
-        <td class="num cost-total-value">${COST_MODULE.formatCurrency(item.total)}</td>
-      </tr>`;
-    });
-    html += `</tbody></table></div>`;
-  });
+      <div class="ls-impact-metrics">
+        <div class="ls-metric-pill">
+          <span class="ls-metric-val">${sourcing.addressablePct}%</span>
+          <span class="ls-metric-lbl">Local / Diverse Scope (${COST_MODULE.formatCurrency(sourcing.addressableTotal)})</span>
+        </div>
+        <div class="ls-metric-pill">
+          <span class="ls-metric-val">${sourcing.mbeWbeDbeCount}</span>
+          <span class="ls-metric-lbl">MBE · WBE · DBE Contractors</span>
+        </div>
+        <div class="ls-metric-pill">
+          <span class="ls-metric-val">${sourcing.growerCount}</span>
+          <span class="ls-metric-lbl">Piedmont Native Growers</span>
+        </div>
+      </div>
+    </div>`;
 
-  html += `<div class="cost-totals-section">
-    <div class="cost-totals-row">
-      <span class="cost-totals-label">Construction Subtotal</span>
-      <span class="cost-total-value">${COST_MODULE.formatCurrency(est.constructionTotal)}</span>
-    </div>
-    <div class="cost-totals-row soft">
-      <span class="cost-totals-label">Design, Engineering &amp; Contingency (20%)</span>
-      <span>${COST_MODULE.formatCurrency(est.softCosts)}</span>
-    </div>
-    <div class="cost-totals-row grand">
-      <span class="cost-totals-label" style="font-size:15px;font-weight:800">TOTAL PROJECT ESTIMATE</span>
-      <span class="cost-total-value">${COST_MODULE.formatCurrency(est.grandTotal)}</span>
-    </div>
-  </div>`;
+    html += `<div class="ls-modal-tabs" role="tablist" aria-label="Cost estimate and supplier views">
+      <button type="button" role="tab" aria-selected="${uiState.tab === 'takeoff'}" class="ls-tab-btn ${uiState.tab === 'takeoff' ? 'active' : ''}" onclick="switchCostModalTab('takeoff')">
+        <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+        Itemized Takeoff &amp; Inline Vendors
+      </button>
+      <button type="button" role="tab" aria-selected="${uiState.tab === 'sourcing'}" class="ls-tab-btn ${uiState.tab === 'sourcing' ? 'active' : ''}" onclick="switchCostModalTab('sourcing')">
+        <span class="material-symbols-outlined" aria-hidden="true">storefront</span>
+        Local &amp; Diverse Suppliers (${sourcing.uniqueVendors.length})
+      </button>
+    </div>`;
+  }
+
+  if (!sourcing || uiState.tab === 'takeoff') {
+    Object.entries(est.byCategory).forEach(([cat, items]) => {
+      const icon = CATEGORY_ICONS[cat] || 'category';
+      const catTotal = items.reduce((s, i) => s + i.total, 0);
+      html += `<div class="cost-category-section">
+        <div class="cost-category-header">
+          <span class="material-symbols-outlined" aria-hidden="true">${icon}</span>
+          ${cat}
+          <span style="margin-left:auto;font-weight:800;font-size:12px">${COST_MODULE.formatCurrency(catTotal)}</span>
+        </div>
+        <table class="cost-table">
+          <thead><tr>
+            <th scope="col">Item &amp; Local Sourcing</th>
+            <th scope="col" class="num">Qty</th>
+            <th scope="col">Unit</th>
+            <th scope="col" class="num">Unit Cost</th>
+            <th scope="col" class="num">Total</th>
+          </tr></thead>
+          <tbody>`;
+      items.forEach(item => {
+        const unitLabel = item.unit === 'SF' ? '/SF' : item.unit === 'LF' ? '/LF' : ' ea';
+        const matchedVendors = sourcing ? window.LOCAL_SOURCING.matchItem(item) : [];
+        const vendorChipsHtml = matchedVendors.length ? `<div class="ls-inline-vendors">` + matchedVendors.slice(0, 2).map(v => {
+          const primaryBadge = v.badges.includes('MBE') ? 'MBE' : v.badges.includes('DBE') ? 'DBE' : v.badges.includes('WBE') ? 'WBE' : v.badges.includes('GROWER') ? 'GROWER' : 'SBE';
+          const badgeMeta = window.LOCAL_SOURCING.BADGE_META[primaryBadge];
+          return `<button type="button" class="ls-inline-chip" onclick="switchCostModalTab('sourcing','${v.id}')" title="View ${v.name} (${v.city} · ~${v.distanceMi} mi) in Supplier Directory">
+            <span class="ls-chip-dot ${badgeMeta?.cls || ''}" aria-hidden="true"></span>
+            <span class="ls-chip-name">${v.name}</span>
+            <span class="ls-chip-meta">${badgeMeta?.code || ''} · ${v.distanceMi} mi</span>
+          </button>`;
+        }).join('') + (matchedVendors.length > 2 ? `<button type="button" class="ls-inline-more" onclick="switchCostModalTab('sourcing')">+${matchedVendors.length - 2} more</button>` : '') + `</div>` : '';
+
+        html += `<tr>
+          <td>
+            <div class="cost-item-name">${item.name}</div>
+            <div class="cost-item-note">${item.note || ''}</div>
+            ${vendorChipsHtml}
+          </td>
+          <td class="num">${item.qty.toLocaleString()}</td>
+          <td>${item.unit}</td>
+          <td class="num">${COST_MODULE.formatCurrency(item.unitCost)}<span style="font-size:9px;opacity:.6">${unitLabel}</span></td>
+          <td class="num cost-total-value">${COST_MODULE.formatCurrency(item.total)}</td>
+        </tr>`;
+      });
+      html += `</tbody></table></div>`;
+    });
+
+    html += `<div class="cost-totals-section">
+      <div class="cost-totals-row">
+        <span class="cost-totals-label">Construction Subtotal</span>
+        <span class="cost-total-value">${COST_MODULE.formatCurrency(est.constructionTotal)}</span>
+      </div>
+      <div class="cost-totals-row soft">
+        <span class="cost-totals-label">Design, Engineering &amp; Contingency (${softRatePct}%)</span>
+        <span>${COST_MODULE.formatCurrency(est.softCosts)}</span>
+      </div>
+      <div class="cost-totals-row grand">
+        <span class="cost-totals-label" style="font-size:15px;font-weight:800">TOTAL PROJECT ESTIMATE</span>
+        <span class="cost-total-value">${COST_MODULE.formatCurrency(est.grandTotal)}</span>
+      </div>
+    </div>`;
+  } else {
+    // ── TAB 2: LOCAL, SMALL & DIVERSE SUPPLIER DIRECTORY ──
+    const activeFilter = uiState.filter || 'ALL';
+    const filters = [
+      { code: 'ALL',      label: `All Matched (${sourcing.byVendor.length})` },
+      { code: 'MBE',      label: 'Minority-Owned (MBE)' },
+      { code: 'WBE',      label: 'Woman-Owned (WBE)' },
+      { code: 'DBE',      label: 'NCDOT DBE' },
+      { code: 'GROWER',   label: 'Piedmont Growers (<50 mi)' },
+      { code: 'GUILFORD', label: 'Guilford Co. (<20 mi)' }
+    ];
+
+    const filteredEntries = sourcing.byVendor.filter(({ vendor }) => {
+      if (activeFilter === 'ALL') return true;
+      if (activeFilter === 'GUILFORD') return vendor.county.includes('Guilford') || vendor.distanceMi <= 20;
+      return vendor.badges.includes(activeFilter);
+    });
+
+    html += `<div class="ls-directory-wrap">
+      <div class="ls-filter-bar" role="group" aria-label="Filter local and diverse suppliers">
+        ${filters.map(f => `<button type="button" class="ls-filter-pill ${activeFilter === f.code ? 'active' : ''}" aria-pressed="${activeFilter === f.code}" onclick="filterSourcingVendors('${f.code}')">${f.label}</button>`).join('')}
+      </div>
+      <div class="ls-vendor-grid">`;
+
+    if (!filteredEntries.length) {
+      html += `<div class="ls-empty-filter">No matched suppliers for this filter in the current takeoff. Select "All Matched" to see all regional firms.</div>`;
+    } else {
+      filteredEntries.forEach(({ vendor, matchedItems, totalScopeValue }) => {
+        const isHighlighted = uiState.highlightVendorId === vendor.id;
+        html += `<article id="ls-vendor-${vendor.id}" class="ls-vendor-card ${isHighlighted ? 'ls-highlighted' : ''}">
+          <div class="ls-vendor-top">
+            <div>
+              <h4 class="ls-vendor-name">${vendor.name}</h4>
+              <div class="ls-vendor-meta">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span>${vendor.city} · ~${vendor.distanceMi} mi from campus · ${vendor.role}</span>
+              </div>
+            </div>
+            <div class="ls-vendor-pkg">
+              <span class="ls-pkg-lbl">Addressable Scope</span>
+              <span class="ls-pkg-val">${COST_MODULE.formatCurrency(totalScopeValue)}</span>
+            </div>
+          </div>
+          <div class="ls-badge-row">${window.LOCAL_SOURCING.renderBadgePills(vendor.badges)}</div>
+          <p class="ls-vendor-spec">${vendor.specialty}</p>
+          <div class="ls-vendor-reg">Registry Ref: ${vendor.registry}</div>
+          <div class="ls-matched-items">
+            <span class="ls-matched-lbl">Matched Takeoff Items (${matchedItems.length}):</span>
+            <div class="ls-matched-tags">
+              ${matchedItems.map(mi => `<span class="ls-matched-tag">${mi.qty.toLocaleString()} ${mi.unit} ${mi.name} (${COST_MODULE.formatCurrency(mi.total)})</span>`).join('')}
+            </div>
+          </div>
+        </article>`;
+      });
+    }
+
+    html += `</div>
+      <div class="ls-portals-section">
+        <h4 class="ls-portals-heading">Official State, Municipal &amp; Minority Contractor Verification Portals</h4>
+        <div class="ls-portals-grid">
+          ${window.LOCAL_SOURCING.OFFICIAL_PORTALS.map(p => `<a href="${p.url}" target="_blank" rel="noopener noreferrer" class="ls-portal-card">
+            <div class="ls-portal-title">
+              <span>${p.name}</span>
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </div>
+            <div class="ls-portal-agency">${p.agency}</div>
+            <div class="ls-portal-desc">${p.desc}</div>
+          </a>`).join('')}
+        </div>
+      </div>
+      <div class="ls-governance-note">
+        <strong>Pre-Bid Market Research &amp; Governance Notice:</strong> Vendor matches are compiled from verified public business registries (NC eVP/NCSBE, Connect NCDOT DBE, City of Greensboro OBO, and UMCNC) to support <em>SITES v2 Credit 6.10 (Support Local Economy)</em> documentation and voluntary bidder outreach. Informational only; verify active licensure and standing prior to solicitation under NC Session Law 2026-41 &amp; University Purchasing.
+      </div>
+    </div>`;
+  }
 
   body.innerHTML = html;
   openModal('costModal');
@@ -1645,7 +1818,25 @@ function downloadCostCSV() {
   a.download = `AVA_CostEstimate_${(config?.name || est.siteId).replace(/\s+/g,'-')}_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
-  showToast('Cost estimate CSV downloaded', 'success');
+  showToast('Itemized cost & local supplier CSV downloaded', 'success');
+}
+
+function downloadSourcingCSV() {
+  const est = state.currentCostEstimate;
+  if (!est || typeof window.LOCAL_SOURCING === 'undefined') {
+    showToast('Generate a design cost takeoff first to export local suppliers', 'warn');
+    return;
+  }
+  const csv  = window.LOCAL_SOURCING.toSourcingCSV(est);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const config = SITE_CONFIGS[est.siteId];
+  a.href     = url;
+  a.download = `AVA_LocalDiverseSourcing_${(config?.name || est.siteId).replace(/\s+/g,'-')}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Local & Diverse Supplier Plan CSV downloaded', 'success');
 }
 
 function addChatMessage(role, html, _isWelcome) {

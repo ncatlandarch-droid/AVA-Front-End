@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- Styles -->
-  <link rel="stylesheet" href="styles.css?v=20261022">
+  <link rel="stylesheet" href="styles.css?v=20261116">
   <!-- Favicons -->
   <link rel="icon" type="image/png" href="favicon.png" sizes="512x512" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -901,19 +901,22 @@
     </div>
   </div>
 
-  <!-- Cost Estimate Modal -->
+  <!-- Cost Estimate & Local/Diverse Sourcing Modal -->
   <div class="modal-overlay" id="costModal">
     <div class="modal-card modal-lg cost-modal-card">
       <div class="modal-header">
-        <span class="modal-title"><span class="material-symbols-outlined">request_quote</span> Project Cost Estimate</span>
-        <button class="modal-close" onclick="closeModal('costModal')"><span class="material-symbols-outlined">close</span></button>
+        <span class="modal-title"><span class="material-symbols-outlined" aria-hidden="true">request_quote</span> Cost Takeoff &amp; Local / Diverse Sourcing</span>
+        <button class="modal-close" onclick="closeModal('costModal')" aria-label="Close cost estimate modal"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       </div>
       <div class="modal-body" id="costModalBody">
         <!-- Populated by JS -->
       </div>
       <div class="modal-footer cost-modal-footer">
-        <span class="cost-disclaimer">Estimates based on 2024 Mid-Atlantic/SE US unit costs. Quantities derived from site area &amp; design keywords. Engage a licensed landscape architect for project budgeting.</span>
-        <button class="cost-csv-btn" onclick="downloadCostCSV()"><span class="material-symbols-outlined">download</span> Download CSV</button>
+        <span class="cost-disclaimer">RS Means SE US installed screening rates. Local/diverse supplier matches reference public NC registries (SITES v2 C6.10 market research; engage a licensed LA &amp; University Purchasing for formal bidding).</span>
+        <div class="cost-footer-actions">
+          <button type="button" class="cost-csv-btn cost-sourcing-btn" onclick="downloadSourcingCSV()"><span class="material-symbols-outlined" aria-hidden="true">storefront</span> Sourcing Plan CSV</button>
+          <button type="button" class="cost-csv-btn" onclick="downloadCostCSV()"><span class="material-symbols-outlined" aria-hidden="true">download</span> Takeoff CSV</button>
+        </div>
       </div>
     </div>
   </div>
@@ -934,7 +937,8 @@
   <script src="js/design-engine.js?v=20261029"></script>
   <script src="js/infill-tool.js?v=20260914"></script>
   <script src="js/design-canvas.js?v=20260914"></script>
-  <script src="js/cost-module.js?v=20260914"></script>
+  <script src="js/cost-module.js?v=20261116"></script>
+  <script src="js/local-sourcing.js?v=20261116"></script>
   <script src="js/sites-baseline.js?v=20260914"></script>
   <script src="js/parcel-boundary.js?v=20260914"></script>
   <script src="js/gallery-panel.js?v=20260914"></script>
@@ -945,7 +949,7 @@
   <script src="js/ava-commands.js?v=20260914"></script>
   <script src="js/plant-database.js?v=20260919"></script>
   <script src="js/eco-fit.js?v=20260919"></script>
-  <script src="app.js?v=20261022"></script>
+  <script src="app.js?v=20261116"></script>
   <script src="js/phone-mode.js?v=20261011"></script>
   <script src="cre-publish.js?v=20260914"></script>
   <!-- Mobile AVA Chat FAB + Slide-up Panel -->

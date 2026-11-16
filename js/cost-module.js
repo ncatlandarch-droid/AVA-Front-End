@@ -590,16 +590,29 @@ const COST_MODULE = {
     return this.catalog.find(i => i.id === id) || null;
   },
 
-  // Generate CSV export from cost estimate
+  // Generate CSV export from cost estimate (with Local & Diverse Supplier matches)
   toCSV(est) {
     if (!est || !est.items) return '';
-    const rows = ['Category,Item,Qty,Unit,Unit Cost,Total'];
+    const hasSourcing = typeof window !== 'undefined' && window.LOCAL_SOURCING;
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [hasSourcing
+      ? 'Category,Item,Qty,Unit,Unit Cost,Total,Matched Local & Diverse Suppliers (<50 mi),Designations'
+      : 'Category,Item,Qty,Unit,Unit Cost,Total'];
     for (const item of est.items) {
-      rows.push(`"${item.cat}","${item.name}",${item.qty},"${item.unit}",${item.unitCost},${item.total}`);
+      const cat = item.category || item.cat || '';
+      if (hasSourcing) {
+        const vendors = window.LOCAL_SOURCING.matchItem(item);
+        const vNames = vendors.map(v => `${v.name} (${v.city}, ~${v.distanceMi} mi)`).join('; ');
+        const vBadges = [...new Set(vendors.flatMap(v => v.badges))].join(' | ');
+        rows.push([esc(cat), esc(item.name), item.qty, esc(item.unit), item.unitCost, item.total, esc(vNames), esc(vBadges)].join(','));
+      } else {
+        rows.push([esc(cat), esc(item.name), item.qty, esc(item.unit), item.unitCost, item.total].join(','));
+      }
     }
-    rows.push(`"","","","","Construction Subtotal",${est.constructionTotal}`);
-    rows.push(`"","","","","Soft Costs (25%)",${est.softCosts}`);
-    rows.push(`"","","","","GRAND TOTAL",${est.grandTotal}`);
+    const pad = hasSourcing ? ',"",""' : '';
+    rows.push(`"","","","","Construction Subtotal",${est.constructionTotal}${pad}`);
+    rows.push(`"","","","","Soft Costs (25%)",${est.softCosts}${pad}`);
+    rows.push(`"","","","","GRAND TOTAL",${est.grandTotal}${pad}`);
     return rows.join('\n');
   },
 
