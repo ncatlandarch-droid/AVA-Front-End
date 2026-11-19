@@ -10,3 +10,8 @@ data/guilford/raw/
 # Pix4D photogrammetry outputs (400+ MB) — hosted on Cesium ion, not Netlify CDN
 Inspiration_courtyard_05302026_outputs_photogrammetry/
 scripts/cesium-upload.mjs
+# Private faculty review notes / student evaluations (FERPA — never deploy publicly)
+Pitch Review Sheets/
+LDAR440_Pitch_Review.pdf
+.claude/
+*.docx
