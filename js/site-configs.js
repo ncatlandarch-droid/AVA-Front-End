@@ -474,7 +474,7 @@ const SITE_CONFIGS = {
     ],
     tierThresholds: { certified: 70, silver: 85, gold: 100, platinum: 135 },
     downloadPrefix: 'AVA-MuddyCreek-Capstone',
-    lat: 36.0772, lng: -79.7720, elevation: 235,
+    lat: 36.0797444, lng: -79.7739806, elevation: 235,
     pinColor: [46, 139, 87], tagClass: 'active', tagLabel: 'Muddy Creek (Capstone)',
     popupDesc: 'Class of 2027 Senior Capstone (Elijah) — Muddy Creek urban stream restoration & LID corridor on NC A&T campus',
     popupStats: [
@@ -483,7 +483,7 @@ const SITE_CONFIGS = {
       { value: 'Muddy Creek', label: 'Waterway' },
       { value: '76/200', label: 'Baseline' }
     ],
-    siteContext: 'Muddy Creek northern corridor on NC A&T State University campus in Greensboro, NC — an incised, eroding urban stream channel sitting directly between a fenced campus parking lot on the left embankment and brick student residential apartments on the right bank, with an exposed utility pipe crossing the channel and two mature vine-draped sycamore/hardwood trees framing the corridor. Preserve the exact camera angle, surrounding brick student apartments on the right, fenced parking lot edge on the left, and mature tree trunks while transforming the degraded eroding stream channel and banks into a lush, stabilized Piedmont riparian restoration corridor with regraded floodplain benches, natural stone riffles, native wetland sedges/shrubs, bioswales, and accessible campus boardwalk/overlook paths.',
+    siteContext: 'Muddy Creek northern corridor on NC A&T State University campus in Greensboro, NC — an incised, eroding urban stream channel sitting directly between the fenced Laurel Street campus parking lot on the left embankment and brick student residential apartments on the right bank, with an exposed utility pipe crossing the channel and two mature vine-draped sycamore/hardwood trees framing the corridor. Preserve the exact camera angle, surrounding brick student apartments on the right, fenced parking lot edge on the left, and mature tree trunks while transforming the degraded eroding stream channel and banks into a lush, stabilized Piedmont riparian restoration corridor with regraded floodplain benches, natural stone riffles, native wetland sedges/shrubs, bioswales, and accessible campus boardwalk/overlook paths.',
     team: [
       { name: 'Elijah', role: 'Class of 2027 Capstone' },
       { name: 'AVA AI', role: 'Stream Restoration Co-Pilot' }
