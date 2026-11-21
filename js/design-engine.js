@@ -175,7 +175,7 @@ WATER: Install a large bioswale running through the basin with native sedges, th
 SOIL & VEGETATION: Remediate the compacted Piedmont clay with deep-tilled organic topsoil amendment. Plant a native Piedmont canopy of Red Oak, Sweetgum, and Eastern Redbud trees. Create a pollinator meadow of Black-eyed Susan, Purple Coneflower, and native wildflowers. Add biodiverse shrub borders of Beautyberry and Inkberry with native groundcover of Wild Ginger.
 MATERIALS: Construct pathways using reclaimed brick, FSC-certified timber benches, recycled steel arbors, salvaged stone seat walls, and locally-sourced permeable pavers.
 WELLNESS: Build ADA-accessible pathways with gentle grades, shaded seating clusters under tree canopy, solar-powered LED pathway lighting, an outdoor classroom amphitheater, and a central gathering plaza with a water feature.
-EDUCATION: Install interpretive signage about native ecology, wayfinding totems, QR code stations linking to AVA digital twin, educational exhibits about SITES sustainability, and a demonstration rain garden with visible cross-section.
+EDUCATION: Install interpretive signage about native ecology, wayfinding totems, QR code stations linking to AVA digital twin, educational exhibits about SITES sustainability, and a planted demonstration rain garden.
 INNOVATION: Integrate IoT soil moisture sensors, smart drip irrigation, a digital twin monitoring kiosk, solar panel shade structures, and a green roof on the adjacent covered walkway.`,
 
     'inspiration-courtyard': `Transform the Monroe Hall Engineering Courtyard into a spectacular Patrick Blanc-inspired sustainable living showcase:
@@ -217,7 +217,7 @@ MATERIALS (§5 — 20 pts): Reclaimed brick pathways in herringbone pattern. FSC
 
 HUMAN HEALTH (§6 — 30 pts): ADA-accessible loop pathway connecting all zones. Shaded seating cluster every 200 feet. Solar-powered LED pathway lighting for evening use. Outdoor classroom / amphitheater seating 30+ people. Central gathering plaza with sculptural water feature. Ergonomic timber benches under tree canopy. Individual study pods with charging ports.
 
-EDUCATION (§9 — 20 pts): Interpretive signage about native Piedmont ecology and SITES v2 credits. Wayfinding totems with site map. QR code stations linking to AVA digital twin. Demonstration rain garden with visible cross-section exhibit. Tree species identification labels.
+EDUCATION (§9 — 20 pts): Interpretive signage about native Piedmont ecology and SITES v2 credits. Wayfinding totems with site map. QR code stations linking to AVA digital twin. Planted demonstration rain garden and low-profile botanical markers.
 
 INNOVATION (§10 — 20 pts): IoT soil moisture and temperature sensors. Smart drip irrigation with weather-responsive scheduling. Solar panel shade structure integrated into gathering area. Real-time monitoring kiosk connected to digital twin. Acoustic bird monitoring. Green roof element on any covered structure.`;
 }
@@ -294,6 +294,7 @@ PEOPLE (MANDATORY): Include 3-5 hyperrealistic people at MAXIMUM CLARITY. The ma
 VEGETATION: Species-accurate for USDA Zone 7b Piedmont NC. Lush, healthy, VIBRANT. Individual leaf detail visible on foreground plants.
 BUILDING WINDOWS (CRITICAL): Vegetation grows ONLY on solid wall surfaces BETWEEN windows.
 IMAGE QUALITY: HYPERREALISTIC — indistinguishable from a real photograph. MAXIMUM sharpness across entire image, especially faces and skin. Natural subsurface scattering on skin. NO soft focus, NO blur, NO plastic/waxy skin, NO uncanny valley. Fabric texture visible on clothing.
+PURE UNANNOTATED PHOTOGRAPH (CRITICAL): Render a clean real-world photograph ONLY. NEVER draw floating text boxes, callout labels, arrows, captions, legends, or 2D cross-section diagram overlays anywhere on the image.
 ${ctx}
 NEW ELEMENT TO ADD: ${userPrompt}
 ${iterateInstruction}${jsonBlock}`;
