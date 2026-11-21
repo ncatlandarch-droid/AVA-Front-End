@@ -705,10 +705,7 @@ async function handleDesign(override) {
         : (DE.buildGeminiPrompt ? DE.buildGeminiPrompt(finalPrompt, useIterate) : buildGeminiPrompt(finalPrompt, useIterate));
       const refImg = state.referenceImageBase64 || null;
       const refMime = state.referenceImageMimeType || 'image/png';
-      const dossier = window.SITE_DOSSIERS?.get?.(state.activeSite) || null;
-      const preferPro = Boolean(window.SITE_DOSSIERS?.isComplexGeometryPrompt?.(finalPrompt));
-      const apiOpts = { preferPro, aspectRatio: dossier?.aspectRatio || null };
-      result = await (DE.callGeminiAPI ? DE.callGeminiAPI(systemPrompt, baselineBase64, refImg, refMime, state.originalBaselineBase64, apiOpts) : callGeminiAPI(systemPrompt, baselineBase64, refImg, refMime, state.originalBaselineBase64, apiOpts));
+      result = await (DE.callGeminiAPI ? DE.callGeminiAPI(systemPrompt, baselineBase64, refImg, refMime, state.originalBaselineBase64) : callGeminiAPI(systemPrompt, baselineBase64, refImg, refMime, state.originalBaselineBase64));
       if (refImg) removeRefImage();
     }
     typingEl.remove();
@@ -927,7 +924,7 @@ Generate a complete aerial landscape master plan rendering in this illustrative 
 // Design pipeline functions delegated to DESIGN_ENGINE module (js/design-engine.js)
 // Legacy aliases for backward compatibility
 function buildGeminiPrompt(p) { return DESIGN_ENGINE.buildGeminiPrompt(p); }
-function callGeminiAPI(p, i, r, rm, o, opts) { return DESIGN_ENGINE.callGeminiAPI(p, i, r, rm, o, opts); }
+function callGeminiAPI(p, i, r, rm, o) { return DESIGN_ENGINE.callGeminiAPI(p, i, r, rm, o); }
 function scoreSITESv2(p) { return DESIGN_ENGINE.scoreSITESv2(p); }
 function getTier(s) { return DESIGN_ENGINE.getTier(s); }
 function getBoostPrompt() { return DESIGN_ENGINE.getBoostPrompt(); }

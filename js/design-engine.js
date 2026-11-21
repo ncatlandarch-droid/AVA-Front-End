@@ -200,9 +200,6 @@ MATERIALS: Natural stone, FSC-certified timber, decomposed granite, reclaimed lo
 EDUCATION: Interpretive signage about forest ecology, tree species identification, QR codes linking to AVA digital twin research data.
 INNOVATION: IoT soil moisture and temperature sensors, wildlife camera traps, microclimate weather station, digital twin data collection kiosk, acoustic bird monitoring.`
   };
-  if (window.SITE_DOSSIERS?.get(state.activeSite)?.autoDesignPrompt) {
-    return window.SITE_DOSSIERS.get(state.activeSite).autoDesignPrompt;
-  }
   if (siteSpecific[state.activeSite]) return siteSpecific[state.activeSite];
 
   const m     = config.metrics || {};
@@ -239,38 +236,37 @@ CAMPUS / URBAN DESIGN PRINCIPLES: Olmsted-inspired connected green network · pe
 
 function buildGeminiPrompt(userPrompt, iterateMode) {
   const config = SITE_CONFIGS[state.activeSite];
-  const dossier = window.SITE_DOSSIERS?.get(state.activeSite) || null;
   const isFirst = state.iterationCount === 0;
-  const cleanPrevPrompt = (s) => String(s || '').replace(/\s*\[QUANTITIES:[\s\S]*?\]/g, '').trim();
-  const prev = state.cumulativePrompts.slice(0, -1).map(cleanPrevPrompt).filter(Boolean);
-  const userAskedLightingShift = /\b(sunset|golden hour|dusk|twilight|night|evening|winter|snow|autumn|fall|spring|rainy|foggy)\b/i.test(userPrompt || '');
+  const prev = state.cumulativePrompts.slice(0, -1);
   let ctx = '';
 
   if (iterateMode && !isFirst) {
-    ctx = `\nITERATIVE EDIT MODE: Image 1 is the current design to modify. Image 2 is the ORIGINAL SITE PHOTOGRAPH — treat Image 2 as your IMMUTABLE GEOMETRIC & ARCHITECTURAL GROUND TRUTH and photographic quality anchor. Every existing building facade, roofline, window grid, fence, light pole, horizon height, and main foreground tree trunk MUST align pixel-for-pixel with Image 2 (zero drift, zero zoom, zero crop). Keep ALL previous design additions visible in Image 1 intact, and cleanly integrate ONLY the new request below.\n`;
+    // ITERATE MODE: Gemini receives the previous generated image + original baseline for quality anchor.
+    // Only describe what's NEW — Gemini can SEE the existing design.
+    ctx = `\nYou are modifying an EXISTING design (shown in the first attached image). The SECOND attached image is the ORIGINAL high-resolution photograph — use it as your QUALITY ANCHOR. Match its photographic sharpness, color depth, and realism EXACTLY. Keep ALL existing design elements, layout, and character intact. ONLY add or change what the user requests below. Do NOT start over or remove existing features unless explicitly asked.\nCRITICAL QUALITY RULE: Your output MUST match the resolution, sharpness, and photographic realism of the ORIGINAL photo. Do NOT degrade quality. Faces must remain portrait-sharp. Vegetation must have individual leaf detail. Maintain 8K-level crispness across the entire image.\n`;
     if (prev.length > 0) {
-      ctx += `\nPrevious design decisions (already visible in Image 1 — preserve without distorting geometry):\n${prev.map((p,i) => `  ${i+1}. ${p}`).join('\n')}\n`;
+      ctx += `\nPrevious design decisions (already visible in the image — DO NOT re-describe, just preserve them):\n${prev.map((p,i) => `  ${i+1}. ${p}`).join('\n')}\n`;
     }
   } else if (!isFirst && prev.length > 0) {
-    ctx = `\nFRESH BASELINE RE-RENDER: Apply ALL design decisions below simultaneously onto the ORIGINAL baseline site photograph (do NOT compound prior renders). Camera angle, focal length, horizon line, sky, buildings, fences, light poles, and mature tree trunks MUST remain locked to the original photograph:\n${prev.map((p,i) => `  ${i+1}. ${p}`).join('\n')}\nInclude the NEW REQUEST below harmoniously alongside all items above.\n`;
+    // FRESH MODE (legacy): re-apply all prompts to original baseline
+    ctx = `\nALL DESIGN ELEMENTS TO RENDER (apply every item below simultaneously to the ORIGINAL baseline photo — do NOT compound from a previously generated image):\n${prev.map((p,i) => `  ${i+1}. ${p}`).join('\n')}\nThe NEW ELEMENT listed below is the latest addition — include it alongside ALL items above.\n`;
   }
-
   let goalsBlock = '';
   if (config.projectGoals) {
     const pg = config.projectGoals;
     goalsBlock = '\nPROJECT GOALS FOR THIS SITE:\n'
-      + '  Theme: ' + (pg.theme || pg.character || 'sustainable landscape design') + '\n'
+      + '  Theme: ' + (pg.theme || 'sustainable landscape design') + '\n'
       + '  PRIORITIZE: ' + (pg.prioritize || []).join(', ') + '\n'
       + (pg.avoid ? '  AVOID (inappropriate for this site): ' + pg.avoid.join(', ') + '\n' : '')
       + '  Align every design decision with these site-specific goals.\n';
   }
-
   const isParcel = config.id?.startsWith('parcel_');
   const sitesBlock = isParcel ? SITES_CREDIT_BRIEF : '';
   const siteData = isParcel
     ? `${config.name}, ${config.metrics.totalAreaAcres} acres, ${config.metrics.soilType} soil${config.metrics.landUse ? `, current use: ${config.metrics.landUse}` : ''}${config.metrics.zone ? `, zoned ${config.metrics.zone}` : ''}.`
     : `${config.name}, ${config.metrics.totalAreaAcres} acres, ${config.metrics.soilType} soil, ${config.metrics.elevationDrop}ft elevation drop.`;
 
+  // For parcel sites, request structured JSON elements for the SVG design canvas
   const boundsBlock = isParcel && config.imageBounds
     ? `\nPARCEL COORDINATE BOUNDS (use for DESIGN_ELEMENTS): N=${config.imageBounds.n.toFixed(5)}, S=${config.imageBounds.s.toFixed(5)}, E=${config.imageBounds.e.toFixed(5)}, W=${config.imageBounds.w.toFixed(5)}. Center: ${config.lat?.toFixed(5)},${config.lng?.toFixed(5)}.`
     : '';
@@ -281,43 +277,29 @@ DESIGN_ELEMENTS: [{"type":"tree","lat":36.07,"lng":-79.79,"radiusFt":20,"label":
 Types: tree, shrub, meadow, rain_garden, bioswale, plaza, path, water, solar, seating, cistern, green_roof, amphitheater
 Include 15-25 elements covering the full parcel. Use real lat/lng within the bounds above.` : '';
 
-  const dossierBlock = window.SITE_DOSSIERS?.buildPromptContext
-    ? '\n' + window.SITE_DOSSIERS.buildPromptContext(state.activeSite)
-    : '';
-
-  // Waterway-aware stormwater rules (never fight an existing stream like Muddy Creek!)
-  const stormwaterBlock = dossier?.hasExistingWaterway
-    ? 'STREAM & RIPARIAN RESTORATION RULES: This site contains an EXISTING natural Piedmont stream. Preserve its natural gently curving alignment and realistic shallow rocky water surface — do NOT erase the stream, dry it up, or straighten it into a rectangular concrete canal. Use bioengineered vegetated floodplain benches (2.5:1–3:1 natural slopes), natural fieldstone toe armor and rock cross-vane riffles, dense native riparian sedges/rushes/shrubs, and vegetated upland bioswales to filter runoff before it enters the creek.'
-    : 'STORMWATER RULES (DRY CAMPUS PLAZA): Do NOT add decorative fountains, reflecting pools, water walls, or artificial streams unless explicitly requested by name. Use buildable SITES v2 green infrastructure: shallow planted bioretention rain gardens at downspouts, vegetated bioswales filled with native sedges/rushes, permeable paving, and buried cisterns.';
-
-  const lightingDirective = userAskedLightingShift
-    ? 'LIGHTING: Apply the atmospheric/seasonal lighting requested by the user while keeping camera position, focal length, and architectural geometry 100% locked.'
-    : 'LIGHTING LOCK: Preserve the EXACT sun direction, shadow angle, sky color, and clean natural daylight balance of the original input photograph.';
-
   const iterateInstruction = iterateMode && !isFirst
-    ? 'EDIT Image 1 in place while locking all buildings, horizon, fences, poles, and tree trunks pixel-for-pixel to Image 2 (the original baseline). Add ONLY the new element requested below with crisp architectural photography beauty.'
-    : (isFirst
-      ? 'Create a BEAUTIFUL, ASLA Honor Award / ArchDaily quality architectural photograph editing ONLY the landscape/ground zones of the input site photo while locking camera perspective, focal length, sky, buildings, fences, and framing tree trunks in place. Include natural, portrait-sharp African American NC A&T students appropriately scaled in depth.'
-      : 'CRITICAL: Working fresh from the ORIGINAL baseline photograph — camera focal length, horizon, buildings, fences, and sky are LOCKED. Render ALL listed design elements as one cohesive, buildable, publication-grade landscape photograph with natural NC A&T students.');
+    ? 'MODIFY the existing design shown in the attached image. Keep everything that is already there. Add ONLY the new element described below. Maintain the same camera angle, lighting, and style.'
+    : (isFirst ? 'Generate a STUNNING hyperrealistic photographic modification showing ONLY this specific element integrated into the existing site. Include African American NC A&T students with crystal-clear, portrait-quality faces. The result must be indistinguishable from a real photograph.' : 'CRITICAL: Working from ORIGINAL baseline photo — camera angle, building positions, sky are LOCKED. Render ALL listed design elements as one cohesive design applied to the original scene. People must be hyperrealistic African American NC A&T students.');
 
-  return `You are AVA (Adaptive Visualization Assistant), an expert licensed landscape architect and architectural photographer by Think! Design and Planning, LLC.
-CAMERA & GEOMETRY LOCK (NON-NEGOTIABLE): Maintain the EXACT camera position, wide-angle focal length, vanishing point, horizon height, and aspect ratio of the input photograph. Do NOT switch focal lengths (no telephoto compression), do NOT zoom or crop, and do NOT reshape, resize, move, or redraw any existing building, roofline, window grid, fence line, or light pole.
-${lightingDirective}
+  return `You are AVA (Adaptive Visualization Assistant), an expert AI landscape architect by Think! Design and Planning, LLC. Design in the style of Bjarke Ingels Group (BIG) — bold, geometric, ecologically sensitive, and deeply sustainable. Every design decision must simultaneously serve human health, ecological function, and visual spectacle.
+CAMERA: MAINTAIN EXACT SAME camera angle, position, perspective, and field of view as the input photo. BUILDINGS MUST REMAIN IDENTICAL. Only modify GROUND PLANE and VERTICAL SURFACES. Do NOT reshape, resize, or reposition any building.
 SITE CONTEXT: ${config.siteContext || config.name}
-SITE DATA: ${siteData}${boundsBlock}${dossierBlock}
+SITE DATA: ${siteData}${boundsBlock}
 ${goalsBlock}${sitesBlock}
-STRUCTURAL CONSTRUCTABILITY (CRITICAL): Every bridge, boardwalk, retaining/seat wall, stair, ramp, overlook deck, or shade structure MUST obey real site grading and civil engineering — show believable piers/abutments/footings and connect cleanly to logical flat grade landings and continuous pathways on BOTH ends. NEVER float structures, skew perspective vanishing points, or dead-end a bridge into a fence or vertical wall.
-LANDSCAPE ECOLOGY & SEASONAL LUSHNESS: Use lush peak-summer USDA Zone 7b Piedmont NC companion planting guilds (layered emerald canopy -> flowering understory -> structured native shrubs -> bold saturated sweeps of blooming native perennials and sedges). Make the plantings look vibrant, intentional, and designer-curated — never dull, dry, or weedy.
-${stormwaterBlock}
-DESIGN AMBITION, DRAMATIC ARCHITECTURE & VIBRANT COLOR (CRITICAL): Design at the level of Bjarke Ingels Group (BIG), Michael Van Valkenburgh Associates (MVVA), OLIN, and Sasaki — bold, sculptural, unforgettable contemporary landscape architecture (sweeping cantilevered timber & weathering Corten-steel forms, dramatic geometric shade canopies, sculpted stone amphitheater terraces, refined architectural details) combined with EXPLOSIVE PEAK-SEASON BOTANICAL COLOR. Transform any drab dormant brown winter grass, dead leaves, or bare dirt in the editable landscape zones into lush peak-summer emerald canopy and rich, saturated flowering color tapestries (golden Rudbeckia, magenta-purple Coneflower & Joe-Pye Weed, coral Butterfly Weed, bright pink Swamp Milkweed, electric-blue Iris, deep burgundy Heuchera, and luminous ornamental grasses). Produce a jaw-dropping ASLA / Landezine / ArchDaily publication-grade architectural photograph with rich color saturation, sparkling sunlit highlights, crisp tactile materials, and grounded contact shadows — while keeping the camera lens, horizon, sky position, and existing buildings 100% LOCKED.
-PEOPLE (AUTHENTIC CAMPUS LIFE): Include 2-4 hyperrealistic people naturally scaled to perspective depth (never giant or pasted-on). Reflect NC A&T State University (premier HBCU) with candid, joyful African American college students (plus natural diversity) in subtle NC A&T blue & gold or casual campus attire walking paths, seated studying, or conversing. Crisp natural skin texture and grounded shadows.
-BUILDING WINDOWS (CRITICAL): Any wall vegetation grows ONLY on solid masonry piers BETWEEN windows — never cover or warp existing windows.
+DESIGN PHILOSOPHY: Hedonistic sustainability — beautiful AND functional. Every element earns SITES v2 points. Design for PLATINUM certification. Each design decision should maximize ecological performance, human wellbeing, AND visual impact simultaneously.
+LANDSCAPE RULES: Use companion planting guilds for USDA Zone 7b Piedmont NC. Layer canopy → understory → shrub → groundcover. Prioritize native species. Use biodiverse polyculture. Only add elements the user requests — do NOT add extras beyond what is asked.
+STORMWATER RULES — ALWAYS APPLY — NO EXCEPTIONS: Do NOT include any decorative water features. NO reflecting pools. NO water walls. NO ornamental fountains. NO water channels or rills. NO water jets. NO koi ponds. NO ornamental streams. NO open water of any kind unless the user explicitly requests it by name. These features are not buildable on campus renovation budgets and cannot connect to existing drainage infrastructure without flooding walkways and building entries. ONLY show functional sustainable stormwater management when water context is relevant: (1) RAIN GARDENS — shallow bowl-shaped planted depressions located directly at building downspout discharge points, planted with native rushes and sedges, no standing water visible; (2) BIOSWALES — shallow vegetated drainage channels filled with grasses and native plants, NOT open water trenches; (3) PERMEABLE PAVING — visually similar to regular paving, no standing water; (4) CISTERNS — shown as buried infrastructure elements, not visible tanks or pools. If no stormwater element was requested, show NO water features at all. Sustainable design means water soaks INTO soil and plants — it does not pool, reflect, or flow across pavement.
+STYLE: HYPERREALISTIC 8K professional landscape architecture visualization. Shot on Canon EOS R5, 85mm f/1.4 lens, golden-hour natural light. Unreal Engine 5 photorealism quality. Cinematic depth, volumetric light through canopy, lens flare from sun. Rich saturated Kodak Portra 400 color palette. Award-winning Archdaily-featured visualization — luminous, inviting, breathtaking. Every leaf, blade of grass rendered at maximum fidelity.
+PEOPLE (MANDATORY): Include 3-5 hyperrealistic people at MAXIMUM CLARITY. The majority MUST be African American college-age students reflecting NC A&T State University — a premier HBCU campus. Include some diversity. FACES MUST BE CRYSTAL CLEAR with visible skin texture, natural expressions, and portrait-quality sharpness. Show students in NC A&T blue and gold attire — studying, laughing, socializing, or walking through the landscape. Candid, joyful, authentic campus life. People must look like REAL PHOTOGRAPHS, not AI-generated.
+VEGETATION: Species-accurate for USDA Zone 7b Piedmont NC. Lush, healthy, VIBRANT. Individual leaf detail visible on foreground plants.
+BUILDING WINDOWS (CRITICAL): Vegetation grows ONLY on solid wall surfaces BETWEEN windows.
+IMAGE QUALITY: HYPERREALISTIC — indistinguishable from a real photograph. MAXIMUM sharpness across entire image, especially faces and skin. Natural subsurface scattering on skin. NO soft focus, NO blur, NO plastic/waxy skin, NO uncanny valley. Fabric texture visible on clothing.
 ${ctx}
-DESIGN REQUEST: ${userPrompt}
+NEW ELEMENT TO ADD: ${userPrompt}
 ${iterateInstruction}${jsonBlock}`;
 }
 
-async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeType, originalBaselineBase64, options = {}) {
+async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeType, originalBaselineBase64) {
   const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 
   let apiKey = state.geminiKey;
@@ -335,69 +317,51 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
     throw new Error('Image generation key unavailable. Please try again.');
   }
 
-  // Smart model routing: prioritize Gemini Pro Image for complex structural geometry (bridges, walls, boardwalks, multi-clause briefs)
-  const preferPro = Boolean(options?.preferPro);
-  const imageModels = preferPro
-    ? [IMAGE_MODELS.fallback, IMAGE_MODELS.primary, IMAGE_MODELS.legacy]
-    : [IMAGE_MODELS.primary, IMAGE_MODELS.fallback, IMAGE_MODELS.legacy];
+  // Gemini image generation models (Nano Banana) — :generateContent with IMAGE modality
+  const imageModels = [IMAGE_MODELS.primary, IMAGE_MODELS.fallback, IMAGE_MODELS.legacy];
 
   const parts = [
     { text: prompt },
     { inlineData: { mimeType: 'image/png', data: imageBase64 } }
   ];
-  // Include original baseline as IMMUTABLE GEOMETRIC + QUALITY ANCHOR during iterations
+  // Include original baseline as quality anchor during iterations
   if (originalBaselineBase64 && originalBaselineBase64 !== imageBase64) {
-    parts.push({ text: '\nIMAGE 2 — ORIGINAL SITE PHOTOGRAPH (IMMUTABLE GEOMETRIC, ARCHITECTURAL & QUALITY ANCHOR): Keep all existing buildings, rooflines, windows, fences, utility poles, horizon height, and main tree trunks aligned pixel-for-pixel with this photograph, and match its crisp photographic realism exactly:' });
+    parts.push({ text: '\nORIGINAL HIGH-RESOLUTION BASELINE PHOTO (use as QUALITY ANCHOR — match this image\'s sharpness, color fidelity, lighting, and photographic realism exactly):' });
     parts.push({ inlineData: { mimeType: 'image/png', data: originalBaselineBase64 } });
   }
   // If user attached a reference/inspiration image, include it
   if (referenceImageBase64) {
-    parts.push({ text: '\nREFERENCE IMAGE (DESIGN MATERIAL/STYLE INSPIRATION ONLY — incorporate its material palette and craft while keeping the site photograph camera angle and architecture 100% locked):' });
+    parts.push({ text: '\nREFERENCE IMAGE (use as DESIGN INSPIRATION — incorporate the style, materials, forms, and character shown in this image into your design while maintaining the site photo as the base):' });
     parts.push({ inlineData: { mimeType: refMimeType || 'image/png', data: referenceImageBase64 } });
   }
 
-  const targetAspect = options?.aspectRatio || window.SITE_DOSSIERS?.get(state.activeSite)?.aspectRatio || null;
+  const payload = {
+    contents: [{ parts }],
+    generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+  };
 
   let lastError = null;
   for (const model of imageModels) {
     try {
-      console.log(`[AVA] Trying image model: ${model}${preferPro ? ' (precision geometry priority)' : ''}`);
+      console.log(`[AVA] Trying image model: ${model}`);
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const isV3Model = model.startsWith('gemini-3');
-      const genCfg = { responseModalities: ['TEXT', 'IMAGE'] };
-      if (isV3Model && targetAspect) {
-        genCfg.imageConfig = { aspectRatio: targetAspect };
-      }
-      let payload = { contents: [{ parts }], generationConfig: genCfg };
-      let resp = await fetch(url, {
+      const resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-
-      // Safe fallback if a model rejects imageConfig field with 400
-      if (!resp.ok && resp.status === 400 && genCfg.imageConfig) {
-        console.warn(`[AVA] ${model} rejected imageConfig, retrying without aspectRatio lock`);
-        delete genCfg.imageConfig;
-        payload = { contents: [{ parts }], generationConfig: genCfg };
-        resp = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-      }
 
       if (!resp.ok) {
         const e = await resp.json().catch(() => ({}));
         const errMsg = e?.error?.message || `${resp.status}`;
         lastError = new Error(errMsg);
         console.warn(`[AVA] Model ${model} failed: ${errMsg}`);
-        if ((errMsg.includes('API key not valid') || resp.status === 400 || resp.status === 401) && state.geminiKey) {
-          console.warn('[AVA] Cached user API key is invalid, reverting to server key');
-          state.geminiKey = '';
-          localStorage.removeItem('ava_gemini_key');
+        if ((errMsg.includes("API key not valid") || resp.status === 400 || resp.status === 401) && state.geminiKey) {
+          console.warn("[AVA] Cached user API key is invalid, reverting to server key");
+          state.geminiKey = "";
+          localStorage.removeItem("ava_gemini_key");
           try {
-            const kr = await fetch('/.netlify/functions/gemini-image-key', { method: 'POST' });
+            const kr = await fetch("/.netlify/functions/gemini-image-key", { method: "POST" });
             if (kr.ok) apiKey = (await kr.json()).key;
           } catch (_) {}
         }
@@ -413,8 +377,8 @@ async function callGeminiAPI(prompt, imageBase64, referenceImageBase64, refMimeT
         }
       }
       if (img) {
-        console.log(`[AVA] Image generated successfully with ${model}!`);
-        return { imageBase64: img, mimeType: mime, text: txt, modelUsed: model };
+        console.log(`[AVA] ✅ Image generated successfully with ${model}!`);
+        return { imageBase64: img, mimeType: mime, text: txt };
       }
       lastError = new Error(`Model ${model} returned no image data`);
     } catch (e) {
