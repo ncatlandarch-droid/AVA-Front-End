@@ -319,6 +319,7 @@ window.GEO = (() => {
         imageryProvider:        false,
         shouldAnimate:          false,
         creditContainer:        creditDiv,
+        contextOptions:         { webgl: { preserveDrawingBuffer: true } },
         requestRenderMode:      _IS_PHONE,
         maximumRenderTimeChange: _IS_PHONE ? Infinity : 0.0
       });
@@ -569,6 +570,12 @@ window.GEO = (() => {
     handler.setInputAction(evt => {
       const picked = _cemViewer.scene.pick(evt.position);
       if (Cesium.defined(picked) && picked.id instanceof Cesium.Entity) {
+        if (picked.id.properties && picked.id.properties.twin3d) {
+          if (window.TWIN_3D && typeof window.TWIN_3D.inspectEntity === 'function') {
+            window.TWIN_3D.inspectEntity(picked.id);
+          }
+          return;
+        }
         const siteId = picked.id.id;
         if (typeof SITE_CONFIGS !== 'undefined' && SITE_CONFIGS[siteId]) {
           _cemFocusSite(siteId);
@@ -609,6 +616,20 @@ window.GEO = (() => {
       b.addEventListener('click', onClick);
       return b;
     }
+
+    // 3D Semantic Twin Builder trigger (Open-Core prompt -> quantified 3D geometry)
+    const twinBtn = _btn('view_in_ar', 'Build 3D Here', () => {
+      if (window.TWIN_3D && typeof window.TWIN_3D.togglePanel === 'function') {
+        window.TWIN_3D.togglePanel();
+      }
+    });
+    twinBtn.id = 'btnBuild3DHere';
+    twinBtn.style.background = 'linear-gradient(135deg, #FDB927 0%, #E09F1F 100%)';
+    twinBtn.style.color = '#001A4D';
+    twinBtn.style.border = '1px solid rgba(255,255,255,0.45)';
+    twinBtn.onmouseenter = () => { twinBtn.style.filter = 'brightness(1.06)'; };
+    twinBtn.onmouseleave = () => { twinBtn.style.filter = ''; };
+    hud.appendChild(twinBtn);
 
     // Reset view
     hud.appendChild(_btn('home', 'Campus', () => _cemResetView()));
@@ -1348,6 +1369,7 @@ window.GEO = (() => {
   return {
     init, focusSite, resetView, isReady, searchNearby, refreshMarkers, switchMode, toggleDroneScan,
     hidePopup: _cemHidePopup,
+    getViewer: () => _cemViewer,
     get mode() { return _mode; },
     get droneScanActive() { return _droneLayers.visible; }
   };
