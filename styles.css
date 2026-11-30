@@ -4947,3 +4947,27 @@ html:not(.phone-mode) .pm-more-btn, html:not(.phone-mode) .pm-full-btn, html:not
   .twin-tools-dock { top: 52px; left: 10px; gap: 6px; }
   .twin3d-panel { top: 96px; }
 }
+
+.twin3d-scale-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.twin3d-scale-btn {
+  padding: 6px 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.78);
+  color: #CBD5E1;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.twin3d-scale-btn:hover { border-color: var(--ava-gold); color: #FFFFFF; }
+.twin3d-scale-btn.active {
+  background: rgba(253, 185, 39, 0.22);
+  border-color: var(--ava-gold);
+  color: #FDE68A;
+}

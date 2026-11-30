@@ -511,12 +511,17 @@ const SITE_CONFIGS = {
       summary: 'A 66-acre agrotherapy, lavender, and agritourism estate in Lawrenceville, Virginia (Brunswick County) owned by Shardell Gerald (RTTL Holdings) and master-planned with Think! Design and Planning, LLC (USDA TSP) alongside VSU Small Farm Outreach, NBFA, and regional heritage farm partners.'
     },
     projectGoals: {
-      focus: 'agrotherapy-lavender-regenerative-agritourism',
-      avoid: ['conventional turf sprawl', 'impervious asphalt lots', 'clearing mature bottomland hardwood canopy'],
-      prioritize: ['lavender fields & floralpy', 'agrotherapy A-frame cabins', 'wetland education boardwalk', 'food forest & permaculture', 'pollinator butterfly pavilion', 'strolling gardens & timber pergola', 'hydroponic innovation lab', 'IoT soil & wetland telemetry'],
-      character: 'Warm Virginia Piedmont rural sanctuary — fragrant purple lavender rows framed by mature pine-hardwood canopy, FSC cedar boardwalks, boutique timber A-frame cabins, farm store market, and living ecological infrastructure.'
+      focus: 'working-agrotherapy-farm-high-tunnels-preserve-structures',
+      avoid: ['demolishing existing homes or barns', 'clearing mature bottomland hardwood canopy', 'impervious asphalt lots', 'conventional empty turf sprawl'],
+      prioritize: ['preserve existing home, red-roof barn & outbuildings intact', 'multiple gothic-arch high tunnels (hoop houses)', 'full-site working farm contoured crop & lavender beds', 'food forest & productive orchard rows', 'rainwater harvesting cisterns & drip irrigation', 'wetland education boardwalk', 'IoT soil & microclimate telemetry'],
+      character: 'Full-site working regenerative farm & agrotherapy sanctuary — existing home, barn, driveway, and surrounding forest strictly preserved while the entire open acreage comes alive with parallel gothic-arch high tunnels, contoured purple lavender and specialty crop rows, productive orchards, farm service lanes, and rainwater cisterns.'
     },
     suggestedPrompts: [
+      {
+        label: 'Working Farm + High Tunnels (Keep Existing Home)',
+        title: 'Design a full-site working farm with multiple gothic-arch high tunnels and crop rows while keeping the existing home and barn intact',
+        prompt: 'Design a full-site working farm across the entire open property while strictly keeping the existing home, weathered red-roof barn, outbuildings, gravel drive, and mature surrounding forest completely intact in their exact positions: install 5 commercial gothic-arch translucent polycarbonate/polyethylene high tunnels (hoop houses) neatly arrayed on open level ground with compacted gravel tractor aisles, plant sweeping contoured production rows of blooming lavender and seasonal vegetables with drip irrigation across the entire open field, add a productive fruit-and-nut orchard along the woodland edge, rainwater harvesting cisterns beside the barn, and vegetated stormwater swales.'
+      },
       {
         label: 'Lavender Fields, Farm Store & Pergola Walk',
         title: 'Transform the central barn clearing into fragrant lavender rows, restored farm store market, and strolling pergola gardens',
@@ -532,8 +537,8 @@ const SITE_CONFIGS = {
       { id: 1, name: 'Site Context', maxPts: 14, assumed: true, assumedPts: 14, keywords: [] },
       { id: 2, name: 'Pre-Design', maxPts: 4, assumed: true, assumedPts: 4, keywords: [] },
       { id: 3, name: 'Water', maxPts: 36, assumed: true, assumedPts: 16, keywords: ['wetland','boardwalk','bioswale','rain garden','stormwater','cistern','infiltration','permeable','runoff','riparian','stream','phytoremediation','pond','swale','drip irrigation'] },
-      { id: 4, name: 'Soil + Vegetation', maxPts: 40, assumed: true, assumedPts: 20, keywords: ['lavender','food forest','permaculture','native','pollinator','butterfly','meadow','canopy','tree','shrub','compost','soil','organic','hemp','agroforestry','habitat','biodiversity','wildflower'] },
-      { id: 5, name: 'Materials', maxPts: 28, assumed: true, assumedPts: 6, keywords: ['fsc','cedar','timber','reclaimed','barn','stone','local stone','decomposed granite','gravel','boardwalk','a-frame','cabin','pergola','permeable paver','recycled'] },
+      { id: 4, name: 'Soil + Vegetation', maxPts: 40, assumed: true, assumedPts: 20, keywords: ['working farm','crop rows','orchard','lavender','food forest','permaculture','native','pollinator','butterfly','meadow','canopy','tree','shrub','compost','soil','organic','hemp','agroforestry','habitat','biodiversity','wildflower'] },
+      { id: 5, name: 'Materials', maxPts: 28, assumed: true, assumedPts: 6, keywords: ['high tunnel','hoop house','greenhouse','polytunnel','fsc','cedar','timber','reclaimed','barn','preserve existing','stone','local stone','decomposed granite','gravel','boardwalk','a-frame','cabin','pergola','permeable paver','recycled'] },
       { id: 6, name: 'Human Health', maxPts: 30, assumed: true, assumedPts: 8, keywords: ['agrotherapy','cabin','retreat','trail','walk','strolling garden','seating','bench','ada','accessible','shade','dog park','farm store','market','gathering','wellness','pavilion','lighting'] },
       { id: 7, name: 'Construction', maxPts: 8, assumed: true, assumedPts: 8, keywords: [] },
       { id: 8, name: 'Operations', maxPts: 18, assumed: true, assumedPts: 8, keywords: [] },
@@ -551,7 +556,7 @@ const SITE_CONFIGS = {
       { value: '3,023 RTK', label: 'Drone Photos' },
       { value: '84/200', label: 'Baseline' }
     ],
-    siteContext: 'ReThinking The Leaf — a 66-acre rural agrotherapy, lavender, and agritourism estate at 240 Halifax Road, Lawrenceville, VA (Brunswick County). Captured from the April 5, 2026 DJI Matrice 4E RTK drone survey showing the existing weathered red-roof agricultural barn, gravel entrance drive, sunlit open grass clearing, and lush surrounding Virginia Piedmont pine and mixed hardwood forest edge. Preserve the real topography, mature forest border, gravel drive alignment, and existing barn footprint while transforming the clearing and woodland edge into regenerative lavender rows, restored timber-and-stone Farm Store & Community Market, agrotherapy A-frame cabins, permaculture food forest, wetland education boardwalks, and pollinator gardens.',
+    siteContext: 'ReThinking The Leaf — a 66-acre rural agrotherapy, lavender, and agritourism estate at 240 Halifax Road, Lawrenceville, VA (Brunswick County). Captured from the April 5, 2026 DJI Matrice 4E RTK drone survey showing the existing weathered red-roof agricultural barn, gravel entrance drive, sunlit open grass clearing, and lush surrounding Virginia Piedmont pine and mixed hardwood forest edge. STRICTLY PRESERVE every existing home, weathered red-roof barn, outbuilding, gravel driveway alignment, and mature perimeter forest tree line in their exact positions and scale—never demolish or overwrite existing structures. Design across the ENTIRE open working acreage around those preserved structures, implementing multiple commercial gothic-arch high tunnels (hoop houses), contoured lavender and specialty vegetable production beds with drip irrigation, productive orchard/food forest alleys, rainwater cisterns, farm service lanes, and wetland education boardwalks.',
     team: [
       { name: 'Shardell Gerald', role: 'Owner · RTTL Holdings' },
       { name: 'William "Chris" Harrison', role: 'Principal LA · Think! Design & Planning (USDA TSP)' },

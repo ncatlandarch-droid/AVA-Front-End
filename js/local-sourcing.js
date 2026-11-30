@@ -310,6 +310,14 @@ const LOCAL_SOURCING = {
       return pick('jed-signs', 'signs-by-tomorrow-gso');
     }
 
+    // High tunnels / hoop houses / farm crop beds / orchards
+    if (id === 'high-tunnel' || /\b(high tunnel|hoop house|greenhouse|polytunnel)\b/.test(name)) {
+      return pick('bsi-services', 'piedmont-metalworks', 'ps-grading');
+    }
+    if (id === 'crop-rows' || id === 'orchard-tree' || /\b(crop|lavender|orchard|food forest|production bed)\b/.test(name)) {
+      return pick('piedmont-carolina-nursery', 'mellow-marsh-farm', 'green-and-clean');
+    }
+
     // Arbors, pergolas, sculptures, benches, furnishings, boardwalks
     if (id === 'arbor' || id === 'pergola' || id === 'art-sculpture' || id === 'amphitheater' ||
         /\b(arbor|trellis|pergola|sculpture|corten|steel|bench|table|receptacle|amphitheater|boardwalk)\b/.test(name)) {

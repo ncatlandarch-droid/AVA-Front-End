@@ -100,6 +100,25 @@ const { TWIN_3D, COST_MODULE, LOCAL_SOURCING } = sandbox;
   assert.strictEqual(TWIN_3D.objects.length, 0, 'clear3DGeometry should reset objects to empty');
   console.log('  [PASS] Test 4: clear3DGeometry cleanly resets 3D scene state');
 
+  // Test 5: Working Farm + More High Tunnels + Preserve Existing Home & Structures (Full Site Scale)
+  TWIN_3D.setAnchor({ lat: 36.661694, lng: -77.760971, heightM: 75 }, 'ReThinking The Leaf (66 ac · VA)');
+  await TWIN_3D.generate3DFromPrompt('Design a full-site working farm keeping the existing home and barn structures intact and implementing 6 high tunnels, lavender crop rows, productive orchard, and 2 rainwater cisterns');
+  assert.strictEqual(TWIN_3D.scaleMode, 'farm', 'Farm prompt must auto-switch to Working Farm scale');
+  const tunnels = TWIN_3D.objects.filter(o => o.type === 'high_tunnel');
+  const keeps = TWIN_3D.objects.filter(o => o.type === 'preserve_zone');
+  const crops = TWIN_3D.objects.filter(o => o.type === 'crop_rows');
+  const cisterns = TWIN_3D.objects.filter(o => o.type === 'cistern');
+  assert.strictEqual(tunnels.length, 6, `Expected 6 high tunnels, got ${tunnels.length}`);
+  assert(keeps.length >= 1 && keeps[0].unitCost === 0, 'Expected zero-cost preserve_zone for existing home & structures');
+  assert(crops.length >= 3, `Expected multi-zone full-site crop blocks, got ${crops.length}`);
+  assert.strictEqual(cisterns.length, 2, `Expected 2 rainwater cisterns, got ${cisterns.length}`);
+  const farmTakeoff = TWIN_3D.computeTakeoff(TWIN_3D.objects);
+  assert(farmTakeoff.items.some(i => i.id === 'high-tunnel'), 'Takeoff missing RS Means high-tunnel line item');
+  assert(!farmTakeoff.items.some(i => i.id === 'preserve-existing'), 'Preserved existing home must NOT be billed as new construction');
+  const farmSourcing = LOCAL_SOURCING.analyzeEstimate(farmTakeoff);
+  assert(farmSourcing.addressablePct >= 90, `Expected >=90% supplier match on working farm takeoff, got ${farmSourcing.addressablePct}%`);
+  console.log(`  [PASS] Test 5: Full-Site Working Farm (6 high tunnels, ${crops.length} crop blocks, preserved home lock, ${farmTakeoff.formattedTotal} RS Means, ${farmSourcing.addressablePct}% local match)`);
+
   console.log('═══════════════════════════════════════════════════════════');
   console.log('  All 3D Semantic Twin Builder Tests Passed!');
   console.log('═══════════════════════════════════════════════════════════');

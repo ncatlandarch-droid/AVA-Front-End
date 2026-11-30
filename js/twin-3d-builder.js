@@ -22,11 +22,24 @@ window.TWIN_3D = (() => {
   let _entities = []; // Cesium.Entity references currently on globe
   let _lastTakeoff = null;
   let _selectedAssetId = null;
+  let _scaleMode = 'courtyard'; // 'courtyard' | 'corridor' | 'farm'
 
-  // Quick-start campus 3D design presets (works anywhere you zoom!)
+  const SCALE_MODES = {
+    courtyard: { id: 'courtyard', label: 'Courtyard (0.5 ac)', ringM: 22,  maxOffsetM: 35,  flyAltM: 50,  latBack: 0.00055 },
+    corridor:  { id: 'corridor',  label: 'Corridor (2–5 ac)',  ringM: 58,  maxOffsetM: 88,  flyAltM: 120, latBack: 0.00125 },
+    farm:      { id: 'farm',      label: 'Working Farm (Full Site)', ringM: 135, maxOffsetM: 185, flyAltM: 255, latBack: 0.00255 }
+  };
+
+  // Quick-start campus & working farm 3D design presets (works anywhere you zoom!)
   const PRESETS = [
     {
+      label: 'Working Farm & High Tunnels',
+      scale: 'farm',
+      prompt: 'Design a full-site working farm preserving the existing home, barn, and outbuildings intact: add 5 gothic-arch 30x72 ft high tunnels in parallel bays, 22,000 SF contoured lavender and vegetable crop rows with drip irrigation, 16 productive orchard and food forest trees, 2 rainwater harvesting cisterns, a 160 ft farm service boardwalk/lane, 2 stormwater bioswales, 1 farm stand pergola, and 2 IoT soil-moisture and microclimate sensors.'
+    },
+    {
       label: 'Courtyard Plaza & Shade',
+      scale: 'courtyard',
       prompt: 'Design a 1,600 SF permeable brick gathering plaza with 6 Willow Oak shade trees, a 24x16 ft FSC timber shade pergola, 45 LF stone seat wall, 4 timber benches, a 400 SF native rain garden, 6 solar LED bollard lights, and 1 IoT soil moisture sensor.'
     },
     {
@@ -52,7 +65,12 @@ window.TWIN_3D = (() => {
     bench:       { costId: 'bench',           cat: 'Structures',     unit: 'EA', sitesCredit: 'S6.5 Human Health & Seating',    color: '#D4A373' },
     light:       { costId: 'path-light',      cat: 'Technology',     unit: 'EA', sitesCredit: 'S6.6 Nighttime Safety / DarkSky',color: '#FDB927' },
     signage:     { costId: 'interpretive-sign',cat: 'Structures',    unit: 'EA', sitesCredit: 'S9.1 Sustainability Education',  color: '#004684' },
-    sensor:      { costId: 'iot-sensor',      cat: 'Technology',     unit: 'EA', sitesCredit: 'S10.1 Living Digital Twin IoT',  color: '#06B6D4' }
+    sensor:        { costId: 'iot-sensor',      cat: 'Technology',     unit: 'EA', sitesCredit: 'S10.1 Living Digital Twin IoT',    color: '#06B6D4' },
+    high_tunnel:   { costId: 'high-tunnel',     cat: 'Structures',     unit: 'SF', sitesCredit: 'S4.6 / NRCS EQIP Season Extension', color: '#F1F5F9' },
+    crop_rows:     { costId: 'crop-rows',       cat: 'Planting',       unit: 'SF', sitesCredit: 'S4.6 Regenerative Working Farm',    color: '#7E57C2' },
+    orchard:       { costId: 'orchard-tree',    cat: 'Planting',       unit: 'EA', sitesCredit: 'S4.6 Food Forest & Agroforestry',   color: '#43A047' },
+    cistern:       { costId: 'cistern',         cat: 'Stormwater',     unit: 'EA', sitesCredit: 'S3.3 Rainwater Harvesting Storage', color: '#0284C7' },
+    preserve_zone: { costId: 'preserve-existing',cat: 'Existing (Kept)',unit: 'EA', sitesCredit: 'S1.5 Preserve Existing Structures', color: '#FDB927' }
   };
 
   /* ── Coordinate Math (Local Meters <-> WGS84) ── */
@@ -135,6 +153,13 @@ window.TWIN_3D = (() => {
     _updatePanelUI();
   }
 
+  function setScaleMode(mode) {
+    if (!SCALE_MODES[mode]) return;
+    _scaleMode = mode;
+    _renderAnchorRing();
+    _updatePanelUI();
+  }
+
   function _renderAnchorRing() {
     const viewer = _getViewer();
     if (!viewer || typeof Cesium === 'undefined' || !_anchor) return;
@@ -147,8 +172,8 @@ window.TWIN_3D = (() => {
       name: '3D Design Zone',
       position: Cesium.Cartesian3.fromDegrees(_anchor.lng, _anchor.lat, _anchor.heightM + 0.3),
       ellipse: {
-        semiMinorAxis: 22,
-        semiMajorAxis: 22,
+        semiMinorAxis: (SCALE_MODES[_scaleMode] || SCALE_MODES.courtyard).ringM,
+        semiMajorAxis: (SCALE_MODES[_scaleMode] || SCALE_MODES.courtyard).ringM,
         height: _anchor.heightM + 0.25,
         material: Cesium.Color.fromCssColorString('#FDB927').withAlpha(0.08),
         outline: true,
@@ -364,6 +389,85 @@ window.TWIN_3D = (() => {
       }
     }
 
+    // 12. Preserved Existing Home / Barn / Structures Footprint Lock
+    if (/\b(keep|preserv\w*|existing home|existing house|existing barn|existing structur\w*|working farm|high tunnels?|hoop houses?)\b/.test(lower)) {
+      objects.push({
+        id: nextId('KEEP'), type: 'preserve_zone',
+        name: 'Existing Home & Structures (Preserved)',
+        dxM: 0, dyM: 0, widthFt: 64, lengthFt: 48, heightFt: 18, rotationDeg: 0,
+        material: 'Protected Existing Home / Barn Footprint ($0 New Construction)'
+      });
+    }
+
+    // 13. Commercial Gothic-Arch High Tunnels / Hoop Houses
+    if (/\b(high tunnels?|hoop houses?|greenhouses?|polytunnels?|working farm)\b/.test(lower)) {
+      const wantsMore = /\bmore\s+high\s+tunnels?|more\s+hoop\s+houses?\b/.test(lower);
+      const nTunnels = findCount(/(\d+)\s+(?:commercial\s+|gothic[\-\s]arch\s+|polycarbonate\s+|polyethylene\s+|30x\d+\s*(?:ft\s+)?)?(?:high tunnels?|hoop houses?|greenhouses?|polytunnels?)/, wantsMore ? 6 : 4);
+      const spreadScale = (_scaleMode === 'farm' || nTunnels >= 3) ? 1 : 0.6;
+      for (let i = 0; i < nTunnels; i++) {
+        const col = i % 3;
+        const row = Math.floor(i / 3);
+        objects.push({
+          id: nextId('TUNNEL'), type: 'high_tunnel',
+          name: `Gothic-Arch High Tunnel Bay ${i + 1} (30×72 ft)`,
+          dxM: (32 + col * 15) * spreadScale,
+          dyM: (-18 + row * 30) * spreadScale,
+          widthFt: 30, lengthFt: 72, heightFt: 14, rotationDeg: 0,
+          material: 'Galvanized Steel Bows + 6-mil UV Poly + Roll-Up Sides (NRCS EQIP)'
+        });
+      }
+    }
+
+    // 14. Contoured Production Crop / Lavender Beds (spread across full open working farm)
+    if (/\b(working farm|crop rows?|lavender|production beds?|vegetable|market garden|entire site|high tunnels?)\b/.test(lower)) {
+      const isLavender = lower.includes('lavender');
+      const zones = [
+        { dxM: -48, dyM: 28,  wFt: 110, lFt: 75, rot: 8,  label: isLavender ? 'Contoured Lavender Production Field (West)' : 'Contoured Vegetable Production Block (West)' },
+        { dxM: -45, dyM: -34, wFt: 95,  lFt: 70, rot: -6, label: 'Seasonal Specialty Crop Beds & Drip Lines (SW)' },
+        { dxM: 18,  dyM: -56, wFt: 120, lFt: 60, rot: 4,  label: 'Pollinator & Cover-Crop Rotation Strip (South)' }
+      ];
+      zones.forEach(z => {
+        objects.push({
+          id: nextId('CROPS'), type: 'crop_rows',
+          name: z.label,
+          dxM: z.dxM, dyM: z.dyM, widthFt: z.wFt, lengthFt: z.lFt, heightFt: 1.5, rotationDeg: z.rot,
+          species: isLavender ? 'Lavandula angustifolia, Culinary Herbs, Native Pollinators' : 'Seasonal Specialty Vegetables, Herbs, Cover Crops',
+          material: 'Compost-Amended Raised Rows + Drip Irrigation'
+        });
+      });
+    }
+
+    // 15. Productive Orchard / Food Forest Block
+    if (/\b(orchard|food forest|fruit trees?|nut trees?|working farm)\b/.test(lower)) {
+      const nOrch = findCount(/(\d+)\s+(?:productive\s+)?(?:orchard|food forest|fruit|nut)/, 12);
+      for (let i = 0; i < Math.min(16, nOrch); i++) {
+        const col = i % 4;
+        const row = Math.floor(i / 4);
+        objects.push({
+          id: nextId('ORCHARD'), type: 'orchard',
+          name: 'Productive Fruit & Nut Orchard Tree',
+          dxM: -35 + col * 14,
+          dyM: 58 + row * 12,
+          widthFt: 18, lengthFt: 18, heightFt: 20, radiusFt: 8,
+          species: 'Grafted Pecan, Pawpaw, Persimmon & Heritage Apple',
+          material: 'Productive Food Forest Guild Stock'
+        });
+      }
+    }
+
+    // 16. Farm Rainwater Harvesting Cisterns
+    if (/\b(cisterns?|rainwater|irrigation tank|working farm|high tunnels?)\b/.test(lower)) {
+      const nCis = findCount(/(\d+)\s+(?:rainwater\s+|harvesting\s+|irrigation\s+)?cisterns?/, 2);
+      for (let i = 0; i < nCis; i++) {
+        objects.push({
+          id: nextId('CISTERN'), type: 'cistern',
+          name: 'Rainwater Harvesting Cistern (10,000 gal)',
+          dxM: 18 + i * 7, dyM: 18, widthFt: 12, lengthFt: 12, heightFt: 11, rotationDeg: 0,
+          material: 'Corrugated Galvanized Steel Tank + High-Tunnel Drip Manifold'
+        });
+      }
+    }
+
     return objects;
   }
 
@@ -381,17 +485,25 @@ window.TWIN_3D = (() => {
       _anchor = { lat: 36.07236, lng: -79.77570, heightM: 255, label: 'NC A&T Campus Center' };
     }
 
+    if (/\b(working farm|high tunnels?|hoop houses?|entire site|whole site|orchard|crop rows?|acres)\b/i.test(promptText) && _scaleMode !== 'farm') {
+      _scaleMode = 'farm';
+      _renderAnchorRing();
+    }
+    const sc = SCALE_MODES[_scaleMode] || SCALE_MODES.courtyard;
+
     _setLoading(true);
     let parsedObjects = null;
 
-    const sysPrompt = `You are AVA's Parametric 3D Landscape Geometry Engine. Convert the user's landscape design request into a realistic, spatially organized 3D layout centered at (0,0) in local meters (dxM = East/West -20..20, dyM = North/South -20..20).
+    const sysPrompt = `You are AVA's Parametric 3D Landscape & Working Farm Geometry Engine. Convert the user's request into a realistic, spatially organized 3D layout across the FULL active site radius centered at (0,0) in local meters (dxM = East/West -${sc.ringM}..${sc.ringM}, dyM = North/South -${sc.ringM}..${sc.ringM}).
 
-Allowed types ONLY: "tree", "plaza", "boardwalk", "bridge", "rain_garden", "bioswale", "pergola", "seat_wall", "bench", "light", "signage", "sensor".
+CRITICAL PRESERVATION RULE: If the user asks to preserve/keep existing homes, barns, or structures (or design a working farm), place a "preserve_zone" at (0,0) representing the existing home/barn footprint and arrange all new high tunnels, crop rows, orchards, cisterns, and lanes CLEANLY AROUND it with zero collisions across the full site.
 
-Return ONLY a valid JSON array (no markdown, no explanation) of 8 to 28 concrete 3D objects with realistic dimensions in feet (widthFt, lengthFt, heightFt, radiusFt for trees) and zero overlapping collisions between benches/pergolas/trees:
+Allowed types ONLY: "tree", "plaza", "boardwalk", "bridge", "rain_garden", "bioswale", "pergola", "seat_wall", "bench", "light", "signage", "sensor", "high_tunnel", "crop_rows", "orchard", "cistern", "preserve_zone".
+
+Return ONLY a valid JSON array (no markdown, no explanation) of 10 to 36 concrete 3D objects with realistic dimensions in feet (widthFt, lengthFt, heightFt, radiusFt for trees; standard high_tunnel is 30x72x14 ft in parallel bays; crop_rows are large 60-120 ft agricultural production blocks) and zero overlapping collisions:
 [
-  {"id":"AVA_3D_PLAZA_01","type":"plaza","name":"Permeable Brick Plaza","dxM":0,"dyM":0,"widthFt":40,"lengthFt":40,"heightFt":0.4,"rotationDeg":0,"material":"Reclaimed Brick"},
-  {"id":"AVA_3D_TREE_01","type":"tree","name":"Willow Oak (Quercus phellos)","dxM":-11,"dyM":8,"widthFt":20,"lengthFt":20,"heightFt":30,"radiusFt":10,"species":"Quercus phellos"}
+  {"id":"AVA_3D_KEEP_01","type":"preserve_zone","name":"Existing Home & Barn (Preserved)","dxM":0,"dyM":0,"widthFt":64,"lengthFt":48,"heightFt":18,"rotationDeg":0},
+  {"id":"AVA_3D_TUNNEL_01","type":"high_tunnel","name":"Gothic-Arch High Tunnel Bay 1","dxM":36,"dyM":-15,"widthFt":30,"lengthFt":72,"heightFt":14,"rotationDeg":0}
 ]
 
 USER DESIGN REQUEST: ${promptText}`;
@@ -443,8 +555,9 @@ USER DESIGN REQUEST: ${promptText}`;
   function _enrichSemanticObject(raw, idx) {
     const type = TYPE_SPECS[raw.type] ? raw.type : 'bench';
     const spec = TYPE_SPECS[type];
-    const dxM = Math.max(-35, Math.min(35, Number(raw.dxM) || 0));
-    const dyM = Math.max(-35, Math.min(35, Number(raw.dyM) || 0));
+    const maxOff = (SCALE_MODES[_scaleMode] || SCALE_MODES.courtyard).maxOffsetM;
+    const dxM = Math.max(-maxOff, Math.min(maxOff, Number(raw.dxM) || 0));
+    const dyM = Math.max(-maxOff, Math.min(maxOff, Number(raw.dyM) || 0));
     const widthFt = Math.max(1, Number(raw.widthFt) || (type === 'tree' ? 18 : 10));
     const lengthFt = Math.max(1, Number(raw.lengthFt) || (type === 'tree' ? 18 : 10));
     const heightFt = Math.max(0.3, Number(raw.heightFt) || (type === 'tree' ? 28 : type === 'pergola' ? 11 : 2.5));
@@ -461,7 +574,7 @@ USER DESIGN REQUEST: ${promptText}`;
     const catalogItem = (typeof window !== 'undefined' && window.COST_MODULE?.getItem)
       ? window.COST_MODULE.getItem(spec.costId)
       : null;
-    const unitCost = catalogItem ? catalogItem.unitCost : 850;
+    const unitCost = (type === 'preserve_zone') ? 0 : (catalogItem ? catalogItem.unitCost : 850);
 
     return {
       id: raw.id || `AVA_3D_${type.toUpperCase()}_${String(idx + 1).padStart(2, '0')}`,
@@ -517,7 +630,7 @@ USER DESIGN REQUEST: ${promptText}`;
       const lM = obj.lengthFt * FT_TO_M;
       const hM = obj.heightFt * FT_TO_M;
 
-      if (obj.type === 'tree') {
+      if (obj.type === 'tree' || obj.type === 'orchard') {
         const trunkH = hM * 0.45;
         const crownR = Math.max(2.0, obj.radiusFt * FT_TO_M);
         // 3D Tapered Trunk
@@ -618,6 +731,99 @@ USER DESIGN REQUEST: ${promptText}`;
         return;
       }
 
+      if (obj.type === 'high_tunnel') {
+        // Multi-tier Gothic-Arch High Tunnel: soil bed pad + translucent white poly walls + arched ridge canopy
+        const padPts = rectCornersMeters(obj.dxM, obj.dyM, wM, lM, obj.rotationDeg)
+          .map(([x, y]) => offsetLatLng(_anchor.lat, _anchor.lng, x, y)).flatMap(p => [p.lng, p.lat]);
+        const midPts = rectCornersMeters(obj.dxM, obj.dyM, wM * 0.72, lM, obj.rotationDeg)
+          .map(([x, y]) => offsetLatLng(_anchor.lat, _anchor.lng, x, y)).flatMap(p => [p.lng, p.lat]);
+        const ridgePts = rectCornersMeters(obj.dxM, obj.dyM, wM * 0.34, lM, obj.rotationDeg)
+          .map(([x, y]) => offsetLatLng(_anchor.lat, _anchor.lng, x, y)).flatMap(p => [p.lng, p.lat]);
+        addEnt({
+          name: obj.name,
+          polygon: {
+            hierarchy: Cesium.Cartesian3.fromDegreesArray(padPts),
+            height: z0 + 0.08, extrudedHeight: z0 + hM * 0.52,
+            material: Cesium.Color.fromCssColorString('#F8FAFC').withAlpha(0.84),
+            outline: true, outlineColor: Cesium.Color.fromCssColorString('#94A3B8')
+          }
+        }, obj);
+        addEnt({
+          name: obj.name,
+          polygon: {
+            hierarchy: Cesium.Cartesian3.fromDegreesArray(midPts),
+            height: z0 + hM * 0.52, extrudedHeight: z0 + hM * 0.82,
+            material: Cesium.Color.fromCssColorString('#FFFFFF').withAlpha(0.88),
+            outline: true, outlineColor: Cesium.Color.fromCssColorString('#CBD5E1')
+          }
+        }, obj);
+        addEnt({
+          name: obj.name,
+          polygon: {
+            hierarchy: Cesium.Cartesian3.fromDegreesArray(ridgePts),
+            height: z0 + hM * 0.82, extrudedHeight: z0 + hM,
+            material: Cesium.Color.fromCssColorString('#E0F2FE').withAlpha(0.92),
+            outline: true, outlineColor: Cesium.Color.fromCssColorString('#38BDF8')
+          }
+        }, obj);
+        return;
+      }
+
+      if (obj.type === 'cistern') {
+        const radM = Math.max(1.4, (wM / 2));
+        addEnt({
+          name: obj.name,
+          position: Cesium.Cartesian3.fromDegrees(obj.lng, obj.lat, z0 + hM / 2),
+          cylinder: {
+            length: hM, topRadius: radM, bottomRadius: radM,
+            material: Cesium.Color.fromCssColorString('#64748B').withAlpha(0.95),
+            outline: true, outlineColor: Cesium.Color.fromCssColorString('#38BDF8')
+          }
+        }, obj);
+        return;
+      }
+
+      if (obj.type === 'preserve_zone') {
+        const keepPts = rectCornersMeters(obj.dxM, obj.dyM, wM, lM, obj.rotationDeg)
+          .map(([x, y]) => offsetLatLng(_anchor.lat, _anchor.lng, x, y)).flatMap(p => [p.lng, p.lat]);
+        addEnt({
+          name: obj.name,
+          polygon: {
+            hierarchy: Cesium.Cartesian3.fromDegreesArray(keepPts),
+            height: z0 + 0.15, extrudedHeight: z0 + 1.2,
+            material: Cesium.Color.fromCssColorString('#FDB927').withAlpha(0.22),
+            outline: true, outlineColor: Cesium.Color.fromCssColorString('#FDB927')
+          }
+        }, obj);
+        return;
+      }
+
+      if (obj.type === 'crop_rows') {
+        // Render 4 parallel raised contoured crop/lavender strips inside the block
+        const numStrips = 4;
+        const stripW = (wM / numStrips) * 0.72;
+        const isLav = /lavender/i.test(obj.name || obj.species || '');
+        const stripCol = isLav ? '#7E57C2' : '#2E7D32';
+        for (let s = 0; s < numStrips; s++) {
+          const localOff = -wM / 2 + (wM / numStrips) * (s + 0.5);
+          const rad = (obj.rotationDeg || 0) * Math.PI / 180;
+          const sx = obj.dxM + localOff * Math.cos(rad);
+          const sy = obj.dyM + localOff * Math.sin(rad);
+          const pts = rectCornersMeters(sx, sy, stripW, lM, obj.rotationDeg)
+            .map(([x, y]) => offsetLatLng(_anchor.lat, _anchor.lng, x, y)).flatMap(p => [p.lng, p.lat]);
+          addEnt({
+            name: obj.name,
+            polygon: {
+              hierarchy: Cesium.Cartesian3.fromDegreesArray(pts),
+              height: z0 + 0.08, extrudedHeight: z0 + 0.55,
+              material: Cesium.Color.fromCssColorString(stripCol).withAlpha(0.88),
+              outline: true, outlineColor: Cesium.Color.fromCssColorString('#E2E8F0').withAlpha(0.45)
+            }
+          }, obj);
+        }
+        return;
+      }
+
       // Extruded polygon volumes: plaza, boardwalk, bridge, rain_garden, bioswale, seat_wall, bench, signage
       const corners = rectCornersMeters(obj.dxM, obj.dyM, wM, lM, obj.rotationDeg)
         .map(([x, y]) => offsetLatLng(_anchor.lat, _anchor.lng, x, y))
@@ -639,11 +845,12 @@ USER DESIGN REQUEST: ${promptText}`;
       }, obj);
     });
 
-    // Frame camera nicely on the newly constructed 3D design zone
+    // Frame camera nicely to cover the entire active scale zone (courtyard vs corridor vs full working farm)
+    const scFly = SCALE_MODES[_scaleMode] || SCALE_MODES.courtyard;
     viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(_anchor.lng, _anchor.lat - 0.00055, _anchor.heightM + 48),
-      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-36), roll: 0 },
-      duration: 1.4
+      destination: Cesium.Cartesian3.fromDegrees(_anchor.lng, _anchor.lat - scFly.latBack, _anchor.heightM + scFly.flyAltM),
+      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-38), roll: 0 },
+      duration: 1.5
     });
     viewer.scene.requestRender();
   }
@@ -654,6 +861,7 @@ USER DESIGN REQUEST: ${promptText}`;
     let totalFootprintSF = 0;
 
     objects.forEach(o => {
+      if (o.type === 'preserve_zone') return;
       if (o.unit === 'SF') totalFootprintSF += o.qty;
       else if (o.unit === 'LF') totalFootprintSF += o.qty * 6;
       else totalFootprintSF += 60;
@@ -988,6 +1196,10 @@ USER DESIGN REQUEST: ${promptText}`;
           </button>
         </div>
 
+        <div class="twin3d-scale-bar" role="group" aria-label="3D Design Site Scale">
+          ${Object.values(SCALE_MODES).map(m => `<button type="button" class="twin3d-scale-btn ${_scaleMode === m.id ? 'active' : ''}" onclick="TWIN_3D.setScaleMode('${m.id}')">${m.label}</button>`).join('')}
+        </div>
+
         <div class="twin3d-presets">
           ${PRESETS.map((pr, i) => `<button type="button" class="twin3d-preset-chip" onclick="TWIN_3D.applyPreset(${i})">${pr.label}</button>`).join('')}
         </div>
@@ -1013,6 +1225,11 @@ USER DESIGN REQUEST: ${promptText}`;
   function applyPreset(idx) {
     const pr = PRESETS[idx];
     if (!pr) return;
+    if (pr.scale && SCALE_MODES[pr.scale]) {
+      _scaleMode = pr.scale;
+      _renderAnchorRing();
+      _updatePanelUI();
+    }
     const ta = document.getElementById('twin3dPromptInput');
     if (ta) ta.value = pr.prompt;
   }
@@ -1034,14 +1251,15 @@ USER DESIGN REQUEST: ${promptText}`;
 
   return {
     togglePanel, openPanel, closePanel,
-    enablePickSpot, disablePickSpot, setAnchor, recenterAnchor,
+    enablePickSpot, disablePickSpot, setAnchor, recenterAnchor, setScaleMode,
     generate3DFromPrompt, parsePromptDeterministic,
     computeTakeoff, openQuantifiedCostModal,
     toSemanticGeoJSON, exportSemanticGeoJSON,
     captureStopToAVA, inspectEntity, clear3DGeometry,
     applyPreset, submitPrompt, clearSelection,
     get objects() { return _objects; },
-    get anchor() { return _anchor; }
+    get anchor() { return _anchor; },
+    get scaleMode() { return _scaleMode; }
   };
 })();
 
