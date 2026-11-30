@@ -45,6 +45,7 @@ export default async (request) => {
       case 'overlay':    return await fetchOverlayDistricts(west, south, east, north);
       case 'historic':   return await fetchHistoricDistricts(west, south, east, north);
       case 'futurelu':   return await fetchFutureLandUse(west, south, east, north);
+      case 'buildings':  return await fetchBuildings(west, south, east, north);
       default:           return json({ error: `Unknown service: ${service}` }, 400);
     }
   } catch (err) {
@@ -109,6 +110,19 @@ function _normalizeNCOneMap(fc) {
     if (p.gisacres   != null) p.GISACRES   = p.gisacres;    // acres
     if (p.parusedesc != null) p.usedesc    = p.parusedesc;  // land use
     if (p.parusecode != null) p.usecode    = p.parusecode;  // land use code
+    // Guilford County GC_Cadastral_Current & Virginia VGIN Statewide Parcels aliases
+    if (p.PIN        != null && !p.parcelnumb) p.parcelnumb = p.PIN;
+    if (p.PARCELID   != null && !p.parcelnumb) p.parcelnumb = p.PARCELID;
+    if (p.OWN1       != null && !p.owner)      p.owner      = p.OWN1;
+    if (p.SITE_ADDR  != null && !p.mailadd)    p.mailadd    = p.SITE_ADDR;
+    if (p.DEEDED_ACRES != null && !p.GISACRES) p.GISACRES   = p.DEEDED_ACRES;
+    if (p.ACRES      != null && !p.GISACRES)   p.GISACRES   = p.ACRES;
+    if (p.LOCALITY   != null && !p.cntyname)   p.cntyname   = p.LOCALITY;
+    if (p.TOTAL_LAND_VALUE_ASSESSED != null || p.TOTAL_BLDG_VALUE_ASSESSED != null) {
+      const lv = Number(p.TOTAL_LAND_VALUE_ASSESSED || 0);
+      const bv = Number(p.TOTAL_BLDG_VALUE_ASSESSED || 0);
+      p.parval = Math.max(Number(p.TOTAL_PROP_VALUE || 0), lv + bv);
+    }
     // parval, cntyname, subdivisio, structyear kept as-is for future use
   });
   return fc;
@@ -136,15 +150,18 @@ async function fetchParcels(w, s, e, n) {
   // ── SECONDARY: NC OneMap statewide (free, all NC counties)     ──
   // arcgisQuery() tries each URL and returns the first success.
   try {
-    const data = await arcgisQuery([
-      // Guilford County — same host as zoning layer (already proven reachable)
-      'https://maps.guilfordcountync.gov/arcgis/rest/services/BaseLayers/Parcels/MapServer/0/query',
-      'https://maps.guilfordcountync.gov/arcgis/rest/services/Parcels/MapServer/0/query',
-      'https://gis.guilfordcountync.gov/arcgis/rest/services/Parcels/FeatureServer/0/query',
-      // NC OneMap statewide parcel polygons (Layer 1 = polygons, Layer 0 = centroids)
+    // Pick regional parcel priority cleanly (Virginia VGIN for VA sites like ReThinking The Leaf; Guilford/NC OneMap for NC)
+    const isVirginia = ((s + n) / 2) > 36.52 && ((w + e) / 2) > -79.2;
+    const parcelUrls = isVirginia ? [
+      'https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VA_Base_Layers/VA_Parcels/FeatureServer/0/query',
       'https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/1/query',
-      'https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/0/query',
-    ], bboxParams);
+    ] : [
+      'https://gcgis.guilfordcountync.gov/arcgis/rest/services/GC_Cadastral_Current/Parcels_Ownership/MapServer/0/query',
+      'https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/1/query',
+      'https://maps.guilfordcountync.gov/arcgis/rest/services/BaseLayers/Parcels/MapServer/0/query',
+      'https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VA_Base_Layers/VA_Parcels/FeatureServer/0/query',
+    ];
+    const data = await arcgisQuery(parcelUrls, bboxParams);
 
     if (data?.features?.length) {
       console.log(`[gis-proxy] Parcels OK — ${data.features.length} polygons`);
@@ -588,6 +605,80 @@ async function fetchHistoricDistricts(w, s, e, n) {
     'https://gis.greensboro-nc.gov/arcgis/rest/services/Planning/Zoning_MS/MapServer/6/query',
   ], params);
   return geojsonResp(data);
+}
+
+
+// ---------------------------------------------------------------------------
+// Semantic Building Footprints — Free OpenStreetMap Overpass API (NC + VA)
+//   Returns GeoJSON polygons with building name, levels, estimated heightM, and areaSF
+// ---------------------------------------------------------------------------
+async function fetchBuildings(w, s, e, n) {
+  const q = `[out:json][timeout:12];way["building"](${s},${w},${n},${e});out body geom;`;
+  const endpoints = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter'
+  ];
+  let osmData = null;
+  for (const ep of endpoints) {
+    try {
+      const resp = await fetch(ep, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'data=' + encodeURIComponent(q),
+        signal: AbortSignal.timeout(11000)
+      });
+      if (resp.ok) {
+        osmData = await resp.json();
+        break;
+      }
+    } catch (err) {
+      console.warn('[gis-proxy] Overpass buildings error:', ep, err.message);
+    }
+  }
+
+  const features = [];
+  if (osmData && Array.isArray(osmData.elements)) {
+    const midLatRad = ((s + n) / 2) * Math.PI / 180;
+    const mPerDegLat = 111320;
+    const mPerDegLng = 111320 * Math.cos(midLatRad);
+
+    for (const el of osmData.elements.slice(0, 350)) {
+      if (el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 4) continue;
+      const ring = el.geometry.map(pt => [Number(pt.lon.toFixed(7)), Number(pt.lat.toFixed(7))]);
+      const first = ring[0], last = ring[ring.length - 1];
+      if (first[0] !== last[0] || first[1] !== last[1]) ring.push(first);
+
+      // Shoelace footprint area in SF
+      let areaM2 = 0;
+      for (let i = 0; i < ring.length - 1; i++) {
+        const x1 = ring[i][0] * mPerDegLng, y1 = ring[i][1] * mPerDegLat;
+        const x2 = ring[i + 1][0] * mPerDegLng, y2 = ring[i + 1][1] * mPerDegLat;
+        areaM2 += (x1 * y2 - x2 * y1);
+      }
+      const areaSF = Math.round(Math.abs(areaM2 / 2) * 10.7639);
+      const tags = el.tags || {};
+      const levels = Number(tags['building:levels']) || (tags.building === 'university' ? 3 : 2);
+      const rawH = parseFloat(tags.height);
+      const heightM = (!isNaN(rawH) && rawH > 2 && rawH < 120) ? rawH : Number((levels * 3.8).toFixed(1));
+
+      features.push({
+        type: 'Feature',
+        id: `osm_bldg_${el.id}`,
+        properties: {
+          name: tags.name || (tags.building && tags.building !== 'yes' ? `Campus ${tags.building}` : 'Building Footprint'),
+          buildingType: tags.building || 'yes',
+          levels,
+          heightM,
+          areaSF,
+          address: [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ') || null,
+          source: 'OpenStreetMap Semantic Footprints'
+        },
+        geometry: { type: 'Polygon', coordinates: [ring] }
+      });
+    }
+  }
+
+  return geojsonResp({ type: 'FeatureCollection', features });
 }
 
 // ---------------------------------------------------------------------------

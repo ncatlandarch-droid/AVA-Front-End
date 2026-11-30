@@ -70,7 +70,7 @@ window.GEO_LAYERS = (() => {
       style: { stroke: '#00695C', fill: 'rgba(0,137,123,0.12)',  strokeWidth: 1 } },
     /* ── Earth Engine Layers ────────────────────────────────── */
     { id: 'buildings', label: 'Building Footprints', icon: 'apartment', accent: '#FF6B35', type: 'geojson',
-      style: { stroke: '#FF6B35', fill: 'rgba(255,107,53,0.25)', strokeWidth: 2 }, proxy: 'ee' },
+      style: { stroke: '#FF6B35', fill: 'rgba(255,107,53,0.25)', strokeWidth: 2 } },
     { id: 'dem',       label: 'Elevation (DEM)',     icon: 'terrain',   accent: '#4CAF50', type: 'tiles',
       style: {}, proxy: 'ee' },
     { id: 'aspect',    label: 'Sun Exposure',        icon: 'wb_sunny',  accent: '#FFC107', type: 'tiles',
@@ -383,10 +383,32 @@ window.GEO_LAYERS = (() => {
     if (!_viewer) return;
     const handler = new Cesium.ScreenSpaceEventHandler(_viewer.scene.canvas);
     handler.setInputAction(evt => {
-      if (!_st.parcels.active || !_st.parcels.ref) return;
+      const parcelsOn = _st.parcels.active && _st.parcels.ref;
+      const bldgsOn   = _st.buildings.active && _st.buildings.ref;
+      if (!parcelsOn && !bldgsOn) return;
       // drillPick instead of pick — outline GroundPolylines sit above polygon fills
-      // and would otherwise swallow every click on a parcel boundary.
       const picks = _viewer.scene.drillPick(evt.position, 8);
+      if (bldgsOn) {
+        const bMatch = picks.find(p => {
+          const e = p?.id;
+          return e instanceof Cesium.Entity && e.polygon &&
+                 e.entityCollection?.owner === _st.buildings.ref;
+        });
+        if (bMatch?.id?.properties) {
+          const props = bMatch.id.properties;
+          const bName = props.name?.getValue?.() || 'Campus Building';
+          const bArea = props.areaSF?.getValue?.();
+          const bLvls = props.levels?.getValue?.();
+          const bH    = props.heightM?.getValue?.();
+          const detail = [
+            bArea ? `${Number(bArea).toLocaleString()} SF footprint` : null,
+            bLvls ? `${bLvls} stories (~${Math.round((bH || 8) * 3.28084)} ft)` : null
+          ].filter(Boolean).join(' · ');
+          _toast(`${bName}${detail ? ' — ' + detail : ''}`, 'info');
+          return;
+        }
+      }
+      if (!parcelsOn) return;
       const match = picks.find(p => {
         const e = p?.id;
         return e instanceof Cesium.Entity && e.polygon &&

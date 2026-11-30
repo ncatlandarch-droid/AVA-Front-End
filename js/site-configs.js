@@ -488,6 +488,75 @@ const SITE_CONFIGS = {
       { name: 'Elijah', role: 'Class of 2027 Capstone' },
       { name: 'AVA AI', role: 'Stream Restoration Co-Pilot' }
     ]
+  },
+  'rethinking-the-leaf': {
+    id: 'rethinking-the-leaf',
+    excludeFromCampusOverview: true,
+    name: 'ReThinking The Leaf — Agrotherapy & Agritourism Estate',
+    shortName: 'ReThinking The Leaf',
+    college: 'Prisscise Property Ventures, LLC · Think! Design & Planning (Lawrenceville, VA)',
+    slogan: '66-Acre Agrotherapy, Lavender & Regenerative Agritourism Digital Twin',
+    baselineImage: 'baselines/rethinking-the-leaf.jpg',
+    metrics: {
+      totalArea: 2874960,
+      totalAreaAcres: 66.0,
+      existingHardscapeSF: 18500,
+      existingSoftscapeSF: 2856460,
+      elevationDrop: 48,
+      soilType: 'Brunswick County Piedmont Sandy Clay Loam & Bottomland Wetlands'
+    },
+    baselineScore: 84,
+    history: {
+      title: 'Reclaiming 66 Acres of Generational Legacy — 240 Halifax Road',
+      summary: 'A 66-acre agrotherapy, lavender, and agritourism estate in Lawrenceville, Virginia (Brunswick County) owned by Shardell Gerald (RTTL Holdings) and master-planned with Think! Design and Planning, LLC (USDA TSP) alongside VSU Small Farm Outreach, NBFA, and regional heritage farm partners.'
+    },
+    projectGoals: {
+      focus: 'agrotherapy-lavender-regenerative-agritourism',
+      avoid: ['conventional turf sprawl', 'impervious asphalt lots', 'clearing mature bottomland hardwood canopy'],
+      prioritize: ['lavender fields & floralpy', 'agrotherapy A-frame cabins', 'wetland education boardwalk', 'food forest & permaculture', 'pollinator butterfly pavilion', 'strolling gardens & timber pergola', 'hydroponic innovation lab', 'IoT soil & wetland telemetry'],
+      character: 'Warm Virginia Piedmont rural sanctuary — fragrant purple lavender rows framed by mature pine-hardwood canopy, FSC cedar boardwalks, boutique timber A-frame cabins, farm store market, and living ecological infrastructure.'
+    },
+    suggestedPrompts: [
+      {
+        label: 'Lavender Fields, Farm Store & Pergola Walk',
+        title: 'Transform the central barn clearing into fragrant lavender rows, restored farm store market, and strolling pergola gardens',
+        prompt: 'Transform this 66-acre Lawrenceville, Virginia clearing into Phase 1 of ReThinking The Leaf: restore the weathered metal-roof barn into an inviting cedar-and-stone Farm Store & Community Market with a shaded timber pergola porch, plant sweeping contoured rows of blooming purple lavender and native pollinator meadow across the open sunlit clearing, add stabilized decomposed-granite strolling paths, shaded timber seating, and warm Dark-Sky solar bollard lights while preserving the mature surrounding pine and hardwood forest.'
+      },
+      {
+        label: 'Agrotherapy Cabins, Food Forest & Wetland Boardwalk',
+        title: 'Add boutique timber A-frame agrotherapy cabins, a permaculture food forest, and an elevated wetland education boardwalk',
+        prompt: 'Design an agrotherapy retreat village along the forest edge of ReThinking The Leaf: tuck 3 elevated FSC timber A-frame cabins with private decks beneath the preserved tree canopy, weave a multi-layer permaculture food forest and rain gardens around the gravel drive, build an elevated cedar boardwalk leading into the bottomland wetland education zone with interpretive ecological signage, and integrate solar microgrid shading and LoRaWAN soil-moisture sensors.'
+      }
+    ],
+    sections: [
+      { id: 1, name: 'Site Context', maxPts: 14, assumed: true, assumedPts: 14, keywords: [] },
+      { id: 2, name: 'Pre-Design', maxPts: 4, assumed: true, assumedPts: 4, keywords: [] },
+      { id: 3, name: 'Water', maxPts: 36, assumed: true, assumedPts: 16, keywords: ['wetland','boardwalk','bioswale','rain garden','stormwater','cistern','infiltration','permeable','runoff','riparian','stream','phytoremediation','pond','swale','drip irrigation'] },
+      { id: 4, name: 'Soil + Vegetation', maxPts: 40, assumed: true, assumedPts: 20, keywords: ['lavender','food forest','permaculture','native','pollinator','butterfly','meadow','canopy','tree','shrub','compost','soil','organic','hemp','agroforestry','habitat','biodiversity','wildflower'] },
+      { id: 5, name: 'Materials', maxPts: 28, assumed: true, assumedPts: 6, keywords: ['fsc','cedar','timber','reclaimed','barn','stone','local stone','decomposed granite','gravel','boardwalk','a-frame','cabin','pergola','permeable paver','recycled'] },
+      { id: 6, name: 'Human Health', maxPts: 30, assumed: true, assumedPts: 8, keywords: ['agrotherapy','cabin','retreat','trail','walk','strolling garden','seating','bench','ada','accessible','shade','dog park','farm store','market','gathering','wellness','pavilion','lighting'] },
+      { id: 7, name: 'Construction', maxPts: 8, assumed: true, assumedPts: 8, keywords: [] },
+      { id: 8, name: 'Operations', maxPts: 18, assumed: true, assumedPts: 8, keywords: [] },
+      { id: 9, name: 'Education', maxPts: 14, assumed: true, assumedPts: 0, keywords: ['interpretive','signage','workshop','youth','education','classroom','demonstration','wayfinding','tour','wetland education','kiosk','sign'] },
+      { id: 10, name: 'Innovation', maxPts: 8, assumed: true, assumedPts: 0, keywords: ['iot','sensor','hydroponic','aeroponic','digital twin','solar','microgrid','phytoremediation','monitoring','lorawan','smart'] }
+    ],
+    tierThresholds: { certified: 70, silver: 85, gold: 100, platinum: 135 },
+    downloadPrefix: 'AVA-ReThinkingTheLeaf',
+    lat: 36.661694, lng: -77.760971, elevation: 75, focusHeightOffset: 240,
+    pinColor: [155, 126, 184], tagClass: 'active', tagLabel: 'ReThinking The Leaf (66 ac · VA)',
+    popupDesc: '66-acre agrotherapy, lavender & agritourism estate at 240 Halifax Rd, Lawrenceville, VA — April 2026 RTK drone survey baseline (3,023 M4E photos)',
+    popupStats: [
+      { value: '66 ac', label: 'Estate Area' },
+      { value: '10 Zones', label: 'Master Plan' },
+      { value: '3,023 RTK', label: 'Drone Photos' },
+      { value: '84/200', label: 'Baseline' }
+    ],
+    siteContext: 'ReThinking The Leaf — a 66-acre rural agrotherapy, lavender, and agritourism estate at 240 Halifax Road, Lawrenceville, VA (Brunswick County). Captured from the April 5, 2026 DJI Matrice 4E RTK drone survey showing the existing weathered red-roof agricultural barn, gravel entrance drive, sunlit open grass clearing, and lush surrounding Virginia Piedmont pine and mixed hardwood forest edge. Preserve the real topography, mature forest border, gravel drive alignment, and existing barn footprint while transforming the clearing and woodland edge into regenerative lavender rows, restored timber-and-stone Farm Store & Community Market, agrotherapy A-frame cabins, permaculture food forest, wetland education boardwalks, and pollinator gardens.',
+    team: [
+      { name: 'Shardell Gerald', role: 'Owner · RTTL Holdings' },
+      { name: 'William "Chris" Harrison', role: 'Principal LA · Think! Design & Planning (USDA TSP)' },
+      { name: 'VSU / NBFA Partners', role: 'Regional Farm Ecosystem' }
+    ]
   }
 };
 

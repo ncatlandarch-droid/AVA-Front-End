@@ -871,6 +871,7 @@ USER DESIGN REQUEST: ${promptText}`;
   }
 
   function openPanel() {
+    if (window.TWIN_LAYERS && typeof window.TWIN_LAYERS.closePanel === 'function') window.TWIN_LAYERS.closePanel();
     _panelOpen = true;
     if (!_anchor) {
       const pt = pickGroundAt();

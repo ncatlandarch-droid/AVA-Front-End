@@ -576,6 +576,12 @@ window.GEO = (() => {
           }
           return;
         }
+        if (picked.id.properties && picked.id.properties.twinIot) {
+          if (window.TWIN_LAYERS && typeof window.TWIN_LAYERS.inspectIotEntity === 'function') {
+            window.TWIN_LAYERS.inspectIotEntity(picked.id);
+          }
+          return;
+        }
         const siteId = picked.id.id;
         if (typeof SITE_CONFIGS !== 'undefined' && SITE_CONFIGS[siteId]) {
           _cemFocusSite(siteId);
@@ -630,6 +636,19 @@ window.GEO = (() => {
     twinBtn.onmouseenter = () => { twinBtn.style.filter = 'brightness(1.06)'; };
     twinBtn.onmouseleave = () => { twinBtn.style.filter = ''; };
     hud.appendChild(twinBtn);
+
+    // Living Digital Twin Hub (Multi-Scan 3D Tiles Manager + Live IoT + Regional Sites)
+    const hubBtn = _btn('layers', 'Twin Hub', () => {
+      if (window.TWIN_LAYERS && typeof window.TWIN_LAYERS.togglePanel === 'function') {
+        window.TWIN_LAYERS.togglePanel();
+      }
+    });
+    hubBtn.id = 'btnTwinHub';
+    hubBtn.style.background = 'rgba(6, 78, 114, 0.92)';
+    hubBtn.style.border = '1px solid rgba(34, 211, 238, 0.55)';
+    hubBtn.onmouseenter = () => { hubBtn.style.background = 'rgba(8, 108, 148, 0.96)'; };
+    hubBtn.onmouseleave = () => { hubBtn.style.background = 'rgba(6, 78, 114, 0.92)'; };
+    hud.appendChild(hubBtn);
 
     // Reset view
     hud.appendChild(_btn('home', 'Campus', () => _cemResetView()));
@@ -818,10 +837,14 @@ window.GEO = (() => {
   function _cemFocusSite(siteId) {
     const cfg = typeof SITE_CONFIGS !== 'undefined' ? SITE_CONFIGS[siteId] : null;
     if (!cfg?.lat || !_cemViewer) return;
+    const baseElev = (typeof cfg.elevation === 'number') ? cfg.elevation : CAMPUS_ALT;
+    const hOffset  = (typeof cfg.focusHeightOffset === 'number') ? cfg.focusHeightOffset : 90;
+    const targetH  = baseElev + hOffset;
+    const latBack  = cfg.focusHeightOffset ? (hOffset * 0.000014) : 0;
     _cemViewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(cfg.lng, cfg.lat, SITE_H),
-      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-22), roll: 0 },
-      duration: 2.0
+      destination: Cesium.Cartesian3.fromDegrees(cfg.lng, cfg.lat - latBack, targetH),
+      orientation: { heading: 0, pitch: Cesium.Math.toRadians(cfg.focusHeightOffset ? -34 : -22), roll: 0 },
+      duration: 2.2
     });
     setTimeout(() => _cemShowPopup(siteId), 2200);
     // Auto-load drone layers if available for this site
@@ -844,7 +867,7 @@ window.GEO = (() => {
   // Computes a camera overview that fits all project locations, regardless of geography
   function _cemComputeOverview() {
     const sites = typeof SITE_CONFIGS !== 'undefined'
-      ? Object.values(SITE_CONFIGS).filter(s => s.lat && s.lng)
+      ? Object.values(SITE_CONFIGS).filter(s => s.lat && s.lng && !s.excludeFromCampusOverview)
       : [];
     if (!sites.length) return { lng: CAMPUS_CENTER.lng, lat: CAMPUS_CENTER.lat, height: CAMPUS_ALT + 500, pitch: -50, latOffset: 0.018 };
 
@@ -1370,6 +1393,12 @@ window.GEO = (() => {
     init, focusSite, resetView, isReady, searchNearby, refreshMarkers, switchMode, toggleDroneScan,
     hidePopup: _cemHidePopup,
     getViewer: () => _cemViewer,
+    setGoogle3DVisible: (visible) => {
+      if (_cemGoogleTileset) {
+        _cemGoogleTileset.show = !!visible;
+        if (_cemViewer) _cemViewer.scene.requestRender();
+      }
+    },
     get mode() { return _mode; },
     get droneScanActive() { return _droneLayers.visible; }
   };
