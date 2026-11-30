@@ -501,7 +501,7 @@ window.GEO = (() => {
   function _cemAddMarkers() {
     if (typeof SITE_CONFIGS === 'undefined') return;
     Object.values(SITE_CONFIGS).forEach((site, idx) => {
-      if (!site.lat || !site.lng) return;
+      if (!site.lat || !site.lng || site.isEphemeral) return;
       const [r, g, b] = site.pinColor || [253, 185, 39];
       const hex       = _rgbToHex(r, g, b);
 
@@ -623,6 +623,18 @@ window.GEO = (() => {
       return b;
     }
 
+    // Mount Build 3D Here + Twin Hub in dedicated top-left dock so they NEVER collide with centered Geoscope/Projects toggle
+    const dockHost = document.getElementById('canvasMain') || hud.parentElement || hud;
+    let leftDock = document.getElementById('twinToolsDock');
+    if (!leftDock) {
+      leftDock = document.createElement('div');
+      leftDock.id = 'twinToolsDock';
+      leftDock.className = 'twin-tools-dock';
+      dockHost.appendChild(leftDock);
+    } else {
+      leftDock.innerHTML = '';
+    }
+
     // 3D Semantic Twin Builder trigger (Open-Core prompt -> quantified 3D geometry)
     const twinBtn = _btn('view_in_ar', 'Build 3D Here', () => {
       if (window.TWIN_3D && typeof window.TWIN_3D.togglePanel === 'function') {
@@ -635,7 +647,7 @@ window.GEO = (() => {
     twinBtn.style.border = '1px solid rgba(255,255,255,0.45)';
     twinBtn.onmouseenter = () => { twinBtn.style.filter = 'brightness(1.06)'; };
     twinBtn.onmouseleave = () => { twinBtn.style.filter = ''; };
-    hud.appendChild(twinBtn);
+    leftDock.appendChild(twinBtn);
 
     // Living Digital Twin Hub (Multi-Scan 3D Tiles Manager + Live IoT + Regional Sites)
     const hubBtn = _btn('layers', 'Twin Hub', () => {
@@ -644,11 +656,11 @@ window.GEO = (() => {
       }
     });
     hubBtn.id = 'btnTwinHub';
-    hubBtn.style.background = 'rgba(6, 78, 114, 0.92)';
-    hubBtn.style.border = '1px solid rgba(34, 211, 238, 0.55)';
-    hubBtn.onmouseenter = () => { hubBtn.style.background = 'rgba(8, 108, 148, 0.96)'; };
-    hubBtn.onmouseleave = () => { hubBtn.style.background = 'rgba(6, 78, 114, 0.92)'; };
-    hud.appendChild(hubBtn);
+    hubBtn.style.background = 'rgba(6, 78, 114, 0.94)';
+    hubBtn.style.border = '1px solid rgba(34, 211, 238, 0.6)';
+    hubBtn.onmouseenter = () => { hubBtn.style.background = 'rgba(8, 108, 148, 0.98)'; };
+    hubBtn.onmouseleave = () => { hubBtn.style.background = 'rgba(6, 78, 114, 0.94)'; };
+    leftDock.appendChild(hubBtn);
 
     // Reset view
     hud.appendChild(_btn('home', 'Campus', () => _cemResetView()));
@@ -867,7 +879,7 @@ window.GEO = (() => {
   // Computes a camera overview that fits all project locations, regardless of geography
   function _cemComputeOverview() {
     const sites = typeof SITE_CONFIGS !== 'undefined'
-      ? Object.values(SITE_CONFIGS).filter(s => s.lat && s.lng && !s.excludeFromCampusOverview)
+      ? Object.values(SITE_CONFIGS).filter(s => s.lat && s.lng && !s.excludeFromCampusOverview && !s.isEphemeral)
       : [];
     if (!sites.length) return { lng: CAMPUS_CENTER.lng, lat: CAMPUS_CENTER.lat, height: CAMPUS_ALT + 500, pitch: -50, latOffset: 0.018 };
 
@@ -1005,7 +1017,7 @@ window.GEO = (() => {
   function _gmAddMarkers() {
     if (typeof SITE_CONFIGS === 'undefined') return;
     Object.values(SITE_CONFIGS).forEach(site => {
-      if (!site.lat || !site.lng) return;
+      if (!site.lat || !site.lng || site.isEphemeral) return;
       const [r, g, b] = site.pinColor || [253, 185, 39];
       const hex = _rgbToHex(r, g, b);
 
@@ -1230,7 +1242,7 @@ window.GEO = (() => {
   function _lfAddMarkers() {
     if (typeof SITE_CONFIGS === 'undefined') return;
     Object.values(SITE_CONFIGS).forEach(site => {
-      if (!site.lat || !site.lng) return;
+      if (!site.lat || !site.lng || site.isEphemeral) return;
       const [r, g, b] = site.pinColor || [253, 185, 39];
       const hex = _rgbToHex(r, g, b);
 

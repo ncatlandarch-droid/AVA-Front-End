@@ -609,76 +609,118 @@ async function fetchHistoricDistricts(w, s, e, n) {
 
 
 // ---------------------------------------------------------------------------
-// Semantic Building Footprints — Free OpenStreetMap Overpass API (NC + VA)
-//   Returns GeoJSON polygons with building name, levels, estimated heightM, and areaSF
+// Semantic Building Footprints — Official Guilford County NC + Virginia VGIN
+//   (blazing-fast <1s ArcGIS REST) with OpenStreetMap Overpass fallback
 // ---------------------------------------------------------------------------
 async function fetchBuildings(w, s, e, n) {
-  const q = `[out:json][timeout:12];way["building"](${s},${w},${n},${e});out body geom;`;
-  const endpoints = [
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter'
+  const isVirginia = ((s + n) / 2) > 36.52 && ((w + e) / 2) > -79.2;
+  const bboxParams = new URLSearchParams({
+    where:             '1=1',
+    geometry:          `${w},${s},${e},${n}`,
+    geometryType:      'esriGeometryEnvelope',
+    inSR:              '4326',
+    spatialRel:        'esriSpatialRelIntersects',
+    outFields:         '*',
+    returnGeometry:    'true',
+    outSR:             '4326',
+    f:                 'geojson',
+    resultRecordCount: '400',
+  });
+
+  const endpoints = isVirginia ? [
+    'https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VA_Base_Layers/VA_Building_Footprints/FeatureServer/0/query',
+    'https://gcgis.guilfordcountync.gov/arcgis/rest/services/GISDV/Base_Map/MapServer/2/query',
+  ] : [
+    'https://gcgis.guilfordcountync.gov/arcgis/rest/services/GISDV/Base_Map/MapServer/2/query',
+    'https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VA_Base_Layers/VA_Building_Footprints/FeatureServer/0/query',
   ];
-  let osmData = null;
-  for (const ep of endpoints) {
-    try {
-      const resp = await fetch(ep, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'data=' + encodeURIComponent(q),
-        signal: AbortSignal.timeout(11000)
+
+  try {
+    const data = await arcgisQuery(endpoints, bboxParams);
+    if (data?.features?.length) {
+      const midLatRad = ((s + n) / 2) * Math.PI / 180;
+      const mPerDegLat = 111320;
+      const mPerDegLng = 111320 * Math.cos(midLatRad);
+
+      data.features.forEach((f, idx) => {
+        const p = f.properties || (f.properties = {});
+        // Guilford County Shape.STArea() is in NC State Plane sq ft; VGIN Shape__Area is Web Mercator m²
+        let areaSF = 0;
+        if (typeof p['Shape.STArea()'] === 'number' && p['Shape.STArea()'] > 10) {
+          areaSF = Math.round(p['Shape.STArea()']);
+        } else if (f.geometry?.type === 'Polygon' && f.geometry.coordinates?.[0]?.length >= 4) {
+          const ring = f.geometry.coordinates[0];
+          let areaM2 = 0;
+          for (let i = 0; i < ring.length - 1; i++) {
+            const x1 = ring[i][0] * mPerDegLng, y1 = ring[i][1] * mPerDegLat;
+            const x2 = ring[i + 1][0] * mPerDegLng, y2 = ring[i + 1][1] * mPerDegLat;
+            areaM2 += (x1 * y2 - x2 * y1);
+          }
+          areaSF = Math.round(Math.abs(areaM2 / 2) * 10.7639);
+        }
+        const stories = Number(p.NUMSTORIES) || (areaSF > 15000 ? 3 : areaSF > 4500 ? 2 : 1);
+        const hFt = Number(p.BLDGHEIGHT) || (stories * 13);
+        p.areaSF = areaSF;
+        p.levels = stories;
+        p.heightM = Number((hFt * 0.3048).toFixed(1));
+        if (!p.name) {
+          p.name = p.MUNICIPALITY
+            ? `${p.MUNICIPALITY} Structure #${p.OBJECTID || (idx + 1)}`
+            : (p.REID ? `Building Footprint (REID ${p.REID})` : `Building #${p.OBJECTID || (idx + 1)}`);
+        }
+        p.source = p.MUNICIPALITY ? 'Virginia VGIN Building Footprints' : 'Guilford County GIS Building Footprints';
       });
-      if (resp.ok) {
-        osmData = await resp.json();
-        break;
-      }
-    } catch (err) {
-      console.warn('[gis-proxy] Overpass buildings error:', ep, err.message);
+      return geojsonResp(data);
     }
+  } catch (err) {
+    console.warn('[gis-proxy] Official building footprint endpoints failed, trying OSM:', err.message);
   }
 
-  const features = [];
-  if (osmData && Array.isArray(osmData.elements)) {
-    const midLatRad = ((s + n) / 2) * Math.PI / 180;
-    const mPerDegLat = 111320;
-    const mPerDegLng = 111320 * Math.cos(midLatRad);
-
-    for (const el of osmData.elements.slice(0, 350)) {
-      if (el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 4) continue;
-      const ring = el.geometry.map(pt => [Number(pt.lon.toFixed(7)), Number(pt.lat.toFixed(7))]);
-      const first = ring[0], last = ring[ring.length - 1];
-      if (first[0] !== last[0] || first[1] !== last[1]) ring.push(first);
-
-      // Shoelace footprint area in SF
-      let areaM2 = 0;
-      for (let i = 0; i < ring.length - 1; i++) {
-        const x1 = ring[i][0] * mPerDegLng, y1 = ring[i][1] * mPerDegLat;
-        const x2 = ring[i + 1][0] * mPerDegLng, y2 = ring[i + 1][1] * mPerDegLat;
-        areaM2 += (x1 * y2 - x2 * y1);
+  // Fallback: OpenStreetMap Overpass API
+  try {
+    const q = `[out:json][timeout:8];way["building"](${s},${w},${n},${e});out body geom;`;
+    const resp = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'data=' + encodeURIComponent(q),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (resp.ok) {
+      const osmData = await resp.json();
+      const features = [];
+      const midLatRad = ((s + n) / 2) * Math.PI / 180;
+      const mPerDegLat = 111320;
+      const mPerDegLng = 111320 * Math.cos(midLatRad);
+      for (const el of (osmData.elements || []).slice(0, 300)) {
+        if (el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 4) continue;
+        const ring = el.geometry.map(pt => [Number(pt.lon.toFixed(7)), Number(pt.lat.toFixed(7))]);
+        if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) ring.push(ring[0]);
+        let areaM2 = 0;
+        for (let i = 0; i < ring.length - 1; i++) {
+          areaM2 += (ring[i][0] * mPerDegLng * ring[i + 1][1] * mPerDegLat) - (ring[i + 1][0] * mPerDegLng * ring[i][1] * mPerDegLat);
+        }
+        const tags = el.tags || {};
+        const levels = Number(tags['building:levels']) || 2;
+        features.push({
+          type: 'Feature',
+          id: `osm_bldg_${el.id}`,
+          properties: {
+            name: tags.name || 'Building Footprint',
+            levels,
+            heightM: Number((levels * 3.8).toFixed(1)),
+            areaSF: Math.round(Math.abs(areaM2 / 2) * 10.7639),
+            source: 'OpenStreetMap Footprints'
+          },
+          geometry: { type: 'Polygon', coordinates: [ring] }
+        });
       }
-      const areaSF = Math.round(Math.abs(areaM2 / 2) * 10.7639);
-      const tags = el.tags || {};
-      const levels = Number(tags['building:levels']) || (tags.building === 'university' ? 3 : 2);
-      const rawH = parseFloat(tags.height);
-      const heightM = (!isNaN(rawH) && rawH > 2 && rawH < 120) ? rawH : Number((levels * 3.8).toFixed(1));
-
-      features.push({
-        type: 'Feature',
-        id: `osm_bldg_${el.id}`,
-        properties: {
-          name: tags.name || (tags.building && tags.building !== 'yes' ? `Campus ${tags.building}` : 'Building Footprint'),
-          buildingType: tags.building || 'yes',
-          levels,
-          heightM,
-          areaSF,
-          address: [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ') || null,
-          source: 'OpenStreetMap Semantic Footprints'
-        },
-        geometry: { type: 'Polygon', coordinates: [ring] }
-      });
+      return geojsonResp({ type: 'FeatureCollection', features });
     }
+  } catch (err) {
+    console.warn('[gis-proxy] Overpass fallback error:', err.message);
   }
 
-  return geojsonResp({ type: 'FeatureCollection', features });
+  return geojsonResp({ type: 'FeatureCollection', features: [] });
 }
 
 // ---------------------------------------------------------------------------

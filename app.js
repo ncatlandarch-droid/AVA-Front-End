@@ -152,7 +152,7 @@ function updateScoreboard() {
   const countEl = document.getElementById('scoreboardSiteCount');
   const topEl   = document.getElementById('scoreboardTopScore');
   if (!countEl || !topEl || typeof SITE_CONFIGS === 'undefined') return;
-  const sites = Object.values(SITE_CONFIGS);
+  const sites = Object.values(SITE_CONFIGS).filter(s => !s.isEphemeral);
   countEl.textContent = sites.length;
   // Average baseline scores; prefer any session-updated score for the active site
   const siteScores = sites.map(s => {
@@ -228,7 +228,7 @@ function buildProjectsGallery() {
   const filterBar = document.getElementById('projectsFilterBar');
   if (!grid) return;
 
-  const campusSites = Object.values(SITE_CONFIGS).filter(c => !c.isCapstone);
+  const campusSites = Object.values(SITE_CONFIGS).filter(c => !c.isCapstone && !c.isEphemeral);
   const capstoneEntries = [];
   (window.CAPSTONE_CLASSES || []).forEach(cls => {
     (cls.projects || []).forEach(p => capstoneEntries.push({ cls, p }));
@@ -240,7 +240,7 @@ function buildProjectsGallery() {
   if (filterBar) {
     const tabs = [
       { id: 'all',      label: `All Projects (${campusSites.length + capstoneEntries.length})` },
-      { id: 'campus',   label: `Campus Projects (${campusSites.length})` },
+      { id: 'campus',   label: `Featured & Campus Sites (${campusSites.length})` },
       { id: 'capstone', label: `Student Capstones · Class of 2027 (${capstoneEntries.length})` }
     ];
     filterBar.innerHTML = tabs.map(t => `<button type="button" role="tab" aria-selected="${mode === t.id}" class="projects-filter-btn${mode === t.id ? ' active' : ''}" onclick="setProjectsGalleryFilter('${t.id}')">${t.label}</button>`).join('');
@@ -418,11 +418,11 @@ function openDesignSheet(siteId) {
   if (appWs) appWs.style.display = 'none';
   scrollWorkspaceTo('canvas');
 
-  if (window.GEO?.isReady()) GEO.focusSite(siteId);
+  if (window.GEO?.isReady() && !config.isEphemeral) GEO.focusSite(siteId);
 
   const chat = document.getElementById('avaChatMessages');
   chat.innerHTML = '';
-  addChatMessage('ava', `Welcome to ${config.name}! ${config.history.summary} Tell me what you'd like to design, or click ✨ Auto-Design.`, true);
+  addChatMessage('ava', `Welcome to ${config.name}! ${config.history?.summary || ''} Tell me what you'd like to design, or click Auto-Design.`, true);
   _offerSessionRestore(siteId);
 
 

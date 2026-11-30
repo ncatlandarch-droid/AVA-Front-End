@@ -103,9 +103,15 @@ window.TWIN_3D = (() => {
       const c = Cesium.Cartographic.fromCartesian(cartesian);
       const lat = Cesium.Math.toDegrees(c.latitude);
       const lng = Cesium.Math.toDegrees(c.longitude);
-      // Guard against invalid below-sea-level pick artifacts on Google 3D tiles
-      const h = (typeof c.height === 'number' && isFinite(c.height) && c.height > 50 && c.height < 1200) ? c.height : 255;
-      return { lat, lng, heightM: h };
+      const camC = viewer.camera.positionCartographic;
+      const camLat = Cesium.Math.toDegrees(camC.latitude);
+      const camLng = Cesium.Math.toDegrees(camC.longitude);
+      const distDeg = Math.hypot(lat - camLat, lng - camLng);
+      // Guard against horizon picks far away (> ~4 km) when camera is tilted flat or mid-flight
+      if (distDeg < 0.04) {
+        const h = (typeof c.height === 'number' && isFinite(c.height) && c.height > 20 && c.height < 1200) ? c.height : 255;
+        return { lat, lng, heightM: h };
+      }
     }
 
     // Fallback: camera ground projection
@@ -697,10 +703,13 @@ USER DESIGN REQUEST: ${promptText}`;
     if (typeof SITE_CONFIGS !== 'undefined') {
       SITE_CONFIGS['twin-3d-stop'] = SITE_CONFIGS['twin-3d-stop'] || {
         id: 'twin-3d-stop',
+        isEphemeral: true,
+        isCapstone: true,
         name: `3D Digital Twin Design (${_anchor?.label || 'NC A&T Campus'})`,
         shortName: '3D Twin Stop',
         metrics: { totalArea: est.siteAreaSF }
       };
+      SITE_CONFIGS['twin-3d-stop'].isEphemeral = true;
       SITE_CONFIGS['twin-3d-stop'].name = `3D Digital Twin Stop (${_anchor?.label || 'Campus'})`;
     }
     if (typeof state !== 'undefined') state.currentCostEstimate = est;
@@ -789,6 +798,7 @@ USER DESIGN REQUEST: ${promptText}`;
       if (typeof showToast === 'function') showToast('3D Cesium view must be active to capture a zoom-in stop', 'warn');
       return;
     }
+    let dataUrl = null;
     try {
       viewer.render();
       const srcCanvas = viewer.scene.canvas;
@@ -799,45 +809,57 @@ USER DESIGN REQUEST: ${promptText}`;
       outCanvas.height = Math.max(1, Math.round(srcCanvas.height * scale));
       const ctx = outCanvas.getContext('2d');
       ctx.drawImage(srcCanvas, 0, 0, outCanvas.width, outCanvas.height);
-      const dataUrl = outCanvas.toDataURL('image/png');
-      const pt = _anchor || pickGroundAt() || { lat: 36.073, lng: -79.775, heightM: 255 };
-      const stopId = 'twin_stop_' + Date.now();
-      const templateSite = (typeof SITE_CONFIGS !== 'undefined') ? SITE_CONFIGS['inspiration-courtyard'] : null;
+      dataUrl = outCanvas.toDataURL('image/png');
+    } catch (err) {
+      console.warn('[TWIN_3D] 3D snapshot capture failed:', err.message);
+      if (typeof showToast === 'function') showToast('Unable to snapshot 3D view in this browser', 'error');
+      return;
+    }
 
-      if (typeof SITE_CONFIGS !== 'undefined') {
-        SITE_CONFIGS[stopId] = {
-          id: stopId,
-          isCapstone: true,
-          name: `3D Digital Twin Stop (${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)})`,
-          shortName: '3D Twin Stop',
-          college: 'Live 3D Campus Zoom-In Stop · Think! Digital Twin',
-          baselineImage: dataUrl,
-          metrics: { totalArea: _lastTakeoff?.siteAreaSF || 12000, totalAreaAcres: Number(((_lastTakeoff?.siteAreaSF || 12000) / 43560).toFixed(2)), soilType: 'Piedmont Clay Loam', elevationDrop: 6 },
-          baselineScore: 63,
-          sections: templateSite ? JSON.parse(JSON.stringify(templateSite.sections)) : [],
-          tierThresholds: { certified: 70, silver: 85, gold: 100, platinum: 135 },
-          lat: pt.lat, lng: pt.lng,
-          siteContext: `Live 3D zoom-in perspective captured at (${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}) inside the NC A&T Campus Digital Twin. Preserve the exact 3D camera perspective, surrounding campus buildings, roads, and any modeled 3D timber/stone/tree layout while elevating the landscape into a hyperrealistic architectural photograph.`
-        };
-      }
+    const pt = _anchor || pickGroundAt() || { lat: 36.073, lng: -79.775, heightM: 255 };
+    const stopId = 'twin_stop_' + Date.now();
+    const templateSite = (typeof SITE_CONFIGS !== 'undefined') ? SITE_CONFIGS['inspiration-courtyard'] : null;
 
-      closePanel();
-      if (typeof openDesignSheet === 'function') {
+    if (typeof SITE_CONFIGS !== 'undefined') {
+      SITE_CONFIGS[stopId] = {
+        id: stopId,
+        isEphemeral: true,
+        isCapstone: true,
+        name: `3D Digital Twin Stop (${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)})`,
+        shortName: '3D Twin Stop',
+        college: 'Live 3D Zoom-In Stop · Think! Digital Twin',
+        baselineImage: dataUrl,
+        history: {
+          title: 'Live 3D Digital Twin Perspective',
+          summary: `Captured live from AVA's 3D Digital Twin at (${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}).`
+        },
+        team: [{ name: 'AVA 3D Twin', role: 'Live Camera Capture' }],
+        suggestedPrompts: [],
+        metrics: { totalArea: _lastTakeoff?.siteAreaSF || 12000, totalAreaAcres: Number(((_lastTakeoff?.siteAreaSF || 12000) / 43560).toFixed(2)), soilType: 'Piedmont Clay Loam', elevationDrop: 6 },
+        baselineScore: 63,
+        sections: templateSite ? JSON.parse(JSON.stringify(templateSite.sections)) : [],
+        tierThresholds: { certified: 70, silver: 85, gold: 100, platinum: 135 },
+        lat: pt.lat, lng: pt.lng,
+        siteContext: `Live 3D zoom-in perspective captured at (${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}) inside AVA's 3D Digital Twin. Preserve the exact 3D camera perspective, surrounding buildings, roads, and any modeled 3D timber/stone/tree layout while elevating the landscape into a hyperrealistic architectural photograph.`
+      };
+    }
+
+    closePanel();
+    if (typeof openDesignSheet === 'function') {
+      try {
         openDesignSheet(stopId);
-        // Pre-seed base64 so user can immediately click Visualize or Auto-Design
         if (typeof state !== 'undefined') {
           state.originalBaselineBase64 = dataUrl.split(',')[1];
           if (_lastTakeoff) state.currentCostEstimate = _lastTakeoff;
         }
         if (typeof addChatMessage === 'function') {
           const objNote = _objects.length ? ` with ${_objects.length} quantified 3D semantic assets (${_lastTakeoff?.formattedTotal || ''})` : '';
-          addChatMessage('ava', `Captured live 3D campus stop at <strong>${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}</strong>${objNote}. Prompt AVA or click <strong>Auto-Design</strong> to elevate this exact camera angle into a photorealistic render.`);
+          addChatMessage('ava', `Captured live 3D stop at <strong>${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}</strong>${objNote}. Prompt AVA or click <strong>Auto-Design</strong> to render this exact angle photorealistically.`);
         }
         if (typeof showToast === 'function') showToast('Live 3D view captured as hero baseline — prompt AVA to render!', 'success');
+      } catch (openErr) {
+        console.warn('[TWIN_3D] Design workspace handoff warning:', openErr.message);
       }
-    } catch (err) {
-      console.warn('[TWIN_3D] 3D snapshot capture failed:', err.message);
-      if (typeof showToast === 'function') showToast('Unable to snapshot 3D view in this browser', 'error');
     }
   }
 
@@ -870,12 +892,16 @@ USER DESIGN REQUEST: ${promptText}`;
     _updatePanelUI();
   }
 
+  function recenterAnchor() {
+    const pt = pickGroundAt();
+    if (pt) setAnchor(pt, `3D View Center (${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)})`);
+  }
+
   function openPanel() {
     if (window.TWIN_LAYERS && typeof window.TWIN_LAYERS.closePanel === 'function') window.TWIN_LAYERS.closePanel();
     _panelOpen = true;
-    if (!_anchor) {
-      const pt = pickGroundAt();
-      if (pt) setAnchor(pt, `3D View Center (${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)})`);
+    if (!_anchor || !_objects.length) {
+      recenterAnchor();
     }
     const p = _ensurePanel();
     p.style.display = 'flex';
@@ -1008,7 +1034,7 @@ USER DESIGN REQUEST: ${promptText}`;
 
   return {
     togglePanel, openPanel, closePanel,
-    enablePickSpot, disablePickSpot, setAnchor,
+    enablePickSpot, disablePickSpot, setAnchor, recenterAnchor,
     generate3DFromPrompt, parsePromptDeterministic,
     computeTakeoff, openQuantifiedCostModal,
     toSemanticGeoJSON, exportSemanticGeoJSON,

@@ -161,7 +161,7 @@ html, body { height: 100%; overflow: hidden; font-family: var(--font-family); ba
 .projects-gallery-view {
   position: fixed; top: 76px; left: 0; right: 0; bottom: 0; z-index: 1;
   background: linear-gradient(180deg, #f0f2f8 0%, #e4e8f0 100%);
-  display: flex; align-items: flex-start; justify-content: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
   overflow-y: auto; padding: 60px 40px 40px;
 }
 .projects-gallery-grid {
@@ -1845,7 +1845,7 @@ body.workspace-active #campusMapContainer { visibility: hidden; }
 .community-card-score { font-size: 11px; color: var(--think-black); }
 
 /* ===== TOAST ===== */
-.toast-container { position: fixed; top: 72px; right: 16px; z-index: 300; display: flex; flex-direction: column; gap: 8px; }
+.toast-container { position: fixed; top: auto; bottom: 58px; right: 16px; z-index: 300; display: flex; flex-direction: column-reverse; gap: 8px; pointer-events: none; max-width: min(380px, calc(100vw - 32px)); }
 .toast {
   padding: 10px 20px; border-radius: var(--radius-md); font-size: 13px; font-weight: 500;
   background: #fff; border: 1px solid var(--border-color);
@@ -3637,7 +3637,7 @@ body.workspace-active .projects-gallery-view { display: none !important; }
   }
 
   /* Toast — full width on phone */
-  .toast-container { right: 8px; left: 8px; top: 56px; }
+  .toast-container { right: 8px; left: 8px; top: auto; bottom: 72px; }
   .toast { width: 100%; }
 
   /* Settings modal — full screen */
@@ -4326,8 +4326,8 @@ html:not(.phone-mode) .pm-more-btn, html:not(.phone-mode) .pm-full-btn, html:not
 
 /* ── Unified Projects Gallery Filter Bar & Capstone Integration ── */
 .projects-filter-bar {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  max-width: 1400px; margin: 0 auto 18px; padding: 0 4px;
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex-wrap: wrap;
+  width: 100%; max-width: 1200px; flex-shrink: 0; margin: 0 auto 20px; padding: 0 4px;
 }
 .projects-filter-btn {
   padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--border-color);
@@ -4920,3 +4920,24 @@ html:not(.phone-mode) .pm-more-btn, html:not(.phone-mode) .pm-full-btn, html:not
 .twin-site-jump strong { display: block; font-size: 12.5px; color: #FFFFFF; }
 .twin-site-jump span { display: block; font-size: 10.5px; color: #CBD5E1; margin-top: 2px; }
 .twin-site-jump .material-symbols-outlined { color: var(--ava-gold); font-size: 18px; }
+
+/* Top-left Twin Tools Dock (Build 3D Here + Twin Hub — zero overlap with centered view-toggle) */
+.twin-tools-dock {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  z-index: 52;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.twin-tools-dock button {
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.toast { pointer-events: auto; }
+@media (max-width: 900px) {
+  .twin-tools-dock { top: 52px; left: 10px; gap: 6px; }
+  .twin3d-panel { top: 96px; }
+}
