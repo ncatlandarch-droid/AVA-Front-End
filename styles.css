@@ -4925,18 +4925,24 @@ html:not(.phone-mode) .pm-more-btn, html:not(.phone-mode) .pm-full-btn, html:not
 .twin-tools-dock {
   position: absolute;
   top: 12px;
-  left: 16px;
+  left: 10px;
   z-index: 52;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   pointer-events: none;
 }
 .twin-tools-dock button {
   pointer-events: auto;
   white-space: nowrap;
+  padding: 6px 9px !important;
+  font-size: 11px !important;
 }
 .toast { pointer-events: auto; }
+@media (max-width: 1320px) {
+  .twin-tools-dock { top: 54px; left: 10px; }
+  .twin3d-panel { top: 98px; }
+}
 @media (max-width: 900px) {
   .twin-tools-dock { top: 52px; left: 10px; gap: 6px; }
   .twin3d-panel { top: 96px; }

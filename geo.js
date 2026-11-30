@@ -879,7 +879,7 @@ window.GEO = (() => {
   // Computes a camera overview that fits all project locations, regardless of geography
   function _cemComputeOverview() {
     const sites = typeof SITE_CONFIGS !== 'undefined'
-      ? Object.values(SITE_CONFIGS).filter(s => s.lat && s.lng && !s.excludeFromCampusOverview && !s.isEphemeral)
+      ? Object.values(SITE_CONFIGS).filter(s => s.lat && s.lng && !s.excludeFromCampusOverview && !s.isEphemeral && Math.hypot(s.lat - CAMPUS_CENTER.lat, s.lng - CAMPUS_CENTER.lng) < 0.05)
       : [];
     if (!sites.length) return { lng: CAMPUS_CENTER.lng, lat: CAMPUS_CENTER.lat, height: CAMPUS_ALT + 500, pitch: -50, latOffset: 0.018 };
 
