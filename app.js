@@ -229,88 +229,39 @@ function buildProjectsGallery() {
   if (!grid) return;
 
   const campusSites = Object.values(SITE_CONFIGS).filter(c => !c.isCapstone && !c.isEphemeral);
-  const capstoneEntries = [];
-  (window.CAPSTONE_CLASSES || []).forEach(cls => {
-    (cls.projects || []).forEach(p => capstoneEntries.push({ cls, p }));
-  });
-  // Sort capstones so projects with live site photos & AVA design appear first
-  capstoneEntries.sort((a, b) => ((b.p.photos && b.p.photos.length) ? 1 : 0) - ((a.p.photos && a.p.photos.length) ? 1 : 0));
-
-  const mode = window._projectsGalleryFilter || 'all';
   if (filterBar) {
-    const tabs = [
-      { id: 'all',      label: `All Projects (${campusSites.length + capstoneEntries.length})` },
-      { id: 'campus',   label: `Featured & Campus Sites (${campusSites.length})` },
-      { id: 'capstone', label: `Student Capstones · Class of 2027 (${capstoneEntries.length})` }
-    ];
-    filterBar.innerHTML = tabs.map(t => `<button type="button" role="tab" aria-selected="${mode === t.id}" class="projects-filter-btn${mode === t.id ? ' active' : ''}" onclick="setProjectsGalleryFilter('${t.id}')">${t.label}</button>`).join('');
+    filterBar.innerHTML = '';
+    filterBar.style.display = 'none';
   }
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const cards = [];
 
-  if (mode === 'all' || mode === 'campus') {
-    campusSites.forEach(c => {
-      cards.push(`
-        <div class="project-card" id="siteItem-${c.id}" onclick="openSiteCard('${c.id}')">
-          <div class="project-card-hero">
-            <img src="${c.baselineImage}" alt="${esc(c.name)}" loading="lazy">
-            <div class="project-card-overlay">
-              <div class="project-card-score">${c.baselineScore}<span>/200</span></div>
-            </div>
+  campusSites.forEach(c => {
+    cards.push(`
+      <div class="project-card" id="siteItem-${c.id}" onclick="openSiteCard('${c.id}')">
+        <div class="project-card-hero">
+          <img src="${c.baselineImage}" alt="${esc(c.name)}" loading="lazy">
+          <div class="project-card-overlay">
+            <div class="project-card-score">${c.baselineScore}<span>/200</span></div>
           </div>
-          <div class="project-card-content">
-            <h3 class="project-card-title">${esc(c.name)}</h3>
-            <div class="project-card-subtitle">${esc(c.college)}</div>
-            <p class="project-card-desc">${esc(c.history?.summary?.substring(0, 120) || c.popupDesc)}…</p>
-            <div class="project-card-meta">
-              ${(c.popupStats || []).map(s => `<div class="project-card-stat"><strong>${esc(s.value)}</strong><span>${esc(s.label)}</span></div>`).join('')}
-            </div>
-            <div class="project-card-team">
-              ${(c.team || []).map(t => `<div class="project-card-avatar" title="${esc(t.name)} — ${esc(t.role)}">${esc(t.name.charAt(0))}</div>`).join('')}
-            </div>
-            <button type="button" class="project-card-btn" onclick="event.stopPropagation(); openDesignSheet('${c.id}'); switchView('map');">
-              <span class="material-symbols-outlined" aria-hidden="true">brush</span> Start Design with AVA
-            </button>
+        </div>
+        <div class="project-card-content">
+          <h3 class="project-card-title">${esc(c.name)}</h3>
+          <div class="project-card-subtitle">${esc(c.college)}</div>
+          <p class="project-card-desc">${esc(c.history?.summary?.substring(0, 120) || c.popupDesc)}…</p>
+          <div class="project-card-meta">
+            ${(c.popupStats || []).map(s => `<div class="project-card-stat"><strong>${esc(s.value)}</strong><span>${esc(s.label)}</span></div>`).join('')}
           </div>
-        </div>`);
-    });
-  }
-
-  if (mode === 'all' || mode === 'capstone') {
-    capstoneEntries.forEach(({ cls, p }) => {
-      const hero = (p.photos && p.photos.length) ? `images/capstone/${cls.id}/${p.id}/${p.photos[0]}` : null;
-      const primary = (p.goals || []).find(g => g[0] === 'Primary');
-      const actionBtn = p.siteId
-        ? `<div class="capstone-card-actions">
-             <button type="button" class="project-card-btn" onclick="event.stopPropagation(); openDesignSheet('${esc(p.siteId)}'); switchView('map');">
-               <span class="material-symbols-outlined" aria-hidden="true">brush</span> Design with AVA
-             </button>
-             <button type="button" class="project-card-btn-ghost" onclick="event.stopPropagation(); CAPSTONE.openDirect('${esc(cls.id)}','${esc(p.id)}')">Brief</button>
-           </div>`
-        : `<button type="button" class="project-card-btn capstone-brief-btn" onclick="event.stopPropagation(); CAPSTONE.openDirect('${esc(cls.id)}','${esc(p.id)}')">
-             <span class="material-symbols-outlined" aria-hidden="true">school</span> View Capstone Brief
-           </button>`;
-      cards.push(`
-        <div class="project-card capstone-card" id="capstoneItem-${esc(p.id)}" onclick="CAPSTONE.openDirect('${esc(cls.id)}','${esc(p.id)}')">
-          <div class="project-card-hero">
-            ${hero ? `<img src="${esc(hero)}" alt="${esc(p.title)} — ${esc(p.site)}" loading="lazy">`
-                   : `<div class="capstone-photo-empty"><span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>Site photo coming</div>`}
-            <span class="capstone-badge-pill">${esc(cls.label)} · Capstone</span>
-            <div class="project-card-overlay">
-              <span class="capstone-place">${esc(p.place)}</span>
-            </div>
+          <div class="project-card-team">
+            ${(c.team || []).map(t => `<div class="project-card-avatar" title="${esc(t.name)} — ${esc(t.role)}">${esc(t.name.charAt(0))}</div>`).join('')}
           </div>
-          <div class="project-card-content">
-            <h3 class="project-card-title">${esc(p.title)}</h3>
-            <div class="project-card-subtitle">${esc(p.student)} · ${esc(p.subtitle)}</div>
-            <p class="project-card-desc">${esc(p.summary)}</p>
-            ${primary ? `<div class="capstone-card-goal-row"><span class="capstone-goal primary">${esc(primary[1])}</span></div>` : ''}
-            ${actionBtn}
-          </div>
-        </div>`);
-    });
-  }
+          <button type="button" class="project-card-btn" onclick="event.stopPropagation(); openDesignSheet('${c.id}'); switchView('map');">
+            <span class="material-symbols-outlined" aria-hidden="true">brush</span> Start Design with AVA
+          </button>
+        </div>
+      </div>`);
+  });
 
   grid.innerHTML = cards.join('');
 }

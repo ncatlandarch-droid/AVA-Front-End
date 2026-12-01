@@ -78,21 +78,6 @@ window.TWIN_LAYERS = (() => {
       history: [32.8, 33.1, 33.5, 33.9, 34.0, 34.4, 34.1, 34.2]
     },
     {
-      id: 'iot-mc-02',
-      name: 'Muddy Creek Riparian Station',
-      siteId: 'elijah-muddy-creek',
-      protocol: 'LoRaWAN / MQTT',
-      lat: 36.079744,
-      lng: -79.773981,
-      elevM: 237,
-      metrics: [
-        { key: 'streamStage',  label: 'Stream Stage',  unit: 'ft', value: 1.42, min: 0.4, max: 6.5, step: 0.04 },
-        { key: 'runoffFlow',   label: 'Runoff Flow',   unit: 'CFS', value: 4.8, min: 0.8, max: 28.0, step: 0.15 },
-        { key: 'turbidity',    label: 'Turbidity',     unit: 'NTU', value: 14.6, min: 3, max: 65, step: 0.5 }
-      ],
-      history: [1.36, 1.38, 1.40, 1.44, 1.43, 1.41, 1.42, 1.42]
-    },
-    {
       id: 'iot-hb-03',
       name: 'Holland Bowl Stormwater Node',
       siteId: 'holland-bowl',

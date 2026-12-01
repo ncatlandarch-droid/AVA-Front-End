@@ -430,65 +430,6 @@ const SITE_CONFIGS = {
       { name: 'AVA AI', role: 'Designer' }
     ]
   },
-  'elijah-muddy-creek': {
-    id: 'elijah-muddy-creek', isCapstone: true, capstoneClass: 'Class of 2027',
-    name: 'Muddy Creek Corridor (Elijah — Capstone)', shortName: 'Muddy Creek',
-    college: 'LDAR 440 Senior Capstone · Class of 2027',
-    slogan: 'Urban Stream Restoration & Campus Green Stormwater Corridor',
-    baselineImage: 'images/capstone/class-of-2027/elijah/muddy-creek-hero.jpg',
-    metrics: { totalArea: 43560, totalAreaAcres: 1.0, existingHardscapeSF: 4500, existingSoftscapeSF: 39060, elevationDrop: 12, soilType: 'Urban Alluvial Clay Loam (Eroded Stream Banks)' },
-    baselineScore: 76,
-    history: {
-      title: 'The Neglect of an Urban Waterway — Muddy Creek',
-      summary: 'A senior capstone study of the eroding, flood-prone Muddy Creek corridor on NC A&T campus — restoring floodplain benches, native riparian buffers, and student-accessible trails between campus parking and student housing.'
-    },
-    projectGoals: {
-      focus: 'urban-stream-restoration-lid',
-      avoid: ['channelized concrete walls', 'ornamental non-native turf', 'blocking floodplain conveyance'],
-      prioritize: ['regraded floodplain bench', 'native Piedmont riparian buffer', 'bioretention & bioswales', 'campus boardwalk & overlook access', 'bank stabilization'],
-      character: 'Restored Piedmont urban stream corridor — naturalized rock riffles, lush native riparian sedges and shrubs, timber overlooks, and visible green stormwater performance.'
-    },
-    suggestedPrompts: [
-      {
-        label: 'Restored Riparian Buffer & Floodplain Bench',
-        title: 'Stabilize eroding stream banks with terraced floodplain benches and native Piedmont wetland plantings',
-        prompt: 'Restore Muddy Creek by regrading both steep eroding banks into gentle terraced floodplain benches planted with dense native Piedmont riparian buffers — River Birch, Sycamore, Silky Dogwood, Soft Rush, Carex sedges, Switchgrass, and Swamp Milkweed. Add natural stone cross-vane rock riffles in the stream channel to slow peak flow and stop bank erosion, keeping the existing mature trees and brick campus apartments intact.'
-      },
-      {
-        label: 'Campus Creek Trail, Boardwalk & Bioswales',
-        title: 'Connect student housing and campus parking with an elevated timber boardwalk, overlook seating, and parking-edge bioswales',
-        prompt: 'Transform the Muddy Creek corridor into an active campus greenway: add a vegetated bioswale along the left parking lot fence to filter stormwater runoff before it reaches the creek, an elevated FSC timber boardwalk and accessible overlook deck with seating along the right bank near student housing, solar LED path lighting, and interpretive living-lab signage explaining peak-flow reduction and stream ecology.'
-      }
-    ],
-    sections: [
-      { id: 1, name: 'Site Context', maxPts: 14, assumed: true, assumedPts: 14, keywords: [] },
-      { id: 2, name: 'Pre-Design', maxPts: 4, assumed: true, assumedPts: 4, keywords: [] },
-      { id: 3, name: 'Water', maxPts: 36, assumed: true, assumedPts: 12, keywords: ['bioswale','rain garden','stormwater','retention','infiltration','runoff','permeable','floodplain','riffle','riparian','stream','wetland','bioretention','peak flow','erosion','bank stabilization','drainage','swale','cistern'] },
-      { id: 4, name: 'Soil + Vegetation', maxPts: 40, assumed: true, assumedPts: 14, keywords: ['native','riparian','buffer','tree','canopy','sycamore','river birch','dogwood','sedge','carex','juncus','rush','switchgrass','milkweed','shrub','pollinator','meadow','soil','compost','mulch','habitat','biodiversity','wildflower','fern'] },
-      { id: 5, name: 'Materials', maxPts: 28, assumed: true, assumedPts: 4, keywords: ['timber','boardwalk','fsc','stone','local stone','rock','boulder','reclaimed','brick','recycled','steel','permeable paver','decomposed granite','gravel','gabion','natural stone'] },
-      { id: 6, name: 'Human Health', maxPts: 30, assumed: true, assumedPts: 6, keywords: ['boardwalk','trail','path','overlook','deck','seating','bench','ada','accessible','shade','lighting','solar led','walkway','campus','gathering','wellness','safe','bridge'] },
-      { id: 7, name: 'Construction', maxPts: 8, assumed: true, assumedPts: 8, keywords: [] },
-      { id: 8, name: 'Operations', maxPts: 18, assumed: true, assumedPts: 14, keywords: [] },
-      { id: 9, name: 'Education', maxPts: 14, assumed: true, assumedPts: 0, keywords: ['interpretive','signage','living lab','outdoor classroom','qr code','educational','wayfinding','ecology','demonstration','monitoring','sign'] },
-      { id: 10, name: 'Innovation', maxPts: 8, assumed: true, assumedPts: 0, keywords: ['iot','sensor','stream gauge','water quality sensor','digital twin','smart','solar','monitoring','phytoremediation','bioengineering'] }
-    ],
-    tierThresholds: { certified: 70, silver: 85, gold: 100, platinum: 135 },
-    downloadPrefix: 'AVA-MuddyCreek-Capstone',
-    lat: 36.0797444, lng: -79.7739806, elevation: 235,
-    pinColor: [46, 139, 87], tagClass: 'active', tagLabel: 'Muddy Creek (Capstone)',
-    popupDesc: 'Class of 2027 Senior Capstone (Elijah) — Muddy Creek urban stream restoration & LID corridor on NC A&T campus',
-    popupStats: [
-      { value: '~7 ac', label: 'Corridor' },
-      { value: 'Phase 0', label: 'Capstone' },
-      { value: 'Muddy Creek', label: 'Waterway' },
-      { value: '76/200', label: 'Baseline' }
-    ],
-    siteContext: 'Muddy Creek northern corridor on NC A&T State University campus in Greensboro, NC — an incised, eroding urban stream channel sitting directly between the fenced Laurel Street campus parking lot on the left embankment and brick student residential apartments on the right bank, with an exposed utility pipe crossing the channel and two mature vine-draped sycamore/hardwood trees framing the corridor. Preserve the exact camera angle, surrounding brick student apartments on the right, fenced parking lot edge on the left, and mature tree trunks while transforming the degraded eroding stream channel and banks into a lush, stabilized Piedmont riparian restoration corridor with regraded floodplain benches, natural stone riffles, native wetland sedges/shrubs, bioswales, and accessible campus boardwalk/overlook paths.',
-    team: [
-      { name: 'Elijah', role: 'Class of 2027 Capstone' },
-      { name: 'AVA AI', role: 'Stream Restoration Co-Pilot' }
-    ]
-  },
   'rethinking-the-leaf': {
     id: 'rethinking-the-leaf',
     excludeFromCampusOverview: true,

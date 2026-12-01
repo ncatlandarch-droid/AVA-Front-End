@@ -65,9 +65,9 @@ assert.strictEqual(TWIN_LAYERS.removeCustomScan('ic-pix4d-may2026'), false, 'Bui
 console.log(`  [PASS] Test 2: Multi-Scan 3D Tiles Registry (Cesium ion + open HTTPS tileset.json + custom CRUD) verified`);
 
 // Test 3: Live IoT Stations, Sparkline SVG & MQTT Endpoint Validation
-assert.strictEqual(TWIN_LAYERS.stations.length, 4, 'Expected 4 IoT stations (IC, Muddy Creek, Holland Bowl, RTTL)');
+assert.strictEqual(TWIN_LAYERS.stations.length, 3, 'Expected 3 IoT stations (IC, Holland Bowl, RTTL)');
 assert(TWIN_LAYERS.stations.some(s => s.siteId === 'rethinking-the-leaf'), 'Missing RTTL IoT station');
-assert(TWIN_LAYERS.stations.some(s => s.siteId === 'elijah-muddy-creek'), 'Missing Muddy Creek IoT station');
+assert(!TWIN_LAYERS.stations.some(s => s.siteId === 'elijah-muddy-creek'), 'Removed capstone IoT station must not be present');
 const svg = TWIN_LAYERS.buildSparklineSVG([1.2, 1.4, 1.3, 1.5]);
 assert(svg.includes('<svg') && svg.includes('<polyline'), 'Invalid sparkline SVG');
 assert.strictEqual(TWIN_LAYERS.setIotEndpoint('https://iot.thinkava.app/telemetry.json'), true);
