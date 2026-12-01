@@ -47,8 +47,12 @@ const pUrl = TWIN_LAYERS.parseTilesetSource('https://example.com/tileset.json');
 assert(pUrl && pUrl.kind === 'url' && pUrl.url === 'https://example.com/tileset.json', 'Expected https tileset URL parse');
 assert.strictEqual(TWIN_LAYERS.parseTilesetSource('not-a-valid-source'), null);
 
-assert.strictEqual(TWIN_LAYERS.setScanSource('ncat-m4e-mar2026', '5123456'), true);
-assert.strictEqual(TWIN_LAYERS.scans.find(s => s.id === 'ncat-m4e-mar2026').source, '5123456');
+const ncatScan = TWIN_LAYERS.scans.find(s => s.id === 'ncat-m4e-mar2026');
+assert(ncatScan && ncatScan.source.endsWith('tileset.json') && fs.existsSync(ncatScan.source), `Missing live NC A&T 3D Tiles file: ${ncatScan?.source}`);
+const pRel = TWIN_LAYERS.parseTilesetSource(ncatScan.source);
+assert(pRel && pRel.kind === 'url', 'Relative data/ tileset URL must parse as url');
+assert.strictEqual(TWIN_LAYERS.setScanSource('rttl-m4e-apr2026', '5123456'), true);
+assert.strictEqual(TWIN_LAYERS.scans.find(s => s.id === 'rttl-m4e-apr2026').source, '5123456');
 
 const custom = TWIN_LAYERS.addCustomScan({
   name: 'Muddy Creek Emlid Test',

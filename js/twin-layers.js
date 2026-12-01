@@ -39,10 +39,10 @@ window.TWIN_LAYERS = (() => {
       name: 'NC A&T Central Campus (22.5 ac)',
       location: 'Carver / Sockwell / Quad · Greensboro, NC',
       date: '2026-03-11',
-      captureInfo: '694 DJI M4E RTK Photos · Drone2Map Slot',
-      source: '', // Paste Cesium ion ID or https://.../tileset.json once Drone2Map finishes
-      lat: 36.07484,
-      lng: -79.77459,
+      captureInfo: '694 DJI M4E RTK · ArcGIS Reality Pro 3D Tiles 1.1 (Live)',
+      source: 'data/3dtiles/ncat-campus-20260311/tileset.json',
+      lat: 36.074836,
+      lng: -79.774617,
       heightOffsetM: 0,
       builtIn: true
     },
@@ -138,7 +138,13 @@ window.TWIN_LAYERS = (() => {
           // Ensure built-in default slots exist while preserving user sources & custom scans
           const byId = new Map(saved.map(s => [s.id, s]));
           DEFAULT_SCANS.forEach(def => {
-            if (!byId.has(def.id)) byId.set(def.id, { ...def });
+            if (!byId.has(def.id)) {
+              byId.set(def.id, { ...def });
+            } else if (def.source && !byId.get(def.id).source) {
+              const cur = byId.get(def.id);
+              cur.source = def.source;
+              cur.captureInfo = def.captureInfo;
+            }
           });
           return Array.from(byId.values());
         }
@@ -180,7 +186,7 @@ window.TWIN_LAYERS = (() => {
     if (/^\d{4,12}$/.test(trimmed)) {
       return { kind: 'ion', assetId: parseInt(trimmed, 10) };
     }
-    if (/^https?:\/\/.+/i.test(trimmed)) {
+    if (/^(https?:\/\/|data\/|\.\/)/i.test(trimmed)) {
       return { kind: 'url', url: trimmed };
     }
     return null;

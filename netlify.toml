@@ -29,3 +29,9 @@
 
 [functions."gemini-tts-proxy"]
   timeout = 26
+
+[[headers]]
+  for = "/data/3dtiles/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Cache-Control = "public, max-age=86400"
