@@ -18,44 +18,52 @@ window.TWIN_LAYERS = (() => {
   let _selectedStationId = null;
   let _iotEntities = [];
   let _loadedTilesets = new Map(); // scanId -> { tileset, baseCenter }
-  let _hideGoogleWhenScanActive = true;
+  let _blendMode = 'cutin'; // 'cutin' (Seamless 3D Cut-In via ClippingPolygonCollection) | 'solo' (Hide Google 3D)
 
   // Default reality scan registry (persisted & user-extensible via localStorage)
   const DEFAULT_SCANS = [
     {
-      id: 'ic-pix4d-may2026',
-      name: 'Inspiration Courtyard (Pix4D)',
-      location: 'NC A&T Campus · Greensboro, NC',
-      date: '2026-05-30',
-      captureInfo: 'Pix4D Textured Mesh (Live)',
-      source: '5075914', // Cesium ion Asset ID
-      lat: 36.07495,
-      lng: -79.77455,
-      heightOffsetM: 0,
-      builtIn: true
-    },
-    {
       id: 'ncat-m4e-mar2026',
-      name: 'NC A&T Central Campus (22.5 ac)',
-      location: 'Carver / Sockwell / Quad · Greensboro, NC',
+      siteId: 'holland-bowl',
+      name: 'Holland Bowl & Central Quad (22.5 ac)',
+      location: 'Holland Bowl / Carver / Sockwell · NC A&T',
       date: '2026-03-11',
-      captureInfo: '694 DJI M4E RTK · ArcGIS Reality Pro 3D Tiles 1.1 (Live)',
+      captureInfo: '694 DJI M4E RTK · Seamless 3D Cut-In (Live)',
       source: 'data/3dtiles/ncat-campus-20260311/tileset.json',
       lat: 36.074836,
       lng: -79.774617,
       heightOffsetM: 0,
+      autoLoad: true,
+      clipBounds: { s: 36.073881, n: 36.075791, w: -79.775840, e: -79.773394 },
+      builtIn: true
+    },
+    {
+      id: 'ic-pix4d-may2026',
+      siteId: 'inspiration-courtyard',
+      name: 'Inspiration Courtyard (Pix4D)',
+      location: 'NC A&T Campus · Greensboro, NC',
+      date: '2026-05-30',
+      captureInfo: 'Pix4D Textured Mesh (Live)',
+      source: '5075914',
+      lat: 36.07495,
+      lng: -79.77455,
+      heightOffsetM: 0,
+      autoLoad: false,
+      clipBounds: { s: 36.07465, n: 36.07532, w: -79.77500, e: -79.77415 },
       builtIn: true
     },
     {
       id: 'rttl-m4e-apr2026',
+      siteId: 'rethinking-the-leaf',
       name: 'ReThinking The Leaf Farm (66 ac)',
       location: '240 Halifax Rd · Lawrenceville, VA',
       date: '2026-04-05',
-      captureInfo: '3,023 DJI M4E RTK Photos · Drone2Map Slot',
-      source: '', // Paste Cesium ion ID or https://.../tileset.json once Drone2Map finishes
+      captureInfo: '3,023 DJI M4E RTK Photos · Building in Reality Pro',
+      source: '',
       lat: 36.661694,
       lng: -77.760971,
       heightOffsetM: 0,
+      autoLoad: false,
       builtIn: true
     }
   ];
@@ -125,10 +133,17 @@ window.TWIN_LAYERS = (() => {
           DEFAULT_SCANS.forEach(def => {
             if (!byId.has(def.id)) {
               byId.set(def.id, { ...def });
-            } else if (def.source && !byId.get(def.id).source) {
+            } else {
               const cur = byId.get(def.id);
-              cur.source = def.source;
-              cur.captureInfo = def.captureInfo;
+              cur.name = def.name;
+              cur.location = def.location;
+              cur.siteId = def.siteId;
+              cur.autoLoad = def.autoLoad;
+              if (def.clipBounds) cur.clipBounds = def.clipBounds;
+              if (def.source && !cur.source) {
+                cur.source = def.source;
+                cur.captureInfo = def.captureInfo;
+              }
             }
           });
           return Array.from(byId.values());
@@ -259,17 +274,107 @@ window.TWIN_LAYERS = (() => {
     if (lbl) lbl.textContent = `${scan.heightOffsetM > 0 ? '+' : ''}${scan.heightOffsetM} m`;
   }
 
-  function _syncGoogleTilesVisibility() {
-    if (typeof GEO !== 'undefined' && typeof GEO.setGoogle3DVisible === 'function') {
-      const anyActive = _loadedTilesets.size > 0;
-      GEO.setGoogle3DVisible(!(anyActive && _hideGoogleWhenScanActive));
+  function _getGoogleTileset() {
+    return (typeof GEO !== 'undefined' && typeof GEO.getGoogleTileset === 'function') ? GEO.getGoogleTileset() : null;
+  }
+
+  function _computeClipBounds(scan, tileset) {
+    if (scan?.clipBounds) return scan.clipBounds;
+    if (tileset?.boundingSphere && typeof Cesium !== 'undefined') {
+      try {
+        const c = Cesium.Cartographic.fromCartesian(tileset.boundingSphere.center);
+        const lat = Cesium.Math.toDegrees(c.latitude);
+        const lng = Cesium.Math.toDegrees(c.longitude);
+        const rM = Math.max(20, (tileset.boundingSphere.radius || 80) * 0.62);
+        const dLat = rM / 111320;
+        const dLng = rM / (111320 * Math.cos(lat * Math.PI / 180));
+        return { s: lat - dLat, n: lat + dLat, w: lng - dLng, e: lng + dLng };
+      } catch (_) {}
     }
+    return null;
+  }
+
+  function _makeClipPoly(b) {
+    if (!b || typeof Cesium === 'undefined' || typeof Cesium.ClippingPolygon !== 'function') return null;
+    return new Cesium.ClippingPolygon({
+      positions: Cesium.Cartesian3.fromDegreesArray([b.w, b.s, b.e, b.s, b.e, b.n, b.w, b.n])
+    });
+  }
+
+  function _syncGoogleTilesVisibility() {
+    const gTileset = _getGoogleTileset();
+    const viewer = _getViewer();
+    const anyActive = _loadedTilesets.size > 0;
+    const canClip = typeof Cesium !== 'undefined' && typeof Cesium.ClippingPolygonCollection === 'function' && typeof Cesium.ClippingPolygon === 'function';
+
+    if (_blendMode === 'cutin' && canClip) {
+      // Keep Google Photorealistic 3D Tiles ON everywhere around the world,
+      // and surgically cut out clean polygon holes ONLY inside active drone scans!
+      if (typeof GEO !== 'undefined' && typeof GEO.setGoogle3DVisible === 'function') {
+        GEO.setGoogle3DVisible(true);
+      }
+      const holePolys = [];
+      _loadedTilesets.forEach((entry, scanId) => {
+        const scan = _scans.find(s => s.id === scanId);
+        const bounds = _computeClipBounds(scan, entry.tileset);
+        const ownPoly = _makeClipPoly(bounds);
+        if (ownPoly) {
+          holePolys.push(ownPoly);
+          // Trim ragged outer photogrammetry skirt right along the exact same seam!
+          entry.tileset.clippingPolygons = new Cesium.ClippingPolygonCollection({
+            polygons: [_makeClipPoly(bounds)],
+            inverse: true,
+            edgeWidth: 0
+          });
+        }
+      });
+      if (gTileset) {
+        gTileset.clippingPolygons = holePolys.length
+          ? new Cesium.ClippingPolygonCollection({ polygons: holePolys, inverse: false, edgeWidth: 0 })
+          : undefined;
+      }
+    } else {
+      // Solo Scan mode: remove clip polygons and hide Google 3D while inspecting a raw scan alone
+      _loadedTilesets.forEach(entry => {
+        if (entry?.tileset) entry.tileset.clippingPolygons = undefined;
+      });
+      if (gTileset) gTileset.clippingPolygons = undefined;
+      if (typeof GEO !== 'undefined' && typeof GEO.setGoogle3DVisible === 'function') {
+        GEO.setGoogle3DVisible(!anyActive);
+      }
+    }
+    if (viewer) viewer.scene.requestRender();
+  }
+
+  function setBlendMode(mode) {
+    _blendMode = (mode === 'solo') ? 'solo' : 'cutin';
+    _syncGoogleTilesVisibility();
+    _updatePanelUI();
+    _toast(_blendMode === 'cutin' ? 'Seamless 3D Cut-In active (Google 3D kept around scan)' : 'Solo Scan mode (surrounding Google 3D hidden)', 'info');
   }
 
   function toggleHideGoogleBase(flag) {
-    _hideGoogleWhenScanActive = !!flag;
-    _syncGoogleTilesVisibility();
-    _updatePanelUI();
+    setBlendMode(flag ? 'solo' : 'cutin');
+  }
+
+  async function onViewerReady() {
+    // Seamlessly auto-load default campus cut-in scans in the background without jarring camera jumps
+    for (const scan of _scans) {
+      if (scan.autoLoad && parseTilesetSource(scan.source)) {
+        try {
+          await loadScan(scan.id, { silent: true, flyTo: false });
+        } catch (err) {
+          console.warn('[TWIN_LAYERS] Auto-load scan skipped:', scan.id, err.message);
+        }
+      }
+    }
+  }
+
+  function toggleScanForSite(siteId) {
+    const match = _scans.find(s => s.siteId === siteId);
+    if (!match) return false;
+    toggleScan(match.id);
+    return _loadedTilesets.has(match.id);
   }
 
   async function toggleScan(scanId) {
@@ -277,48 +382,57 @@ window.TWIN_LAYERS = (() => {
       unloadScan(scanId);
       return false;
     }
-    return await loadScan(scanId);
+    return await loadScan(scanId, { silent: false, flyTo: true, autoClose: true });
   }
 
-  async function loadScan(scanId) {
+  async function loadScan(scanId, opts = {}) {
+    const { silent = false, flyTo = true, autoClose = false } = opts;
     const scan = _scans.find(s => s.id === scanId);
     if (!scan) return false;
     const parsed = parseTilesetSource(scan.source);
     if (!parsed) {
-      _toast(`Attach a Cesium ion Asset ID or 3D Tiles URL for "${scan.name}" first`, 'warn');
+      if (!silent) _toast(`Attach a Cesium ion Asset ID or 3D Tiles URL for "${scan.name}" first`, 'warn');
       return false;
     }
     const viewer = _getViewer();
     if (!viewer || typeof Cesium === 'undefined') {
-      _toast('Switch to 3D Cesium view to stream 3D Tiles scans', 'warn');
+      if (!silent) _toast('Switch to 3D Cesium view to stream 3D Tiles scans', 'warn');
       return false;
     }
-    if (_loadedTilesets.has(scanId)) return true;
+    if (_loadedTilesets.has(scanId)) {
+      if (flyTo) flyToScan(scanId);
+      return true;
+    }
 
     try {
-      _toast(`Streaming 3D Tiles: ${scan.name}...`, 'info');
+      if (!silent) _toast(`Streaming 3D Tiles: ${scan.name}...`, 'info');
       const resource = parsed.kind === 'ion'
         ? await Cesium.IonResource.fromAssetId(parsed.assetId)
         : parsed.url;
       const tileset = await Cesium.Cesium3DTileset.fromUrl(resource, {
-        maximumScreenSpaceError: 6
+        maximumScreenSpaceError: 5
       });
       viewer.scene.primitives.add(tileset);
       _loadedTilesets.set(scanId, { tileset });
       if (scan.heightOffsetM) _applyHeightOffset(tileset, scan.heightOffsetM);
       _syncGoogleTilesVisibility();
-      try {
-        await viewer.flyTo(tileset, { duration: 1.8 });
-      } catch (_) {
-        flyToCoords(scan.lat, scan.lng, 220);
+      if (flyTo) {
+        try {
+          await viewer.flyTo(tileset, { duration: 1.8 });
+        } catch (_) {
+          flyToCoords(scan.lat, scan.lng, 220);
+        }
       }
       viewer.scene.requestRender();
       _updatePanelUI();
-      _toast(`Loaded 3D Reality Scan: ${scan.name}`, 'success');
+      if (!silent) {
+        _toast(`Seamless 3D Cut-In Active: ${scan.name}`, 'success');
+        if (autoClose) setTimeout(() => closePanel(), 350);
+      }
       return true;
     } catch (err) {
       console.error('[TWIN_LAYERS] Failed to load 3D Tiles:', err);
-      _toast(`Could not load "${scan.name}": ${err.message}`, 'error');
+      if (!silent) _toast(`Could not load "${scan.name}": ${err.message}`, 'error');
       return false;
     }
   }
@@ -632,7 +746,7 @@ window.TWIN_LAYERS = (() => {
             ${isLoaded ? `
               <div class="twin-height-row">
                 <label for="twinSlider_${_esc(s.id)}">Vertical Terrain Snap</label>
-                <input id="twinSlider_${_esc(s.id)}" type="range" min="-30" max="30" step="1" value="${s.heightOffsetM || 0}" oninput="TWIN_LAYERS.setScanHeightOffset('${_esc(s.id)}', this.value)">
+                <input id="twinSlider_${_esc(s.id)}" type="range" min="-30" max="30" step="0.5" value="${s.heightOffsetM || 0}" oninput="TWIN_LAYERS.setScanHeightOffset('${_esc(s.id)}', this.value)">
                 <span id="twinScanH_${_esc(s.id)}">${s.heightOffsetM > 0 ? '+' : ''}${s.heightOffsetM || 0} m</span>
               </div>` : ''}
           ` : `
@@ -645,10 +759,10 @@ window.TWIN_LAYERS = (() => {
     }).join('');
 
     return `
-      <label class="twin-check-row">
-        <input type="checkbox" ${_hideGoogleWhenScanActive ? 'checked' : ''} onchange="TWIN_LAYERS.toggleHideGoogleBase(this.checked)">
-        <span>Auto-hide Google 3D mesh while custom Drone2Map/Pix4D scan is active</span>
-      </label>
+      <div class="twin-blend-bar" role="group" aria-label="3D Scan Blend Mode">
+        <button type="button" class="twin3d-scale-btn ${_blendMode === 'cutin' ? 'active' : ''}" onclick="TWIN_LAYERS.setBlendMode('cutin')">Seamless 3D Cut-In</button>
+        <button type="button" class="twin3d-scale-btn ${_blendMode === 'solo' ? 'active' : ''}" onclick="TWIN_LAYERS.setBlendMode('solo')">Solo Scan Only</button>
+      </div>
       <div class="twin-hub-list">${cards}</div>
       <details class="twin-add-details">
         <summary>+ Register Custom Drone2Map / Emlid 3D Tiles Scan</summary>
@@ -769,12 +883,13 @@ window.TWIN_LAYERS = (() => {
     togglePanel, openPanel, closePanel, setTab,
     parseTilesetSource, setScanSource, addCustomScan, removeCustomScan,
     loadScan, unloadScan, toggleScan, flyToScan, setScanHeightOffset,
-    toggleHideGoogleBase, submitScanSlot, submitCustomScanForm,
+    setBlendMode, toggleHideGoogleBase, onViewerReady, toggleScanForSite, submitScanSlot, submitCustomScanForm,
     toggleIotLayer, setIotEndpoint, submitIotEndpointForm,
     inspectIotEntity, flyToStation, buildSparklineSVG,
     get scans() { return _scans; },
     get stations() { return IOT_STATIONS; },
-    get iotVisible() { return _iotVisible; }
+    get iotVisible() { return _iotVisible; },
+    get blendMode() { return _blendMode; }
   };
 })();
 

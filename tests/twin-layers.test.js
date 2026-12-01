@@ -48,7 +48,9 @@ assert(pUrl && pUrl.kind === 'url' && pUrl.url === 'https://example.com/tileset.
 assert.strictEqual(TWIN_LAYERS.parseTilesetSource('not-a-valid-source'), null);
 
 const ncatScan = TWIN_LAYERS.scans.find(s => s.id === 'ncat-m4e-mar2026');
-assert(ncatScan && ncatScan.source.endsWith('tileset.json') && fs.existsSync(ncatScan.source), `Missing live NC A&T 3D Tiles file: ${ncatScan?.source}`);
+assert(ncatScan && ncatScan.name.includes('Holland Bowl') && ncatScan.autoLoad === true && ncatScan.clipBounds, 'Expected Holland Bowl autoLoad scan with clipBounds');
+assert(ncatScan.source.endsWith('tileset.json') && fs.existsSync(ncatScan.source), `Missing live Holland Bowl 3D Tiles file: ${ncatScan?.source}`);
+assert.strictEqual(TWIN_LAYERS.blendMode, 'cutin', 'Default blendMode must be Seamless 3D Cut-In');
 const pRel = TWIN_LAYERS.parseTilesetSource(ncatScan.source);
 assert(pRel && pRel.kind === 'url', 'Relative data/ tileset URL must parse as url');
 assert.strictEqual(TWIN_LAYERS.setScanSource('rttl-m4e-apr2026', '5123456'), true);

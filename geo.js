@@ -266,7 +266,7 @@ window.GEO = (() => {
   function _loadCesium(mapsKey, cesiumToken) {
     if (window.Cesium) { _cemOnLoaded(mapsKey, cesiumToken); return; }
 
-    const CESIUM_VER = '1.115';
+    const CESIUM_VER = '1.125';
     if (!document.getElementById('cesium-css')) {
       const link  = document.createElement('link');
       link.id     = 'cesium-css';
@@ -397,6 +397,9 @@ window.GEO = (() => {
       _cemAddHUD();
 
       if (window.GEO_LAYERS) GEO_LAYERS.init(_cemViewer, mapsKey);
+      if (window.TWIN_LAYERS && typeof window.TWIN_LAYERS.onViewerReady === 'function') {
+        window.TWIN_LAYERS.onViewerReady(_cemViewer, _cemGoogleTileset);
+      }
     } catch (err) {
       console.error('[AVA GEO] Cesium viewer init failed — falling back to Leaflet:', err);
       _mode = 'leaflet';
@@ -819,6 +822,9 @@ window.GEO = (() => {
 
   function toggleDroneScan(siteId) {
     if (!_cemViewer) return false;
+    if (window.TWIN_LAYERS && typeof window.TWIN_LAYERS.toggleScanForSite === 'function') {
+      return window.TWIN_LAYERS.toggleScanForSite(siteId);
+    }
     if (_droneLayers.visible && _droneLayers.siteId === siteId) {
       // Toggle off
       if (_droneLayers.pointCloud) _droneLayers.pointCloud.show = false;
@@ -859,8 +865,8 @@ window.GEO = (() => {
       duration: 2.2
     });
     setTimeout(() => _cemShowPopup(siteId), 2200);
-    // Auto-load drone layers if available for this site
-    if (PIX4D_ASSETS[siteId]) {
+    // Seamless scan auto-load is managed by TWIN_LAYERS (keeps surrounding 3D intact)
+    if (PIX4D_ASSETS[siteId] && !(window.TWIN_LAYERS && typeof window.TWIN_LAYERS.onViewerReady === 'function')) {
       setTimeout(() => _cemLoadDroneLayers(siteId), 2500);
     }
   }
@@ -1405,6 +1411,7 @@ window.GEO = (() => {
     init, focusSite, resetView, isReady, searchNearby, refreshMarkers, switchMode, toggleDroneScan,
     hidePopup: _cemHidePopup,
     getViewer: () => _cemViewer,
+    getGoogleTileset: () => _cemGoogleTileset,
     setGoogle3DVisible: (visible) => {
       if (_cemGoogleTileset) {
         _cemGoogleTileset.show = !!visible;

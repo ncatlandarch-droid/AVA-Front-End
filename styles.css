@@ -4971,3 +4971,4 @@ html:not(.phone-mode) .pm-more-btn, html:not(.phone-mode) .pm-full-btn, html:not
   border-color: var(--ava-gold);
   color: #FDE68A;
 }
+.twin-blend-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
