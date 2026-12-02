@@ -58,12 +58,13 @@ window.TWIN_LAYERS = (() => {
       name: 'ReThinking The Leaf Farm (66 ac)',
       location: '240 Halifax Rd · Lawrenceville, VA',
       date: '2026-04-05',
-      captureInfo: '3,023 DJI M4E RTK Photos · Building in Reality Pro',
-      source: '',
-      lat: 36.661694,
-      lng: -77.760971,
+      captureInfo: '3,023 DJI M4E RTK · Seamless 3D Cut-In (Live)',
+      source: 'data/3dtiles/rttl-farm-20260405/tileset.json',
+      lat: 36.661952,
+      lng: -77.760654,
       heightOffsetM: 0,
       autoLoad: false,
+      clipBounds: { s: 36.657545, n: 36.666358, w: -77.764985, e: -77.756323 },
       builtIn: true
     }
   ];
@@ -375,6 +376,12 @@ window.TWIN_LAYERS = (() => {
     if (!match) return false;
     toggleScan(match.id);
     return _loadedTilesets.has(match.id);
+  }
+
+  function ensureSiteScanLoaded(siteId) {
+    const match = _scans.find(s => s.siteId === siteId && parseTilesetSource(s.source));
+    if (!match || _loadedTilesets.has(match.id)) return;
+    loadScan(match.id, { silent: true, flyTo: false });
   }
 
   async function toggleScan(scanId) {
@@ -883,7 +890,7 @@ window.TWIN_LAYERS = (() => {
     togglePanel, openPanel, closePanel, setTab,
     parseTilesetSource, setScanSource, addCustomScan, removeCustomScan,
     loadScan, unloadScan, toggleScan, flyToScan, setScanHeightOffset,
-    setBlendMode, toggleHideGoogleBase, onViewerReady, toggleScanForSite, submitScanSlot, submitCustomScanForm,
+    setBlendMode, toggleHideGoogleBase, onViewerReady, toggleScanForSite, ensureSiteScanLoaded, submitScanSlot, submitCustomScanForm,
     toggleIotLayer, setIotEndpoint, submitIotEndpointForm,
     inspectIotEntity, flyToStation, buildSparklineSVG,
     get scans() { return _scans; },

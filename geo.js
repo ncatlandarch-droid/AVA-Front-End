@@ -865,8 +865,10 @@ window.GEO = (() => {
       duration: 2.2
     });
     setTimeout(() => _cemShowPopup(siteId), 2200);
-    // Seamless scan auto-load is managed by TWIN_LAYERS (keeps surrounding 3D intact)
-    if (PIX4D_ASSETS[siteId] && !(window.TWIN_LAYERS && typeof window.TWIN_LAYERS.onViewerReady === 'function')) {
+    // Seamlessly auto-stream this site's high-res 3D Cut-In scan if available (e.g. Holland Bowl or ReThinking The Leaf)
+    if (window.TWIN_LAYERS && typeof window.TWIN_LAYERS.ensureSiteScanLoaded === 'function') {
+      window.TWIN_LAYERS.ensureSiteScanLoaded(siteId);
+    } else if (PIX4D_ASSETS[siteId]) {
       setTimeout(() => _cemLoadDroneLayers(siteId), 2500);
     }
   }

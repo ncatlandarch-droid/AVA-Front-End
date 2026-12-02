@@ -53,6 +53,8 @@ assert(ncatScan.source.endsWith('tileset.json') && fs.existsSync(ncatScan.source
 assert.strictEqual(TWIN_LAYERS.blendMode, 'cutin', 'Default blendMode must be Seamless 3D Cut-In');
 const pRel = TWIN_LAYERS.parseTilesetSource(ncatScan.source);
 assert(pRel && pRel.kind === 'url', 'Relative data/ tileset URL must parse as url');
+const rttlScan = TWIN_LAYERS.scans.find(s => s.id === 'rttl-m4e-apr2026');
+assert(rttlScan && rttlScan.clipBounds && rttlScan.source.endsWith('tileset.json') && fs.existsSync(rttlScan.source), `Missing live RTTL 3D Tiles file: ${rttlScan?.source}`);
 assert.strictEqual(TWIN_LAYERS.setScanSource('rttl-m4e-apr2026', '5123456'), true);
 assert.strictEqual(TWIN_LAYERS.scans.find(s => s.id === 'rttl-m4e-apr2026').source, '5123456');
 
