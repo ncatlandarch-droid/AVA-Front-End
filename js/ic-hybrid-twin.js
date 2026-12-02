@@ -9,8 +9,9 @@
  */
 
 window.IC_HYBRID_TWIN = (() => {
-  const MANIFEST_URL = 'data/models/ic-v13-manifest.json';
-  const STORE_KEY = 'ava_ic_hybrid_v2';
+  const MANIFEST_URL = 'data/models/ic-v13-manifest.json?v=20261202i';
+  const ASSET_VER = '20261202i';
+  const STORE_KEY = 'ava_ic_hybrid_v3';
 
   let _manifest = null;
   let _active = false;
@@ -152,7 +153,7 @@ window.IC_HYBRID_TWIN = (() => {
         ? new Cesium.ImageBasedLighting({ imageBasedLightingFactor: new Cesium.Cartesian2(1.35, 1.15) })
         : undefined;
       const m = await Cesium.Model.fromGltfAsync({
-        url: libEntry.url,
+        url: `${libEntry.url}?v=${ASSET_VER}`,
         modelMatrix: _treeMatrix(tree, libEntry),
         shadows: Cesium.ShadowMode.ENABLED,
         imageBasedLighting: ibl
@@ -223,7 +224,7 @@ window.IC_HYBRID_TWIN = (() => {
         ? new Cesium.ImageBasedLighting({ imageBasedLightingFactor: new Cesium.Cartesian2(1.45, 1.2) })
         : undefined;
       const model = await Cesium.Model.fromGltfAsync({
-        url: _manifest.glbUrl,
+        url: `${_manifest.glbUrl}?v=${ASSET_VER}`,
         modelMatrix: _originMatrix(0),
         shadows: Cesium.ShadowMode.ENABLED,
         imageBasedLighting: ibl

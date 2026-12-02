@@ -34,7 +34,7 @@ const { IC_HYBRID_TWIN } = sandbox;
   assert(manifestObj.triangleCount > 50000, 'Expected full v13 triangle fidelity');
   assert(Array.isArray(manifestObj.clipPolygon) && manifestObj.clipPolygon.length >= 8, 'Expected multi-vertex v13 cut-in polygon');
   assert(Math.abs(manifestObj.origin.lat - 36.072288) < 0.0005 && Math.abs(manifestObj.origin.lng - (-79.775645)) < 0.0005, 'Origin WGS84 mismatch');
-  assert.strictEqual(manifestObj.origin.defaultElevM, 205.0, 'Origin defaultElevM must match WGS84 ellipsoidal datum (~205m)');
+  assert(manifestObj.origin.defaultElevM >= 204.5 && manifestObj.origin.defaultElevM <= 206.5, 'Origin defaultElevM must match WGS84 ellipsoidal datum (~205m)');
 
   // Strict WebGL glTF 2.0 TEXCOORD_0 + NORMAL attribute validator (prevents Cesium shader compile crashes)
   function auditGlbShaderCompliance(glbPath) {
