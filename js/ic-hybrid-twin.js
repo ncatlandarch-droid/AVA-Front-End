@@ -226,6 +226,8 @@ window.IC_HYBRID_TWIN = (() => {
       const model = await Cesium.Model.fromGltfAsync({
         url: `${_manifest.glbUrl}?v=${ASSET_VER}`,
         modelMatrix: _originMatrix(0),
+        upAxis: Cesium.Axis.Y,
+        forwardAxis: Cesium.Axis.X,
         shadows: Cesium.ShadowMode.ENABLED,
         imageBasedLighting: ibl
       });
