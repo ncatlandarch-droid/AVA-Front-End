@@ -8,8 +8,8 @@
  */
 
 window.TWIN_LAYERS = (() => {
-  const STORE_SCANS = 'ava_twin_scans_v3';
-  const LEGACY_STORE_SCANS = ['ava_twin_scans_v2', 'ava_twin_scans_v1'];
+  const STORE_SCANS = 'ava_twin_scans_v4';
+  const LEGACY_STORE_SCANS = ['ava_twin_scans_v3', 'ava_twin_scans_v2', 'ava_twin_scans_v1'];
   const STORE_IOT_URL = 'ava_twin_iot_endpoint_v1';
 
   let _panelOpen = false;
@@ -406,19 +406,36 @@ window.TWIN_LAYERS = (() => {
         GEO.setGoogle3DVisible(true);
       }
       const googleHolePolys = [];
+      const icHybridPolyRing = (window.IC_HYBRID_TWIN && typeof window.IC_HYBRID_TWIN.getClipPolygon === 'function')
+        ? window.IC_HYBRID_TWIN.getClipPolygon()
+        : null;
+
       _loadedTilesets.forEach((entry, scanId) => {
         const scan = _scans.find(s => s.id === scanId);
         const ring = _getScanPolygonRing(scan, entry.tileset);
         if (ring) {
           const gPoly = _makeClipPolyFromRing(ring);
-          const ownPoly = _makeClipPolyFromRing(ring);
           if (gPoly) googleHolePolys.push(gPoly);
-          if (ownPoly) {
-            // Trim ragged outer photogrammetry skirt right along the exact same watertight seam
-            _setCollectionPolygons(entry.tileset, [ownPoly], true, true);
+          // When Architectural PBR Twin (v13) is active on Inspiration Courtyard, carve ONLY the
+          // crisp 12-vertex courtyard floor out of Pix4D (inverse: false) so real Pix4D Monroe/McNair
+          // buildings remain standing around our PBR courtyard while melted tree blobs vanish!
+          if (scanId === 'ic-pix4d-may2026' && icHybridPolyRing) {
+            const innerHole = _makeClipPolyFromRing(icHybridPolyRing);
+            if (innerHole) _setCollectionPolygons(entry.tileset, [innerHole], false, true);
+          } else {
+            const ownPoly = _makeClipPolyFromRing(ring);
+            if (ownPoly) {
+              // Trim ragged outer photogrammetry skirt right along the exact same watertight seam
+              _setCollectionPolygons(entry.tileset, [ownPoly], true, true);
+            }
           }
         }
       });
+      // Ensure Google 3D is also clipped inside the PBR courtyard even if Pix4D scan is hidden
+      if (icHybridPolyRing && !_loadedTilesets.has('ic-pix4d-may2026')) {
+        const gHybridHole = _makeClipPolyFromRing(icHybridPolyRing);
+        if (gHybridHole) googleHolePolys.push(gHybridHole);
+      }
       _setCollectionPolygons(gTileset, googleHolePolys, false, googleHolePolys.length > 0);
       // Keep underlying ESRI satellite globe UNCLIPPED so any 1px boundary gap or sparse
       // tree-edge triangle shows seamless satellite imagery instead of black outer space.
@@ -627,8 +644,9 @@ window.TWIN_LAYERS = (() => {
       }
       viewer.scene.requestRender();
       _updatePanelUI();
-      // Empirically calibrate seam flush against Google 3D Tiles unless user manually overrode height
-      if (!scan.userHeightOverride) {
+      // Only auto-snap brand-new custom user scans automatically; built-in scans already carry
+      // empirically calibrated datum offsets (-1.2 m, +33.4 m, +3.6 m) and offer on-demand Auto-Snap.
+      if (!scan.builtIn && !scan.userHeightOverride) {
         setTimeout(() => { autoSnapScan(scanId, { silent: true }); }, flyTo ? 1200 : 1800);
       }
       if (!silent) {
@@ -968,12 +986,16 @@ window.TWIN_LAYERS = (() => {
         </div>`;
     }).join('');
 
+    const hybridCard = (typeof window !== 'undefined' && window.IC_HYBRID_TWIN && typeof window.IC_HYBRID_TWIN.renderHubCardHTML === 'function')
+      ? window.IC_HYBRID_TWIN.renderHubCardHTML()
+      : '';
+
     return `
       <div class="twin-blend-bar" role="group" aria-label="3D Scan Blend Mode">
         <button type="button" class="twin3d-scale-btn ${_blendMode === 'cutin' ? 'active' : ''}" onclick="TWIN_LAYERS.setBlendMode('cutin')">Seamless 3D Cut-In</button>
         <button type="button" class="twin3d-scale-btn ${_blendMode === 'solo' ? 'active' : ''}" onclick="TWIN_LAYERS.setBlendMode('solo')">Solo Scan Only</button>
       </div>
-      <div class="twin-hub-list">${cards}</div>
+      <div class="twin-hub-list">${hybridCard}${cards}</div>
       <details class="twin-add-details">
         <summary>+ Register Custom Drone2Map / Emlid 3D Tiles Scan</summary>
         <div class="twin-add-grid">
@@ -1093,6 +1115,7 @@ window.TWIN_LAYERS = (() => {
     togglePanel, openPanel, closePanel, setTab,
     parseTilesetSource, setScanSource, addCustomScan, removeCustomScan,
     loadScan, unloadScan, toggleScan, flyToScan, setScanHeightOffset, autoSnapScan,
+    syncClipping: _syncGoogleTilesVisibility, refreshUI: _updatePanelUI,
     setBlendMode, toggleHideGoogleBase, onViewerReady, toggleScanForSite, ensureSiteScanLoaded, submitScanSlot, submitCustomScanForm,
     toggleIotLayer, setIotEndpoint, submitIotEndpointForm,
     inspectIotEntity, flyToStation, buildSparklineSVG,

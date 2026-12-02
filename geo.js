@@ -355,6 +355,7 @@ window.GEO = (() => {
       _cemViewer.imageryLayers.addImageryProvider(
         new Cesium.UrlTemplateImageryProvider({
           url:    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          maximumLevel: 18,
           credit: new Cesium.Credit('Tiles © Esri, Maxar, Earthstar Geographics', true)
         })
       );
@@ -363,6 +364,7 @@ window.GEO = (() => {
       _cemViewer.imageryLayers.addImageryProvider(
         new Cesium.UrlTemplateImageryProvider({
           url:    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+          maximumLevel: 18,
           credit: new Cesium.Credit('© Esri', true)
         })
       );
@@ -572,6 +574,9 @@ window.GEO = (() => {
     const handler = new Cesium.ScreenSpaceEventHandler(_cemViewer.scene.canvas);
     handler.setInputAction(evt => {
       const picked = _cemViewer.scene.pick(evt.position);
+      if (Cesium.defined(picked) && window.IC_HYBRID_TWIN && typeof window.IC_HYBRID_TWIN.handleScenePick === 'function') {
+        if (window.IC_HYBRID_TWIN.handleScenePick(picked, evt.position)) return;
+      }
       if (Cesium.defined(picked) && picked.id instanceof Cesium.Entity) {
         if (picked.id.properties && picked.id.properties.twin3d) {
           if (window.TWIN_3D && typeof window.TWIN_3D.inspectEntity === 'function') {
