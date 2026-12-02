@@ -48,15 +48,28 @@ assert(pUrl && pUrl.kind === 'url' && pUrl.url === 'https://example.com/tileset.
 assert.strictEqual(TWIN_LAYERS.parseTilesetSource('not-a-valid-source'), null);
 
 const ncatScan = TWIN_LAYERS.scans.find(s => s.id === 'ncat-m4e-mar2026');
-assert(ncatScan && ncatScan.name.includes('Holland Bowl') && ncatScan.autoLoad === true && ncatScan.clipBounds, 'Expected Holland Bowl autoLoad scan with clipBounds');
+assert(ncatScan && ncatScan.name.includes('Holland Bowl') && ncatScan.autoLoad === true && ncatScan.clipBounds && Array.isArray(ncatScan.clipPolygon) && ncatScan.clipPolygon.length >= 6, 'Expected Holland Bowl autoLoad scan with watertight clipPolygon');
 assert(ncatScan.source.endsWith('tileset.json') && fs.existsSync(ncatScan.source), `Missing live Holland Bowl 3D Tiles file: ${ncatScan?.source}`);
 assert.strictEqual(TWIN_LAYERS.blendMode, 'cutin', 'Default blendMode must be Seamless 3D Cut-In');
+assert.strictEqual(typeof TWIN_LAYERS.autoSnapScan, 'function', 'Expected autoSnapScan method on TWIN_LAYERS');
+
+const icScan = TWIN_LAYERS.scans.find(s => s.id === 'ic-pix4d-may2026');
+assert(icScan && icScan.autoLoad === true && Array.isArray(icScan.clipPolygon) && icScan.clipPolygon.length >= 6, 'Expected Inspiration Courtyard autoLoad scan with clipPolygon');
+assert(Math.abs(icScan.lat - 36.0723) < 0.0005 && Math.abs(icScan.lng - (-79.7756)) < 0.0005, `Inspiration Courtyard coords wrong: ${icScan.lat}, ${icScan.lng}`);
+assert(icScan.clipBounds.n < ncatScan.clipBounds.s, 'Inspiration Courtyard and Holland Bowl clipBounds must not overlap');
+
 const pRel = TWIN_LAYERS.parseTilesetSource(ncatScan.source);
 assert(pRel && pRel.kind === 'url', 'Relative data/ tileset URL must parse as url');
 const rttlScan = TWIN_LAYERS.scans.find(s => s.id === 'rttl-m4e-apr2026');
-assert(rttlScan && rttlScan.clipBounds && rttlScan.source.endsWith('tileset.json') && fs.existsSync(rttlScan.source), `Missing live RTTL 3D Tiles file: ${rttlScan?.source}`);
+assert(rttlScan && rttlScan.clipBounds && Array.isArray(rttlScan.clipPolygon) && rttlScan.clipPolygon.length >= 10 && rttlScan.source.endsWith('tileset.json') && fs.existsSync(rttlScan.source), `Missing live RTTL 3D Tiles file or clipPolygon: ${rttlScan?.source}`);
 assert.strictEqual(TWIN_LAYERS.setScanSource('rttl-m4e-apr2026', '5123456'), true);
 assert.strictEqual(TWIN_LAYERS.scans.find(s => s.id === 'rttl-m4e-apr2026').source, '5123456');
+
+// Verify IoT station coordinates are not swapped between Inspiration Courtyard and Holland Bowl
+const iotIc = TWIN_LAYERS.stations.find(s => s.id === 'iot-ic-01');
+const iotHb = TWIN_LAYERS.stations.find(s => s.id === 'iot-hb-03');
+assert(iotIc && Math.abs(iotIc.lat - 36.07236) < 0.0005, 'iot-ic-01 must sit at Inspiration Courtyard');
+assert(iotHb && Math.abs(iotHb.lat - 36.07485) < 0.0005, 'iot-hb-03 must sit at Holland Bowl');
 
 const custom = TWIN_LAYERS.addCustomScan({
   name: 'Muddy Creek Emlid Test',

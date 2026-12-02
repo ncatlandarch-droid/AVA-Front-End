@@ -8,7 +8,8 @@
  */
 
 window.TWIN_LAYERS = (() => {
-  const STORE_SCANS = 'ava_twin_scans_v1';
+  const STORE_SCANS = 'ava_twin_scans_v2';
+  const LEGACY_STORE_SCANS = 'ava_twin_scans_v1';
   const STORE_IOT_URL = 'ava_twin_iot_endpoint_v1';
 
   let _panelOpen = false;
@@ -17,10 +18,11 @@ window.TWIN_LAYERS = (() => {
   let _iotTimer = null;
   let _selectedStationId = null;
   let _iotEntities = [];
-  let _loadedTilesets = new Map(); // scanId -> { tileset, baseCenter }
+  let _loadedTilesets = new Map(); // scanId -> { tileset, baseCenter, snapping }
   let _blendMode = 'cutin'; // 'cutin' (Seamless 3D Cut-In via ClippingPolygonCollection) | 'solo' (Hide Google 3D)
 
   // Default reality scan registry (persisted & user-extensible via localStorage)
+  // Watertight inset clipPolygons extracted directly from each flight's valid DSM footprint
   const DEFAULT_SCANS = [
     {
       id: 'ncat-m4e-mar2026',
@@ -31,25 +33,37 @@ window.TWIN_LAYERS = (() => {
       captureInfo: '694 DJI M4E RTK · Seamless 3D Cut-In (Live)',
       source: 'data/3dtiles/ncat-campus-20260311/tileset.json',
       lat: 36.074836,
-      lng: -79.774617,
-      heightOffsetM: 0,
+      lng: -79.774581,
+      heightOffsetM: -3.5,
       autoLoad: true,
-      clipBounds: { s: 36.073881, n: 36.075791, w: -79.775840, e: -79.773394 },
+      clipBounds: { s: 36.073878, n: 36.075773, w: -79.775767, e: -79.773428 },
+      clipPolygon: [
+        [-79.775183, 36.073988], [-79.774413, 36.073878], [-79.774045, 36.073909],
+        [-79.773465, 36.074296], [-79.773428, 36.075212], [-79.773745, 36.075571],
+        [-79.774077, 36.075735], [-79.775098, 36.075773], [-79.775707, 36.075343],
+        [-79.775767, 36.074444]
+      ],
       builtIn: true
     },
     {
       id: 'ic-pix4d-may2026',
       siteId: 'inspiration-courtyard',
       name: 'Inspiration Courtyard (Pix4D)',
-      location: 'NC A&T Campus · Greensboro, NC',
+      location: 'Monroe & McNair Halls · NC A&T',
       date: '2026-05-30',
-      captureInfo: 'Pix4D Textured Mesh (Live)',
+      captureInfo: 'Pix4D Textured Mesh · Seamless 3D Cut-In (Live)',
       source: '5075914',
-      lat: 36.07495,
-      lng: -79.77455,
+      lat: 36.072286,
+      lng: -79.775623,
       heightOffsetM: 0,
-      autoLoad: false,
-      clipBounds: { s: 36.07465, n: 36.07532, w: -79.77500, e: -79.77415 },
+      autoLoad: true,
+      clipBounds: { s: 36.071708, n: 36.072893, w: -79.776343, e: -79.774926 },
+      clipPolygon: [
+        [-79.776343, 36.072408], [-79.776343, 36.072153], [-79.776213, 36.071845],
+        [-79.775790, 36.071708], [-79.775080, 36.071746], [-79.774926, 36.072320],
+        [-79.775080, 36.072768], [-79.775291, 36.072884], [-79.775586, 36.072893],
+        [-79.775762, 36.072882], [-79.776117, 36.072715]
+      ],
       builtIn: true
     },
     {
@@ -60,11 +74,21 @@ window.TWIN_LAYERS = (() => {
       date: '2026-04-05',
       captureInfo: '3,023 DJI M4E RTK · Seamless 3D Cut-In (Live)',
       source: 'data/3dtiles/rttl-farm-20260405/tileset.json',
-      lat: 36.661952,
-      lng: -77.760654,
-      heightOffsetM: 0,
+      lat: 36.662023,
+      lng: -77.761395,
+      heightOffsetM: -3.0,
       autoLoad: false,
-      clipBounds: { s: 36.657545, n: 36.666358, w: -77.764985, e: -77.756323 },
+      clipBounds: { s: 36.657666, n: 36.666202, w: -77.764776, e: -77.757459 },
+      clipPolygon: [
+        [-77.763947, 36.661131], [-77.763083, 36.659697], [-77.763038, 36.659137],
+        [-77.762235, 36.658452], [-77.761984, 36.657666], [-77.760333, 36.657899],
+        [-77.759649, 36.658744], [-77.758790, 36.659196], [-77.758589, 36.659764],
+        [-77.757459, 36.659979], [-77.757912, 36.661563], [-77.759017, 36.662276],
+        [-77.759084, 36.663750], [-77.760095, 36.664429], [-77.760227, 36.665645],
+        [-77.760909, 36.666169], [-77.762552, 36.666202], [-77.763917, 36.665507],
+        [-77.764101, 36.664149], [-77.764776, 36.663831], [-77.764504, 36.663257],
+        [-77.764765, 36.661990]
+      ],
       builtIn: true
     }
   ];
@@ -76,9 +100,9 @@ window.TWIN_LAYERS = (() => {
       name: 'Inspiration Courtyard Living Lab',
       siteId: 'inspiration-courtyard',
       protocol: 'LoRaWAN / MQTT',
-      lat: 36.07495,
-      lng: -79.77455,
-      elevM: 258,
+      lat: 36.072362,
+      lng: -79.775697,
+      elevM: 215,
       metrics: [
         { key: 'soilMoisture', label: 'Soil Moisture', unit: '%', value: 34.2, min: 18, max: 52, step: 0.4 },
         { key: 'surfaceTemp',  label: 'Surface Temp',  unit: '°F', value: 68.5, min: 45, max: 96, step: 0.3 },
@@ -91,9 +115,9 @@ window.TWIN_LAYERS = (() => {
       name: 'Holland Bowl Stormwater Node',
       siteId: 'holland-bowl',
       protocol: 'LoRaWAN / MQTT',
-      lat: 36.07238,
-      lng: -79.77605,
-      elevM: 254,
+      lat: 36.074849,
+      lng: -79.774697,
+      elevM: 215,
       metrics: [
         { key: 'cisternFill',  label: 'Cistern Level', unit: '%', value: 72.0, min: 10, max: 100, step: 0.5 },
         { key: 'canopyDelta',  label: 'Canopy Cooling',unit: '°F', value: -5.4, min: -12, max: 0, step: 0.2 },
@@ -108,7 +132,7 @@ window.TWIN_LAYERS = (() => {
       protocol: 'LoRaWAN / MQTT',
       lat: 36.661694,
       lng: -77.760971,
-      elevM: 77,
+      elevM: 64,
       metrics: [
         { key: 'lavenderSoil', label: 'Lavender Soil', unit: '%', value: 28.6, min: 15, max: 45, step: 0.3 },
         { key: 'soilPh',       label: 'Soil pH',       unit: 'pH', value: 6.7, min: 5.5, max: 7.8, step: 0.02 },
@@ -125,11 +149,12 @@ window.TWIN_LAYERS = (() => {
   /* ── Persistence Helpers ── */
   function _loadStoredScans() {
     try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORE_SCANS) : null;
+      const hasLS = typeof localStorage !== 'undefined';
+      const raw = hasLS ? localStorage.getItem(STORE_SCANS) : null;
       if (raw) {
         const saved = JSON.parse(raw);
         if (Array.isArray(saved) && saved.length) {
-          // Ensure built-in default slots exist while preserving user sources & custom scans
+          // Ensure built-in default slots stay synced with calibrated polygons & coordinates
           const byId = new Map(saved.map(s => [s.id, s]));
           DEFAULT_SCANS.forEach(def => {
             if (!byId.has(def.id)) {
@@ -140,16 +165,30 @@ window.TWIN_LAYERS = (() => {
               cur.location = def.location;
               cur.siteId = def.siteId;
               cur.autoLoad = def.autoLoad;
+              cur.lat = def.lat;
+              cur.lng = def.lng;
+              cur.captureInfo = def.captureInfo;
               if (def.clipBounds) cur.clipBounds = def.clipBounds;
-              if (def.source && !cur.source) {
-                cur.source = def.source;
-                cur.captureInfo = def.captureInfo;
-              }
+              if (def.clipPolygon) cur.clipPolygon = def.clipPolygon;
+              if (!cur.userHeightOverride) cur.heightOffsetM = def.heightOffsetM;
+              if (def.source && !cur.source) cur.source = def.source;
             }
           });
           return Array.from(byId.values());
         }
       }
+      // One-time migration: preserve custom user-added scans from v1 while refreshing built-ins
+      const fresh = DEFAULT_SCANS.map(s => ({ ...s }));
+      if (hasLS) {
+        const legacyRaw = localStorage.getItem(LEGACY_STORE_SCANS);
+        if (legacyRaw) {
+          const legacy = JSON.parse(legacyRaw);
+          if (Array.isArray(legacy)) {
+            legacy.filter(s => s && !s.builtIn).forEach(custom => fresh.push(custom));
+          }
+        }
+      }
+      return fresh;
     } catch (_) {}
     return DEFAULT_SCANS.map(s => ({ ...s }));
   }
@@ -248,39 +287,56 @@ window.TWIN_LAYERS = (() => {
     return true;
   }
 
-  function _applyHeightOffset(tileset, heightOffsetM) {
-    if (!tileset || typeof Cesium === 'undefined' || !tileset.boundingSphere) return;
+  function _formatOffset(val) {
+    const n = Math.round((Number(val) || 0) * 10) / 10;
+    return `${n > 0 ? '+' : ''}${n.toFixed(1)} m`;
+  }
+
+  function _applyHeightOffset(entry, heightOffsetM) {
+    const tileset = entry?.tileset || entry;
+    if (!tileset || typeof Cesium === 'undefined') return;
+    if (typeof tileset.isDestroyed === 'function' && tileset.isDestroyed()) return;
     try {
-      const center = tileset.boundingSphere.center;
-      const carto = Cesium.Cartographic.fromCartesian(center);
-      const surface = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, 0.0);
-      const offset = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, Number(heightOffsetM) || 0);
-      const translation = Cesium.Cartesian3.subtract(offset, surface, new Cesium.Cartesian3());
+      const baseCenter = entry?.baseCenter || tileset.boundingSphere?.center;
+      if (!baseCenter) return;
+      const up = Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(baseCenter, new Cesium.Cartesian3());
+      const translation = Cesium.Cartesian3.multiplyByScalar(up, Number(heightOffsetM) || 0, new Cesium.Cartesian3());
       tileset.modelMatrix = Cesium.Matrix4.fromTranslation(translation);
       const viewer = _getViewer();
-      if (viewer) viewer.scene.requestRender();
+      if (viewer && !viewer.isDestroyed()) viewer.scene.requestRender();
     } catch (err) {
       console.warn('[TWIN_LAYERS] Height offset adjustment failed:', err.message);
     }
   }
 
-  function setScanHeightOffset(scanId, offsetM) {
+  function setScanHeightOffset(scanId, offsetM, opts = {}) {
+    const { isUser = true } = opts;
     const scan = _scans.find(s => s.id === scanId);
     if (!scan) return;
-    scan.heightOffsetM = Math.max(-40, Math.min(40, Number(offsetM) || 0));
+    const clamped = Math.max(-40, Math.min(40, Math.round((Number(offsetM) || 0) * 10) / 10));
+    scan.heightOffsetM = clamped;
+    if (isUser) scan.userHeightOverride = true;
     _saveScans();
     const loaded = _loadedTilesets.get(scanId);
-    if (loaded?.tileset) _applyHeightOffset(loaded.tileset, scan.heightOffsetM);
+    if (loaded?.tileset) _applyHeightOffset(loaded, scan.heightOffsetM);
+    const slider = document.getElementById(`twinSlider_${scanId}`);
+    if (slider) slider.value = String(scan.heightOffsetM);
     const lbl = document.getElementById(`twinScanH_${scanId}`);
-    if (lbl) lbl.textContent = `${scan.heightOffsetM > 0 ? '+' : ''}${scan.heightOffsetM} m`;
+    if (lbl) lbl.textContent = _formatOffset(scan.heightOffsetM);
   }
 
   function _getGoogleTileset() {
     return (typeof GEO !== 'undefined' && typeof GEO.getGoogleTileset === 'function') ? GEO.getGoogleTileset() : null;
   }
 
-  function _computeClipBounds(scan, tileset) {
-    if (scan?.clipBounds) return scan.clipBounds;
+  function _getScanPolygonRing(scan, tileset) {
+    if (Array.isArray(scan?.clipPolygon) && scan.clipPolygon.length >= 3) {
+      return scan.clipPolygon;
+    }
+    if (scan?.clipBounds) {
+      const b = scan.clipBounds;
+      return [[b.w, b.s], [b.e, b.s], [b.e, b.n], [b.w, b.n]];
+    }
     if (tileset?.boundingSphere && typeof Cesium !== 'undefined') {
       try {
         const c = Cesium.Cartographic.fromCartesian(tileset.boundingSphere.center);
@@ -289,62 +345,195 @@ window.TWIN_LAYERS = (() => {
         const rM = Math.max(20, (tileset.boundingSphere.radius || 80) * 0.62);
         const dLat = rM / 111320;
         const dLng = rM / (111320 * Math.cos(lat * Math.PI / 180));
-        return { s: lat - dLat, n: lat + dLat, w: lng - dLng, e: lng + dLng };
+        return [[lng - dLng, lat - dLat], [lng + dLng, lat - dLat], [lng + dLng, lat + dLat], [lng - dLng, lat + dLat]];
       } catch (_) {}
     }
     return null;
   }
 
-  function _makeClipPoly(b) {
-    if (!b || typeof Cesium === 'undefined' || typeof Cesium.ClippingPolygon !== 'function') return null;
+  function _makeClipPolyFromRing(ring) {
+    if (!Array.isArray(ring) || ring.length < 3 || typeof Cesium === 'undefined' || typeof Cesium.ClippingPolygon !== 'function') return null;
+    const flat = [];
+    for (let i = 0; i < ring.length; i++) {
+      flat.push(ring[i][0], ring[i][1]);
+    }
     return new Cesium.ClippingPolygon({
-      positions: Cesium.Cartesian3.fromDegreesArray([b.w, b.s, b.e, b.s, b.e, b.n, b.w, b.n])
+      positions: Cesium.Cartesian3.fromDegreesArray(flat)
     });
+  }
+
+  function _setCollectionPolygons(targetObj, polygons, inverse, enabled) {
+    if (!targetObj) return;
+    if (typeof targetObj.isDestroyed === 'function' && targetObj.isDestroyed()) return;
+    if (!enabled || !polygons.length) {
+      // Never assign undefined or empty an enabled collection mid-frame (prevents Cesium WebGL uniform crashes)
+      if (targetObj.clippingPolygons) {
+        targetObj.clippingPolygons.enabled = false;
+      }
+      return;
+    }
+    if (!targetObj.clippingPolygons) {
+      targetObj.clippingPolygons = new Cesium.ClippingPolygonCollection({
+        polygons,
+        inverse: !!inverse,
+        enabled: true
+      });
+    } else {
+      const col = targetObj.clippingPolygons;
+      col.removeAll();
+      polygons.forEach(p => col.add(p));
+      col.inverse = !!inverse;
+      col.enabled = true;
+    }
   }
 
   function _syncGoogleTilesVisibility() {
     const gTileset = _getGoogleTileset();
     const viewer = _getViewer();
+    const globe = viewer?.scene?.globe || null;
     const anyActive = _loadedTilesets.size > 0;
     const canClip = typeof Cesium !== 'undefined' && typeof Cesium.ClippingPolygonCollection === 'function' && typeof Cesium.ClippingPolygon === 'function';
 
     if (_blendMode === 'cutin' && canClip) {
       // Keep Google Photorealistic 3D Tiles ON everywhere around the world,
-      // and surgically cut out clean polygon holes ONLY inside active drone scans!
+      // and surgically cut out watertight polygon holes ONLY inside active drone scans.
       if (typeof GEO !== 'undefined' && typeof GEO.setGoogle3DVisible === 'function') {
         GEO.setGoogle3DVisible(true);
       }
-      const holePolys = [];
+      const googleHolePolys = [];
+      const globeHolePolys = [];
       _loadedTilesets.forEach((entry, scanId) => {
         const scan = _scans.find(s => s.id === scanId);
-        const bounds = _computeClipBounds(scan, entry.tileset);
-        const ownPoly = _makeClipPoly(bounds);
-        if (ownPoly) {
-          holePolys.push(ownPoly);
-          // Trim ragged outer photogrammetry skirt right along the exact same seam!
-          entry.tileset.clippingPolygons = new Cesium.ClippingPolygonCollection({
-            polygons: [_makeClipPoly(bounds)],
-            inverse: true,
-            edgeWidth: 0
-          });
+        const ring = _getScanPolygonRing(scan, entry.tileset);
+        if (ring) {
+          const gPoly = _makeClipPolyFromRing(ring);
+          const glPoly = _makeClipPolyFromRing(ring);
+          const ownPoly = _makeClipPolyFromRing(ring);
+          if (gPoly) googleHolePolys.push(gPoly);
+          if (glPoly) globeHolePolys.push(glPoly);
+          if (ownPoly) {
+            // Trim ragged outer photogrammetry skirt right along the exact same watertight seam
+            _setCollectionPolygons(entry.tileset, [ownPoly], true, true);
+          }
         }
       });
-      if (gTileset) {
-        gTileset.clippingPolygons = holePolys.length
-          ? new Cesium.ClippingPolygonCollection({ polygons: holePolys, inverse: false, edgeWidth: 0 })
-          : undefined;
-      }
+      _setCollectionPolygons(gTileset, googleHolePolys, false, googleHolePolys.length > 0);
+      // Also clip the underlying ESRI/World Terrain globe inside watertight drone footprints
+      // so lowered scans never experience terrain bleed-through or Z-fighting.
+      _setCollectionPolygons(globe, globeHolePolys, false, globeHolePolys.length > 0);
     } else {
-      // Solo Scan mode: remove clip polygons and hide Google 3D while inspecting a raw scan alone
+      // Solo Scan mode: disable clipping collections cleanly without destroying uniforms
       _loadedTilesets.forEach(entry => {
-        if (entry?.tileset) entry.tileset.clippingPolygons = undefined;
+        if (entry?.tileset) _setCollectionPolygons(entry.tileset, [], true, false);
       });
-      if (gTileset) gTileset.clippingPolygons = undefined;
+      _setCollectionPolygons(gTileset, [], false, false);
+      _setCollectionPolygons(globe, [], false, false);
       if (typeof GEO !== 'undefined' && typeof GEO.setGoogle3DVisible === 'function') {
         GEO.setGoogle3DVisible(!anyActive);
       }
     }
-    if (viewer) viewer.scene.requestRender();
+    if (viewer && !viewer.isDestroyed()) viewer.scene.requestRender();
+  }
+
+  async function autoSnapScan(scanId, opts = {}) {
+    const { silent = false } = opts;
+    const scan = _scans.find(s => s.id === scanId);
+    const entry = _loadedTilesets.get(scanId);
+    const viewer = _getViewer();
+    if (!scan || !entry?.tileset || !viewer || typeof Cesium === 'undefined') return null;
+    if (typeof viewer.scene?.sampleHeightMostDetailed !== 'function') return null;
+    if (entry.snapping) return null;
+
+    const ring = _getScanPolygonRing(scan, entry.tileset);
+    if (!ring || ring.length < 3) return null;
+
+    entry.snapping = true;
+    const btn = document.getElementById(`twinSnapBtn_${scanId}`);
+    if (btn) { btn.disabled = true; btn.textContent = 'Snapping...'; }
+
+    try {
+      // Compute polygon centroid in degrees
+      let cLng = 0, cLat = 0;
+      ring.forEach(([x, y]) => { cLng += x; cLat += y; });
+      cLng /= ring.length;
+      cLat /= ring.length;
+      const cosLat = Math.max(0.1, Math.cos(cLat * Math.PI / 180));
+
+      // Build up to 16 paired seam samples (+4.5 m outside on Google 3D vs -4.5 m inside on drone scan)
+      const outsideCartos = [];
+      const insideCartos = [];
+      const stepStride = Math.max(1, Math.floor(ring.length / 16));
+      for (let i = 0; i < ring.length && outsideCartos.length < 16; i += stepStride) {
+        const a = ring[i];
+        const b = ring[(i + 1) % ring.length];
+        const mLng = (a[0] + b[0]) * 0.5;
+        const mLat = (a[1] + b[1]) * 0.5;
+        const dxM = (mLng - cLng) * 111320 * cosLat;
+        const dyM = (mLat - cLat) * 111320;
+        const len = Math.hypot(dxM, dyM) || 1;
+        const ux = dxM / len;
+        const uy = dyM / len;
+        const dLng = (ux * 4.5) / (111320 * cosLat);
+        const dLat = (uy * 4.5) / 111320;
+        outsideCartos.push(Cesium.Cartographic.fromDegrees(mLng + dLng, mLat + dLat));
+        insideCartos.push(Cesium.Cartographic.fromDegrees(mLng - dLng, mLat - dLat));
+      }
+
+      const gTileset = _getGoogleTileset();
+      const allDroneTilesets = Array.from(_loadedTilesets.values()).map(e => e.tileset).filter(Boolean);
+      const otherDroneTilesets = allDroneTilesets.filter(t => t !== entry.tileset);
+      const excludeForBase = allDroneTilesets;
+      const excludeForScan = [gTileset, ...otherDroneTilesets].filter(Boolean);
+
+      const startOffset = Number(scan.heightOffsetM) || 0;
+      const [baseRes, scanRes] = await Promise.all([
+        viewer.scene.sampleHeightMostDetailed(outsideCartos, excludeForBase),
+        viewer.scene.sampleHeightMostDetailed(insideCartos, excludeForScan)
+      ]);
+
+      if (viewer.isDestroyed() || (typeof entry.tileset.isDestroyed === 'function' && entry.tileset.isDestroyed())) {
+        return null;
+      }
+
+      const deltas = [];
+      for (let i = 0; i < outsideCartos.length; i++) {
+        const hBase = baseRes?.[i]?.height;
+        const hScan = scanRes?.[i]?.height;
+        if (typeof hBase === 'number' && Number.isFinite(hBase) && hBase > -300 &&
+            typeof hScan === 'number' && Number.isFinite(hScan) && hScan > -300) {
+          const diff = hBase - hScan;
+          if (Math.abs(diff) <= 35) deltas.push(diff);
+        }
+      }
+
+      if (deltas.length < 3) {
+        if (!silent) _toast(`Move closer to "${scan.name}" so 3D seam tiles finish streaming, then tap Auto-Snap`, 'info');
+        return null;
+      }
+
+      deltas.sort((a, b) => a - b);
+      // Trimmed median (middle half mean) rejects isolated trees or roofs right on the perimeter
+      const lo = Math.floor(deltas.length * 0.25);
+      const hi = Math.max(lo + 1, Math.ceil(deltas.length * 0.75));
+      let sum = 0;
+      for (let i = lo; i < hi; i++) sum += deltas[i];
+      const residualStep = sum / (hi - lo);
+      const targetOffset = Math.max(-35, Math.min(35, Math.round((startOffset + residualStep) * 10) / 10));
+
+      if (Math.abs(residualStep) >= 0.15 || !silent) {
+        setScanHeightOffset(scanId, targetOffset, { isUser: !silent });
+        console.log(`[TWIN_LAYERS] Auto-snapped ${scan.name}: offset ${_formatOffset(targetOffset)} (residual ${residualStep >= 0 ? '+' : ''}${residualStep.toFixed(2)} m across ${deltas.length} seam pairs)`);
+        if (!silent) _toast(`Snapped "${scan.name}" flush (${_formatOffset(targetOffset)})`, 'success');
+      }
+      return targetOffset;
+    } catch (err) {
+      console.warn('[TWIN_LAYERS] Auto-snap skipped:', scanId, err.message);
+      return null;
+    } finally {
+      entry.snapping = false;
+      const b2 = document.getElementById(`twinSnapBtn_${scanId}`);
+      if (b2) { b2.disabled = false; b2.textContent = 'Auto-Snap'; }
+    }
   }
 
   function setBlendMode(mode) {
@@ -419,9 +608,13 @@ window.TWIN_LAYERS = (() => {
       const tileset = await Cesium.Cesium3DTileset.fromUrl(resource, {
         maximumScreenSpaceError: 5
       });
+      const baseCenter = tileset.boundingSphere?.center
+        ? Cesium.Cartesian3.clone(tileset.boundingSphere.center)
+        : Cesium.Cartesian3.fromDegrees(scan.lng, scan.lat, 0);
+      const entry = { tileset, baseCenter, snapping: false };
       viewer.scene.primitives.add(tileset);
-      _loadedTilesets.set(scanId, { tileset });
-      if (scan.heightOffsetM) _applyHeightOffset(tileset, scan.heightOffsetM);
+      _loadedTilesets.set(scanId, entry);
+      if (scan.heightOffsetM) _applyHeightOffset(entry, scan.heightOffsetM);
       _syncGoogleTilesVisibility();
       if (flyTo) {
         try {
@@ -432,6 +625,10 @@ window.TWIN_LAYERS = (() => {
       }
       viewer.scene.requestRender();
       _updatePanelUI();
+      // Empirically calibrate seam flush against Google 3D Tiles unless user manually overrode height
+      if (!scan.userHeightOverride) {
+        setTimeout(() => { autoSnapScan(scanId, { silent: true }); }, flyTo ? 1200 : 1800);
+      }
       if (!silent) {
         _toast(`Seamless 3D Cut-In Active: ${scan.name}`, 'success');
         if (autoClose) setTimeout(() => closePanel(), 350);
@@ -447,12 +644,15 @@ window.TWIN_LAYERS = (() => {
   function unloadScan(scanId) {
     const entry = _loadedTilesets.get(scanId);
     const viewer = _getViewer();
-    if (entry?.tileset && viewer) {
-      try { viewer.scene.primitives.remove(entry.tileset); } catch (_) {}
+    if (entry?.tileset && viewer && !viewer.isDestroyed()) {
+      try {
+        if (entry.tileset.clippingPolygons) entry.tileset.clippingPolygons.enabled = false;
+        viewer.scene.primitives.remove(entry.tileset);
+      } catch (_) {}
     }
     _loadedTilesets.delete(scanId);
     _syncGoogleTilesVisibility();
-    if (viewer) viewer.scene.requestRender();
+    if (viewer && !viewer.isDestroyed()) viewer.scene.requestRender();
     _updatePanelUI();
   }
 
@@ -752,9 +952,10 @@ window.TWIN_LAYERS = (() => {
             </div>
             ${isLoaded ? `
               <div class="twin-height-row">
-                <label for="twinSlider_${_esc(s.id)}">Vertical Terrain Snap</label>
-                <input id="twinSlider_${_esc(s.id)}" type="range" min="-30" max="30" step="0.5" value="${s.heightOffsetM || 0}" oninput="TWIN_LAYERS.setScanHeightOffset('${_esc(s.id)}', this.value)">
-                <span id="twinScanH_${_esc(s.id)}">${s.heightOffsetM > 0 ? '+' : ''}${s.heightOffsetM || 0} m</span>
+                <label for="twinSlider_${_esc(s.id)}">Vertical Snap</label>
+                <input id="twinSlider_${_esc(s.id)}" type="range" min="-30" max="30" step="0.1" value="${s.heightOffsetM || 0}" oninput="TWIN_LAYERS.setScanHeightOffset('${_esc(s.id)}', this.value)">
+                <span id="twinScanH_${_esc(s.id)}">${_formatOffset(s.heightOffsetM || 0)}</span>
+                <button type="button" id="twinSnapBtn_${_esc(s.id)}" class="twin-snap-btn" onclick="TWIN_LAYERS.autoSnapScan('${_esc(s.id)}')" title="Measure surrounding Google 3D seam and snap scan flush">Auto-Snap</button>
               </div>` : ''}
           ` : `
             <div class="twin-slot-form">
@@ -889,7 +1090,7 @@ window.TWIN_LAYERS = (() => {
   return {
     togglePanel, openPanel, closePanel, setTab,
     parseTilesetSource, setScanSource, addCustomScan, removeCustomScan,
-    loadScan, unloadScan, toggleScan, flyToScan, setScanHeightOffset,
+    loadScan, unloadScan, toggleScan, flyToScan, setScanHeightOffset, autoSnapScan,
     setBlendMode, toggleHideGoogleBase, onViewerReady, toggleScanForSite, ensureSiteScanLoaded, submitScanSlot, submitCustomScanForm,
     toggleIotLayer, setIotEndpoint, submitIotEndpointForm,
     inspectIotEntity, flyToStation, buildSparklineSVG,

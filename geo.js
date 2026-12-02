@@ -266,7 +266,7 @@ window.GEO = (() => {
   function _loadCesium(mapsKey, cesiumToken) {
     if (window.Cesium) { _cemOnLoaded(mapsKey, cesiumToken); return; }
 
-    const CESIUM_VER = '1.125';
+    const CESIUM_VER = '1.147';
     if (!document.getElementById('cesium-css')) {
       const link  = document.createElement('link');
       link.id     = 'cesium-css';
