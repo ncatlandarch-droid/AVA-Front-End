@@ -8,8 +8,8 @@
  */
 
 window.TWIN_LAYERS = (() => {
-  const STORE_SCANS = 'ava_twin_scans_v2';
-  const LEGACY_STORE_SCANS = 'ava_twin_scans_v1';
+  const STORE_SCANS = 'ava_twin_scans_v3';
+  const LEGACY_STORE_SCANS = ['ava_twin_scans_v2', 'ava_twin_scans_v1'];
   const STORE_IOT_URL = 'ava_twin_iot_endpoint_v1';
 
   let _panelOpen = false;
@@ -23,6 +23,7 @@ window.TWIN_LAYERS = (() => {
 
   // Default reality scan registry (persisted & user-extensible via localStorage)
   // Watertight inset clipPolygons extracted directly from each flight's valid DSM footprint
+  // heightOffsetM values calibrated empirically against live Google Photorealistic 3D Tiles
   const DEFAULT_SCANS = [
     {
       id: 'ncat-m4e-mar2026',
@@ -34,7 +35,7 @@ window.TWIN_LAYERS = (() => {
       source: 'data/3dtiles/ncat-campus-20260311/tileset.json',
       lat: 36.074836,
       lng: -79.774581,
-      heightOffsetM: -3.5,
+      heightOffsetM: -1.2,
       autoLoad: true,
       clipBounds: { s: 36.073878, n: 36.075773, w: -79.775767, e: -79.773428 },
       clipPolygon: [
@@ -55,7 +56,7 @@ window.TWIN_LAYERS = (() => {
       source: '5075914',
       lat: 36.072286,
       lng: -79.775623,
-      heightOffsetM: 0,
+      heightOffsetM: 33.4,
       autoLoad: true,
       clipBounds: { s: 36.071708, n: 36.072893, w: -79.776343, e: -79.774926 },
       clipPolygon: [
@@ -76,18 +77,17 @@ window.TWIN_LAYERS = (() => {
       source: 'data/3dtiles/rttl-farm-20260405/tileset.json',
       lat: 36.662023,
       lng: -77.761395,
-      heightOffsetM: -3.0,
+      heightOffsetM: 3.6,
       autoLoad: false,
-      clipBounds: { s: 36.657666, n: 36.666202, w: -77.764776, e: -77.757459 },
+      clipBounds: { s: 36.657857, n: 36.666032, w: -77.764553, e: -77.757674 },
       clipPolygon: [
-        [-77.763947, 36.661131], [-77.763083, 36.659697], [-77.763038, 36.659137],
-        [-77.762235, 36.658452], [-77.761984, 36.657666], [-77.760333, 36.657899],
-        [-77.759649, 36.658744], [-77.758790, 36.659196], [-77.758589, 36.659764],
-        [-77.757459, 36.659979], [-77.757912, 36.661563], [-77.759017, 36.662276],
-        [-77.759084, 36.663750], [-77.760095, 36.664429], [-77.760227, 36.665645],
-        [-77.760909, 36.666169], [-77.762552, 36.666202], [-77.763917, 36.665507],
-        [-77.764101, 36.664149], [-77.764776, 36.663831], [-77.764504, 36.663257],
-        [-77.764765, 36.661990]
+        [-77.763763, 36.661216], [-77.762818, 36.659247], [-77.762051, 36.658537],
+        [-77.761833, 36.657857], [-77.760407, 36.658066], [-77.759859, 36.658814],
+        [-77.758961, 36.659301], [-77.758729, 36.659894], [-77.757674, 36.660155],
+        [-77.758104, 36.661469], [-77.759219, 36.662221], [-77.759272, 36.663662],
+        [-77.760280, 36.664344], [-77.760432, 36.665587], [-77.760998, 36.665995],
+        [-77.762490, 36.666032], [-77.763749, 36.665389], [-77.763850, 36.664204],
+        [-77.764512, 36.663696], [-77.764553, 36.662090]
       ],
       builtIn: true
     }
@@ -177,14 +177,19 @@ window.TWIN_LAYERS = (() => {
           return Array.from(byId.values());
         }
       }
-      // One-time migration: preserve custom user-added scans from v1 while refreshing built-ins
+      // One-time migration: preserve custom user-added scans from v2/v1 while refreshing calibrated built-ins
       const fresh = DEFAULT_SCANS.map(s => ({ ...s }));
       if (hasLS) {
-        const legacyRaw = localStorage.getItem(LEGACY_STORE_SCANS);
-        if (legacyRaw) {
-          const legacy = JSON.parse(legacyRaw);
-          if (Array.isArray(legacy)) {
-            legacy.filter(s => s && !s.builtIn).forEach(custom => fresh.push(custom));
+        for (const legacyKey of LEGACY_STORE_SCANS) {
+          const legacyRaw = localStorage.getItem(legacyKey);
+          if (legacyRaw) {
+            const legacy = JSON.parse(legacyRaw);
+            if (Array.isArray(legacy)) {
+              legacy.filter(s => s && !s.builtIn).forEach(custom => {
+                if (!fresh.some(f => f.id === custom.id)) fresh.push(custom);
+              });
+            }
+            break;
           }
         }
       }
@@ -313,7 +318,7 @@ window.TWIN_LAYERS = (() => {
     const { isUser = true } = opts;
     const scan = _scans.find(s => s.id === scanId);
     if (!scan) return;
-    const clamped = Math.max(-40, Math.min(40, Math.round((Number(offsetM) || 0) * 10) / 10));
+    const clamped = Math.max(-45, Math.min(45, Math.round((Number(offsetM) || 0) * 10) / 10));
     scan.heightOffsetM = clamped;
     if (isUser) scan.userHeightOverride = true;
     _saveScans();
@@ -401,16 +406,13 @@ window.TWIN_LAYERS = (() => {
         GEO.setGoogle3DVisible(true);
       }
       const googleHolePolys = [];
-      const globeHolePolys = [];
       _loadedTilesets.forEach((entry, scanId) => {
         const scan = _scans.find(s => s.id === scanId);
         const ring = _getScanPolygonRing(scan, entry.tileset);
         if (ring) {
           const gPoly = _makeClipPolyFromRing(ring);
-          const glPoly = _makeClipPolyFromRing(ring);
           const ownPoly = _makeClipPolyFromRing(ring);
           if (gPoly) googleHolePolys.push(gPoly);
-          if (glPoly) globeHolePolys.push(glPoly);
           if (ownPoly) {
             // Trim ragged outer photogrammetry skirt right along the exact same watertight seam
             _setCollectionPolygons(entry.tileset, [ownPoly], true, true);
@@ -418,9 +420,9 @@ window.TWIN_LAYERS = (() => {
         }
       });
       _setCollectionPolygons(gTileset, googleHolePolys, false, googleHolePolys.length > 0);
-      // Also clip the underlying ESRI/World Terrain globe inside watertight drone footprints
-      // so lowered scans never experience terrain bleed-through or Z-fighting.
-      _setCollectionPolygons(globe, globeHolePolys, false, globeHolePolys.length > 0);
+      // Keep underlying ESRI satellite globe UNCLIPPED so any 1px boundary gap or sparse
+      // tree-edge triangle shows seamless satellite imagery instead of black outer space.
+      _setCollectionPolygons(globe, [], false, false);
     } else {
       // Solo Scan mode: disable clipping collections cleanly without destroying uniforms
       _loadedTilesets.forEach(entry => {
@@ -502,7 +504,7 @@ window.TWIN_LAYERS = (() => {
         if (typeof hBase === 'number' && Number.isFinite(hBase) && hBase > -300 &&
             typeof hScan === 'number' && Number.isFinite(hScan) && hScan > -300) {
           const diff = hBase - hScan;
-          if (Math.abs(diff) <= 35) deltas.push(diff);
+          if (Math.abs(diff) <= 45) deltas.push(diff);
         }
       }
 
@@ -518,7 +520,7 @@ window.TWIN_LAYERS = (() => {
       let sum = 0;
       for (let i = lo; i < hi; i++) sum += deltas[i];
       const residualStep = sum / (hi - lo);
-      const targetOffset = Math.max(-35, Math.min(35, Math.round((startOffset + residualStep) * 10) / 10));
+      const targetOffset = Math.max(-45, Math.min(45, Math.round((startOffset + residualStep) * 10) / 10));
 
       if (Math.abs(residualStep) >= 0.15 || !silent) {
         setScanHeightOffset(scanId, targetOffset, { isUser: !silent });
@@ -953,7 +955,7 @@ window.TWIN_LAYERS = (() => {
             ${isLoaded ? `
               <div class="twin-height-row">
                 <label for="twinSlider_${_esc(s.id)}">Vertical Snap</label>
-                <input id="twinSlider_${_esc(s.id)}" type="range" min="-30" max="30" step="0.1" value="${s.heightOffsetM || 0}" oninput="TWIN_LAYERS.setScanHeightOffset('${_esc(s.id)}', this.value)">
+                <input id="twinSlider_${_esc(s.id)}" type="range" min="-45" max="45" step="0.1" value="${s.heightOffsetM || 0}" oninput="TWIN_LAYERS.setScanHeightOffset('${_esc(s.id)}', this.value)">
                 <span id="twinScanH_${_esc(s.id)}">${_formatOffset(s.heightOffsetM || 0)}</span>
                 <button type="button" id="twinSnapBtn_${_esc(s.id)}" class="twin-snap-btn" onclick="TWIN_LAYERS.autoSnapScan('${_esc(s.id)}')" title="Measure surrounding Google 3D seam and snap scan flush">Auto-Snap</button>
               </div>` : ''}
