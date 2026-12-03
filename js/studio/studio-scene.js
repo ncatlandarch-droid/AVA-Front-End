@@ -10,7 +10,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=6';
+import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=7';
 
 const GREENSBORO_LAT_RAD = THREE.MathUtils.degToRad(36.0723);
 

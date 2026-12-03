@@ -11,7 +11,7 @@ import {
   TREE_SPECIES_META,
   evaluateSpeciesPhenology,
   evaluateTurfAndBedPhenology
-} from './studio-phenology.js?v=6';
+} from './studio-phenology.js?v=7';
 
 export { TREE_SPECIES_META };
 
@@ -524,6 +524,13 @@ export class StudioAssets {
           obj.scale.setScalar(ph.leafScale);
           const origHex = typeof obj.userData.origColorHex === 'number' ? obj.userData.origColorHex : 0xffffff;
           obj.material.color.setHex(origHex).multiply(ph.leafTint);
+          if (ph.autumnStrength > 0.01 && ph.fallHex) {
+            obj.material.emissive.setHex(ph.fallHex);
+            obj.material.emissiveIntensity = 0.24 * ph.autumnStrength;
+          } else {
+            obj.material.emissive.setHex(0x000000);
+            obj.material.emissiveIntensity = 0;
+          }
         }
       } else if (role === 'bloom') {
         obj.visible = ph.bloomVisible;

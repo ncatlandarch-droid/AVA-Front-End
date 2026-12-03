@@ -163,40 +163,50 @@ export function evaluateSpeciesPhenology(speciesKey, dayOfYear) {
     } else if (d < 140) {
       tint.setHex(sp.springTint || 0xf4fff2);
     }
-    return { leafVisible: true, leafScale: 1.0, leafTint: tint, bloomVisible };
+    return { leafVisible: true, leafScale: 1.0, leafTint: tint, autumnStrength: 0, fallHex: 0x000000, bloomVisible };
   }
 
   // Deciduous phenology curve:
   // 1. Dormant Winter (bare 3D trunk + fine twig skeleton!)
   if (d < sp.budStart || d > sp.dropEnd) {
-    return { leafVisible: false, leafScale: 0.0, leafTint: tint, bloomVisible };
+    return { leafVisible: false, leafScale: 0.0, leafTint: tint, autumnStrength: 0, fallHex: 0x000000, bloomVisible };
   }
 
   // 2. Spring Budbreak (leaves expand smoothly from 0.35 -> 1.0 with fresh chartreuse tint)
   if (d < sp.budFull) {
     const t = (d - sp.budStart) / Math.max(1, sp.budFull - sp.budStart);
     tint.setHex(sp.springTint || 0xd9f7b8).lerp(new THREE.Color(0xffffff), t);
-    return { leafVisible: true, leafScale: 0.36 + 0.64 * t, leafTint: tint, bloomVisible };
+    return { leafVisible: true, leafScale: 0.36 + 0.64 * t, leafTint: tint, autumnStrength: 0, fallHex: 0x000000, bloomVisible };
   }
 
   // 3. Full Summer Canopy
   if (d < sp.fallStart) {
-    return { leafVisible: true, leafScale: 1.0, leafTint: tint, bloomVisible };
+    return { leafVisible: true, leafScale: 1.0, leafTint: tint, autumnStrength: 0, fallHex: 0x000000, bloomVisible };
   }
 
-  // 4. Progressive Autumn Color Wave -> Leaf Thinning -> Winter Drop
-  const fallCol = new THREE.Color(sp.fallTint || 0xe68822);
+  // 4. Progressive Autumn Color Wave (HDR red/gold channel lift overcomes green leaf texture multiplication!)
+  const fallHex = sp.fallTint || 0xe68822;
+  const fc = new THREE.Color(fallHex);
+  // Target HDR multiplier that transforms green foliage texture into vivid sunlit crimson/orange/gold
+  const hdrFall = new THREE.Color(
+    0.55 + fc.r * 2.55,
+    0.35 + fc.g * 1.45,
+    0.08 + fc.b * 0.45
+  );
   if (d <= sp.fallPeak) {
     const t = (d - sp.fallStart) / Math.max(1, sp.fallPeak - sp.fallStart);
-    tint.lerp(fallCol, t * 0.88);
-    return { leafVisible: true, leafScale: 1.0 - 0.06 * t, leafTint: tint, bloomVisible };
+    tint.setRGB(1, 1, 1).lerp(hdrFall, t);
+    return { leafVisible: true, leafScale: 1.0 - 0.06 * t, leafTint: tint, autumnStrength: t, fallHex, bloomVisible };
   }
   const dropT = (d - sp.fallPeak) / Math.max(1, sp.dropEnd - sp.fallPeak);
-  tint.copy(fallCol).lerp(new THREE.Color(0x9b6434), dropT * 0.55);
+  const lateBrown = new THREE.Color(1.45, 0.72, 0.22);
+  tint.copy(hdrFall).lerp(lateBrown, dropT * 0.65);
   return {
     leafVisible: true,
     leafScale: Math.max(0.28, 0.94 - dropT * 0.66),
     leafTint: tint,
+    autumnStrength: Math.max(0.15, 1.0 - dropT * 0.7),
+    fallHex,
     bloomVisible
   };
 }
