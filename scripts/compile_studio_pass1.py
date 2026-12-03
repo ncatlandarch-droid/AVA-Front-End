@@ -698,15 +698,15 @@ def build_tree_glb(out_path, species_key, cfg):
 
     scene = trimesh.Scene()
 
-    # 1. Trunk & 3-tier winter branch skeleton
-    bark_mat = PBRMaterial(name=f"{species_key}_bark", baseColorTexture=bark_diff, baseColorFactor=[1, 1, 1, 1], normalTexture=bark_norm, metallicFactor=0.0, roughnessFactor=0.92, doubleSided=True)
+    # 1. Trunk & 3-tier winter branch skeleton (MUST use floats [1.0, 1.0, 1.0, 1.0] so trimesh never treats as uint8 1/255!)
+    bark_mat = PBRMaterial(name=f"{species_key}_bark", baseColorTexture=bark_diff, baseColorFactor=[1.0, 1.0, 1.0, 1.0], normalTexture=bark_norm, metallicFactor=0.0, roughnessFactor=0.92, doubleSided=True)
     bm = trimesh.Trimesh(vertices=np.vstack(bark_v), faces=np.vstack(bark_f), process=False)
     bm.visual = TextureVisuals(uv=np.vstack(bark_uv), material=bark_mat)
     scene.add_geometry(bm, node_name=f"{species_key}_trunk_branches")
 
     # 2. Primary foliage cards (canopy_cards)
     lv, luv, lf = build_cards(anchors, scale_mult=1.0, seed_off=10)
-    leaf_mat = PBRMaterial(name=f"{species_key}_foliage_cards", baseColorTexture=leaf_sprite, baseColorFactor=[1, 1, 1, 1], metallicFactor=0.0, roughnessFactor=cfg.get("leaf_roughness", 0.84), alphaMode="MASK", alphaCutoff=0.45, doubleSided=True)
+    leaf_mat = PBRMaterial(name=f"{species_key}_foliage_cards", baseColorTexture=leaf_sprite, baseColorFactor=[1.0, 1.0, 1.0, 1.0], metallicFactor=0.0, roughnessFactor=cfg.get("leaf_roughness", 0.84), alphaMode="MASK", alphaCutoff=0.45, doubleSided=True)
     lm = trimesh.Trimesh(vertices=lv, faces=lf, process=False)
     lm.visual = TextureVisuals(uv=luv, material=leaf_mat)
     scene.add_geometry(lm, node_name=f"{species_key}_canopy_cards")
@@ -716,7 +716,7 @@ def build_tree_glb(out_path, species_key, cfg):
         b_sprite = make_sprite(cfg.get("bloom_shape", "bloom"), cfg["bloom_palette"], twig_rgb=trunk_col, n_items=cfg.get("n_blooms", 90), seed=cfg["seed"] + 33, is_bloom=True)
         b_anchors = anchors[::2] if cfg.get("bloom_density", 0.5) < 0.75 else anchors
         bv, buv, bf = build_cards(b_anchors, scale_mult=cfg.get("bloom_scale", 0.92), seed_off=44)
-        bloom_mat = PBRMaterial(name=f"{species_key}_bloom_cards", baseColorTexture=b_sprite, baseColorFactor=[1, 1, 1, 1], metallicFactor=0.0, roughnessFactor=0.78, alphaMode="MASK", alphaCutoff=0.45, doubleSided=True)
+        bloom_mat = PBRMaterial(name=f"{species_key}_bloom_cards", baseColorTexture=b_sprite, baseColorFactor=[1.0, 1.0, 1.0, 1.0], metallicFactor=0.0, roughnessFactor=0.78, alphaMode="MASK", alphaCutoff=0.45, doubleSided=True)
         blm = trimesh.Trimesh(vertices=bv, faces=bf, process=False)
         blm.visual = TextureVisuals(uv=buv, material=bloom_mat)
         scene.add_geometry(blm, node_name=f"{species_key}_bloom_cards")

@@ -10,7 +10,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=5';
+import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=6';
 
 const GREENSBORO_LAT_RAD = THREE.MathUtils.degToRad(36.0723);
 
@@ -65,6 +65,7 @@ export class StudioScene {
     this.solarHour = 11.5;
     this.orthoHalfHeight = 28.0;
     this.aoEnabled = true;
+    this._aoExcludedGroups = [];
     this.keys = new Set();
     this._tween = null;
     this._frameCallbacks = [];
@@ -190,7 +191,18 @@ export class StudioScene {
         samples: 12,
         distanceFallOff: 1.0
       });
-      this.gtaoPass.blendIntensity = 0.68;
+      this.gtaoPass.blendIntensity = 0.58;
+      // Exclude alpha-cutout foliage/shrub groups from GTAO depth/normal pass so cards NEVER ghost as grey boxes!
+      const origGtaoRender = this.gtaoPass.render.bind(this.gtaoPass);
+      this.gtaoPass.render = (renderer, writeBuffer, readBuffer, deltaTime, maskActive) => {
+        const prevVis = this._aoExcludedGroups.map((g) => g.visible);
+        this._aoExcludedGroups.forEach((g) => { g.visible = false; });
+        try {
+          origGtaoRender(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+        } finally {
+          this._aoExcludedGroups.forEach((g, idx) => { g.visible = prevVis[idx]; });
+        }
+      };
       this.composer.addPass(this.gtaoPass);
 
       this.outputPass = new OutputPass();
@@ -232,6 +244,12 @@ export class StudioScene {
     this.orthoCam.top = oh;
     this.orthoCam.bottom = -oh;
     this.orthoCam.updateProjectionMatrix();
+  }
+
+  excludeFromAmbientOcclusion(group) {
+    if (group && !this._aoExcludedGroups.includes(group)) {
+      this._aoExcludedGroups.push(group);
+    }
   }
 
   setAmbientOcclusionEnabled(enabled) {

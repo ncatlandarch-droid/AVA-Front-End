@@ -11,7 +11,7 @@ import {
   TREE_SPECIES_META,
   evaluateSpeciesPhenology,
   evaluateTurfAndBedPhenology
-} from './studio-phenology.js?v=5';
+} from './studio-phenology.js?v=6';
 
 export { TREE_SPECIES_META };
 
@@ -53,6 +53,9 @@ export class StudioAssets {
     this.scene.add(this.treesGroup);
     this.scene.add(this.planRingsGroup);
     this.planRingsGroup.visible = false;
+    // Keep alpha-cutout foliage & shrubs crisp without GTAO bounding-box halos!
+    this.studio.excludeFromAmbientOcclusion?.(this.treesGroup);
+    this.studio.excludeFromAmbientOcclusion?.(this.bedsGroup);
 
     this.partMeshes = [];
     this.lawnMeshes = [];
@@ -357,6 +360,7 @@ export class StudioAssets {
   _polishTreeTemplate(treeScene) {
     treeScene.traverse((obj) => {
       if (!obj.isMesh) return;
+      if (!obj.geometry.attributes.normal) obj.geometry.computeVertexNormals();
       obj.castShadow = true;
       obj.receiveShadow = true;
       const mat = obj.material;

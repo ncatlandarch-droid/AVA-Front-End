@@ -8,7 +8,7 @@ const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 
-function auditGlbTexcoords(relPath) {
+function auditGlbTexcoords(relPath, checkTreeUnitColor = false) {
   const full = path.join(ROOT, relPath);
   assert.ok(fs.existsSync(full), `Missing GLB: ${relPath}`);
   const buf = fs.readFileSync(full);
@@ -16,6 +16,14 @@ function auditGlbTexcoords(relPath) {
   const jLen = buf.readUInt32LE(12);
   const gltf = JSON.parse(buf.slice(20, 20 + jLen).toString('utf8'));
   const mats = gltf.materials || [];
+  if (checkTreeUnitColor) {
+    for (const mat of mats) {
+      const bcf = mat.pbrMetallicRoughness?.baseColorFactor;
+      if (bcf) {
+        assert.ok(bcf.every((v) => v >= 0.95), `${relPath}: material ${mat.name} has corrupted baseColorFactor=${JSON.stringify(bcf)}`);
+      }
+    }
+  }
   let primCount = 0;
   for (const mesh of (gltf.meshes || [])) {
     for (const prim of (mesh.primitives || [])) {
@@ -88,7 +96,7 @@ const all8Trees = [
   'river_birch', 'crape_myrtle', 'southern_magnolia', 'foster_holly'
 ];
 for (const t of all8Trees) {
-  auditGlbTexcoords(`data/models/trees/${t}.glb`);
+  auditGlbTexcoords(`data/models/trees/${t}.glb`, true);
 }
 console.log(`PASS [4/4]: WebGL GLB audit passed (courtyard=${cStats.meshes}, context=${bStats.meshes}, apron=${aStats.meshes}, 8 tree species)`);
 console.log('ALL THREE.JS STUDIO PASS 1 TESTS PASSED!');

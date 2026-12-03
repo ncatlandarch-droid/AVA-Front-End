@@ -1,11 +1,11 @@
 // js/studio/studio-main.js
 // Entry orchestrator for AVA Phase A Standalone Three.js Architectural 3D Studio (Pass 1 Realism).
 
-import { StudioScene } from './studio-scene.js?v=5';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=5';
-import { dayOfYearToDateParts } from './studio-phenology.js?v=5';
-import { StudioInspector } from './studio-inspector.js?v=5';
-import { StudioAvaBridge } from './studio-ava-bridge.js?v=5';
+import { StudioScene } from './studio-scene.js?v=6';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=6';
+import { dayOfYearToDateParts } from './studio-phenology.js?v=6';
+import { StudioInspector } from './studio-inspector.js?v=6';
+import { StudioAvaBridge } from './studio-ava-bridge.js?v=6';
 
 function $(id) {
   return document.getElementById(id);
