@@ -541,19 +541,20 @@ Explain landscape architecture concepts, SITES v2 sustainability credits, site d
     
     let answerText = '';
     const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-    let apiKey = state.geminiKey;
-    if (!apiKey && !isLocal) {
-      try {
-        const keyResp = await fetch('/.netlify/functions/gemini-image-key', { method: 'POST' });
-        if (keyResp.ok) { apiKey = (await keyResp.json()).key; }
-      } catch (_) {}
-    }
-
-    if (apiKey) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    if (isLocal && state.geminiKey) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${state.geminiKey}`;
       const resp = await fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        answerText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+    } else if (!isLocal) {
+      const resp = await fetch('/.netlify/functions/gemini-proxy', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'gemini-2.5-flash', payload })
       });
       if (resp.ok) {
         const data = await resp.json();

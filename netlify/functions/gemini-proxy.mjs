@@ -1,8 +1,30 @@
 // Netlify Function: Proxy Gemini API calls with server-side API key
+function isAllowedOrigin(request) {
+  const origin = request.headers.get('origin') || '';
+  const referer = request.headers.get('referer') || '';
+  const allowedHosts = ['thinkava.app', 'see-platform.netlify.app'];
+  const localHosts = ['localhost', '127.0.0.1'];
+  const check = (val) => {
+    try {
+      const u = new URL(val);
+      if (u.protocol === 'https:' && (allowedHosts.includes(u.hostname) || u.hostname.endsWith('--see-platform.netlify.app'))) {
+        return true;
+      }
+      return u.protocol === 'http:' && localHosts.includes(u.hostname);
+    } catch { return false; }
+  };
+  return check(origin) || check(referer);
+}
+
 export default async (request) => {
   if (request.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405, headers: { 'Content-Type': 'application/json' }
+    });
+  }
+  if (!isAllowedOrigin(request)) {
+    return new Response(JSON.stringify({ error: 'Unauthorized origin' }), {
+      status: 403, headers: { 'Content-Type': 'application/json' }
     });
   }
 
