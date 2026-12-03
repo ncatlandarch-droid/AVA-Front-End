@@ -1,0 +1,304 @@
+// js/studio/studio-inspector.js
+// Raycast hover/click inspection across all 70 SketchUp v13 semantic parts & surrounding buildings,
+// live RS Means cost + SITES v2 estimator, and CSV Takeoff exporter.
+
+import * as THREE from 'three';
+import { CATEGORY_COLORS } from './studio-assets.js';
+
+function hexToCss(hex) {
+  return '#' + hex.toString(16).padStart(6, '0');
+}
+
+function formatMoney(n) {
+  return '$' + Math.round(n).toLocaleString('en-US');
+}
+
+export class StudioInspector {
+  constructor(studioScene, studioAssets, uiRefs) {
+    this.studio = studioScene;
+    this.assets = studioAssets;
+    this.ui = uiRefs;
+
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    this.hoveredMesh = null;
+    this.selectedMesh = null;
+    this.plantMode = false;
+    this._origEmissive = new WeakMap();
+    this._pointerDownXY = [0, 0];
+
+    this._bindPointerEvents();
+  }
+
+  _bindPointerEvents() {
+    const canvas = this.studio.canvas;
+
+    canvas.addEventListener('pointerdown', (e) => {
+      this._pointerDownXY = [e.clientX, e.clientY];
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      this._updatePointerNDC(e);
+      if (this.plantMode) {
+        this._hideTooltip();
+        return;
+      }
+      this._handleHover(e);
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      this._setHoverMesh(null);
+      this._hideTooltip();
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      if (e.button !== 0) return;
+      const dist = Math.hypot(e.clientX - this._pointerDownXY[0], e.clientY - this._pointerDownXY[1]);
+      if (dist > 5) return; // Drag orbit, not click
+      this._updatePointerNDC(e);
+
+      if (this.plantMode && typeof this.onPlantClick === 'function') {
+        this.raycaster.setFromCamera(this.pointer, this.studio.activeCamera);
+        const hits = this.raycaster.intersectObjects(this.assets.lawnMeshes, false);
+        if (hits.length > 0) {
+          this.onPlantClick(hits[0].point);
+        } else {
+          this.onPlantMiss?.();
+        }
+        return;
+      }
+
+      this._handleSelect();
+    });
+  }
+
+  _updatePointerNDC(e) {
+    const rect = this.studio.canvas.getBoundingClientRect();
+    this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  }
+
+  _pickTarget() {
+    this.raycaster.setFromCamera(this.pointer, this.studio.activeCamera);
+    const candidates = [
+      ...this.assets.partMeshes,
+      ...(this.assets.contextGroup.visible ? this.assets.contextMeshes : [])
+    ];
+    const hits = this.raycaster.intersectObjects(candidates, false);
+    return hits.length > 0 ? hits[0].object : null;
+  }
+
+  _applyTint(mesh, hex, intensity) {
+    if (!mesh || !mesh.material || !mesh.material.emissive) return;
+    if (!this._origEmissive.has(mesh)) {
+      this._origEmissive.set(mesh, {
+        color: mesh.material.emissive.clone(),
+        intensity: mesh.material.emissiveIntensity ?? 1
+      });
+    }
+    mesh.material.emissive.setHex(hex);
+    mesh.material.emissiveIntensity = intensity;
+  }
+
+  _restoreTint(mesh) {
+    if (!mesh || !mesh.material || !mesh.material.emissive) return;
+    const saved = this._origEmissive.get(mesh);
+    if (saved) {
+      mesh.material.emissive.copy(saved.color);
+      mesh.material.emissiveIntensity = saved.intensity;
+    } else {
+      mesh.material.emissive.setHex(0x000000);
+      mesh.material.emissiveIntensity = 1;
+    }
+  }
+
+  _setHoverMesh(mesh) {
+    if (mesh === this.hoveredMesh) return;
+    if (this.hoveredMesh && this.hoveredMesh !== this.selectedMesh) {
+      this._restoreTint(this.hoveredMesh);
+    }
+    this.hoveredMesh = mesh;
+    if (mesh && mesh !== this.selectedMesh) {
+      this._applyTint(mesh, 0x38bdf8, 0.24);
+    }
+  }
+
+  clearVisualHighlights() {
+    if (this.hoveredMesh) this._restoreTint(this.hoveredMesh);
+    if (this.selectedMesh) this._restoreTint(this.selectedMesh);
+    this._hideTooltip();
+  }
+
+  restoreVisualHighlights() {
+    if (this.selectedMesh) this._applyTint(this.selectedMesh, 0xfdb927, 0.36);
+  }
+
+  _handleHover(e) {
+    const hit = this._pickTarget();
+    this._setHoverMesh(hit);
+    if (!hit) {
+      this._hideTooltip();
+      return;
+    }
+    const p = hit.userData.partInfo;
+    const b = hit.userData.buildingInfo;
+    const tip = this.ui.tooltip;
+    if (!tip) return;
+
+    if (p) {
+      this.ui.tooltipCat.textContent = p.label || p.category;
+      this.ui.tooltipName.textContent = p.name;
+      this.ui.tooltipMeta.textContent = `${p.area_ft2.toLocaleString()} ft² · Click to inspect`;
+    } else if (b) {
+      this.ui.tooltipCat.textContent = 'Campus Architecture Context';
+      this.ui.tooltipName.textContent = b.name;
+      this.ui.tooltipMeta.textContent = `Height ${Math.round(b.heightM * 3.28084)} ft (${b.heightM} m) · Click to inspect`;
+    } else {
+      this._hideTooltip();
+      return;
+    }
+
+    const rect = this.studio.container.getBoundingClientRect();
+    const x = Math.min(rect.width - 250, Math.max(10, e.clientX - rect.left));
+    const y = Math.min(rect.height - 95, Math.max(10, e.clientY - rect.top));
+    tip.style.left = `${x}px`;
+    tip.style.top = `${y}px`;
+    tip.classList.remove('hidden');
+  }
+
+  _hideTooltip() {
+    this.ui.tooltip?.classList.add('hidden');
+  }
+
+  _handleSelect() {
+    const hit = this._pickTarget();
+    if (this.selectedMesh) {
+      this._restoreTint(this.selectedMesh);
+    }
+    this.selectedMesh = hit;
+    if (hit) {
+      this._applyTint(hit, 0xfdb927, 0.38);
+      this._renderSelectedCard(hit);
+      if (typeof this.onPartSelected === 'function') {
+        this.onPartSelected(hit.userData.partInfo || hit.userData.buildingInfo);
+      }
+    }
+  }
+
+  _renderSelectedCard(mesh) {
+    const card = this.ui.selectedPartCard;
+    if (!card) return;
+    const p = mesh.userData.partInfo;
+    const b = mesh.userData.buildingInfo;
+
+    if (p) {
+      const costStr = p.estCost > 0 ? formatMoney(p.estCost) : 'Existing / Verify';
+      const unitStr = p.unitCostSF > 0 ? `$${p.unitCostSF.toFixed(2)} / ft²` : 'Unit Allowance';
+      card.innerHTML = `
+        <span class="mini-badge gold">${this._esc(p.label)}</span>
+        <div class="inspect-title">${this._esc(p.name)}</div>
+        <div class="inspect-grid">
+          <div class="inspect-stat"><span>Plan Area</span><strong>${p.area_ft2.toLocaleString()} ft²</strong></div>
+          <div class="inspect-stat"><span>Metric Area</span><strong>${p.area_m2.toLocaleString()} m²</strong></div>
+          <div class="inspect-stat"><span>RS Means Basis</span><strong>${this._esc(unitStr)}</strong></div>
+          <div class="inspect-stat"><span>Est. Value</span><strong>${this._esc(costStr)}</strong></div>
+        </div>
+        <div class="inspect-sites">${this._esc(p.sitesCredit)}</div>
+      `;
+    } else if (b) {
+      const hFt = Math.round(b.heightM * 3.28084);
+      card.innerHTML = `
+        <span class="mini-badge">Architectural Facade Context</span>
+        <div class="inspect-title">${this._esc(b.name)}</div>
+        <div class="inspect-grid">
+          <div class="inspect-stat"><span>Building Height</span><strong>${hFt} ft (${b.heightM} m)</strong></div>
+          <div class="inspect-stat"><span>Mesh Fidelity</span><strong>${b.triangles.toLocaleString()} tris</strong></div>
+        </div>
+        <div class="inspect-sites">SITES S1 Context Lock · Fixed Architectural Envelope</div>
+      `;
+    }
+  }
+
+  renderDashboardMetrics() {
+    const man = this.assets.manifest;
+    if (!man?.summary) return;
+    const cats = man.summary.categories || [];
+    const totalSF = man.summary.totalSurfaceSF || 14901.9;
+    const canopy = this.assets.getCanopyStats();
+
+    const lawnCat = cats.find((c) => c.category === 'lawn');
+    const lawnSF = lawnCat ? lawnCat.area_ft2 : 7459.1;
+    const perviousPct = Math.round((lawnSF / totalSF) * 100);
+    const hardscapePct = Math.max(0, 100 - perviousPct);
+
+    const baseCost = cats.reduce((acc, c) => acc + (c.estCost || 0), 0);
+    const understoryCost = canopy.understoryActive ? Math.round(lawnSF * 3.8) : 0;
+    const grandTotal = baseCost + canopy.addedTreeCost + understoryCost;
+
+    // Live SITES v2 Projection (baseline 63 + canopy + native understory + native tree bonus)
+    let sitesEst = 63;
+    sitesEst += Math.min(18, Math.round(canopy.canopyPct * 0.65));
+    sitesEst += canopy.understoryActive ? 14 : 0;
+    sitesEst += Math.min(12, canopy.nativeCount * 3);
+    sitesEst = Math.min(185, sitesEst);
+    const tier = sitesEst >= 135 ? 'Platinum' : sitesEst >= 100 ? 'Gold' : sitesEst >= 85 ? 'Silver' : sitesEst >= 70 ? 'Certified' : 'Baseline';
+
+    if (this.ui.hudTotalSF) this.ui.hudTotalSF.textContent = `${Math.round(totalSF).toLocaleString()} ft²`;
+    if (this.ui.hudCanopyPct) this.ui.hudCanopyPct.textContent = `${canopy.canopyPct}% (${canopy.treeCount} trees)`;
+    if (this.ui.hudSitesEst) this.ui.hudSitesEst.textContent = `${sitesEst} / 200 · ${tier}`;
+    if (this.ui.kpiPervious) this.ui.kpiPervious.textContent = `${hardscapePct}% / ${perviousPct}%`;
+    if (this.ui.kpiTotalCost) this.ui.kpiTotalCost.textContent = formatMoney(grandTotal);
+
+    if (this.ui.catList) {
+      const rows = cats.map((c) => {
+        const dot = hexToCss(CATEGORY_COLORS[c.category] ?? 0x94a3b8);
+        return `
+          <div class="cat-row">
+            <div class="cat-row-left">
+              <span class="cat-dot" style="background:${dot}"></span>
+              <span class="cat-row-name" title="${this._esc(c.label)}">${this._esc(c.label)} (${c.count})</span>
+            </div>
+            <span class="cat-row-val">${Math.round(c.area_ft2).toLocaleString()} ft²</span>
+          </div>
+        `;
+      });
+      if (canopy.plantedCount > 0) {
+        rows.unshift(`
+          <div class="cat-row">
+            <div class="cat-row-left">
+              <span class="cat-dot" style="background:#22c55e"></span>
+              <span class="cat-row-name">Proposed New Trees (${canopy.plantedCount})</span>
+            </div>
+            <span class="cat-row-val">${formatMoney(canopy.addedTreeCost)}</span>
+          </div>
+        `);
+      }
+      this.ui.catList.innerHTML = rows.join('');
+    }
+  }
+
+  exportTakeoffCSV() {
+    const man = this.assets.manifest;
+    if (!man?.parts) return;
+    const headers = ['NodeID', 'Category', 'Element Name', 'Area_SF', 'Area_M2', 'Height_M', 'RSMeans_Unit_SF', 'Est_Cost_USD', 'SITES_v2_Credit'];
+    const lines = [headers.join(',')];
+    for (const p of man.parts) {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      lines.push([
+        esc(p.nodeId), esc(p.label), esc(p.name),
+        p.area_ft2, p.area_m2, p.heightM, p.unitCostSF, p.estCost, esc(p.sitesCredit)
+      ].join(','));
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `AVA_Inspiration_Courtyard_v13_Takeoff_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  _esc(str) {
+    return String(str ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+}

@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AVA 3D Architectural Studio — Inspiration Courtyard · Think! Design &amp; Planning</title>
+  <meta name="description" content="Standalone Three.js Architectural 3D Studio and True-Scale Orthographic Plan Workspace for Inspiration Courtyard by Think! Design and Planning, LLC." />
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/three-studio.css?v=1" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Top Architectural Studio Bar -->
+  <header class="studio-header" role="banner">
+    <div class="studio-brand">
+      <a href="index.html" class="brand-back" aria-label="Return to AVA Geoscope">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5" /><path d="M12 19l-7-7 7-7" />
+        </svg>
+        <span>Geoscope</span>
+      </a>
+      <div class="brand-divider" aria-hidden="true"></div>
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
+          <rect x="2" y="2" width="32" height="32" rx="8" fill="url(#avaGrad)" stroke="#FDB927" stroke-width="1.5" />
+          <path d="M10 25L18 9L26 25" stroke="#FDB927" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M13.5 19.5H22.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" />
+          <defs>
+            <linearGradient id="avaGrad" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#004684" /><stop offset="1" stop-color="#002347" />
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div class="brand-titles">
+        <div class="brand-row">
+          <h1>AVA Architectural 3D Studio</h1>
+          <span class="phase-pill">Phase A Sandbox</span>
+        </div>
+        <p class="brand-sub">Inspiration Courtyard (v13 PBR + Monroe &amp; McNair Facades) · Think! Design &amp; Planning</p>
+      </div>
+    </div>
+
+    <!-- Center Projection Mode Switcher -->
+    <nav class="mode-switcher" aria-label="Viewport projection mode">
+      <button type="button" id="btnMode3D" class="mode-btn active" aria-pressed="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />
+        </svg>
+        <span>3D Studio</span>
+      </button>
+      <button type="button" id="btnModeOrtho" class="mode-btn" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M9 21V9" />
+        </svg>
+        <span>2D Ortho Plan</span>
+      </button>
+      <button type="button" id="btnWalkMode" class="mode-btn" aria-pressed="false" title="First-Person Walk (W A S D + drag look)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="5" r="2" /><path d="M9 20l2-6 3 2v4M13 10l-2 4-3-1M14 10l3 2" />
+        </svg>
+        <span>Walk</span>
+      </button>
+    </nav>
+
+    <!-- Right Hero Actions -->
+    <div class="header-actions">
+      <button type="button" id="btnSnapshot" class="ghost-btn" title="Save clean PNG viewport snapshot">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+        <span>Snapshot</span>
+      </button>
+      <button type="button" id="btnRenderAVA" class="ava-cta-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
+        </svg>
+        <span>Render in AVA</span>
+      </button>
+      <button type="button" id="btnToggleDrawer" class="icon-btn" aria-expanded="true" aria-controls="studioDrawer" title="Toggle Inspector Panel (H)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2" /><path d="M15 3v18" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="studio-main">
+    <!-- Full-Bleed 3D WebGL Canvas Container -->
+    <section id="studioCanvasWrap" class="canvas-stage" aria-label="Interactive 3D Architectural Viewport">
+      <canvas id="studioCanvas"></canvas>
+
+      <!-- Loading Curtain -->
+      <div id="loadingOverlay" class="loading-overlay" role="status" aria-live="polite">
+        <div class="loading-card">
+          <div class="loading-spinner" aria-hidden="true"></div>
+          <h2 id="loadingTitle">Initializing Three.js Architectural Studio</h2>
+          <p id="loadingSub">Streaming v13 PBR Courtyard, Monroe &amp; McNair Facades, and 3D Botanical Trees...</p>
+          <div class="loading-track">
+            <div id="loadingBar" class="loading-bar" style="width: 8%;"></div>
+          </div>
+          <span id="loadingPct" class="loading-pct">8%</span>
+        </div>
+      </div>
+
+      <!-- Top-Left Compact Live Metrics Pill -->
+      <div class="hud-topleft" aria-label="Live site metrics">
+        <div class="metric-chip">
+          <span class="chip-label">Site Core</span>
+          <strong id="hudTotalSF">14,902 ft²</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="chip-label">Canopy</span>
+          <strong id="hudCanopyPct">9.7%</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="chip-label">Est. SITES v2</span>
+          <strong id="hudSitesEst" class="accent-green">76 / 200</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="chip-label">Sun (Greensboro)</span>
+          <strong id="hudSunTime">11:30 AM · Summer</strong>
+        </div>
+      </div>
+
+      <!-- Plant Mode Banner (shown only while planting) -->
+      <div id="plantModeBanner" class="plant-banner hidden" role="status">
+        <span>Click any courtyard planting bed to place <strong id="plantSpeciesLabel">Eastern Redbud</strong></span>
+        <button type="button" id="btnCancelPlant" class="banner-cancel">Done (Esc)</button>
+      </div>
+
+      <!-- Hover Part Tooltip -->
+      <div id="partTooltip" class="part-tooltip hidden" role="tooltip">
+        <div id="tooltipCat" class="tooltip-cat">Walks &amp; Plaza</div>
+        <div id="tooltipName" class="tooltip-name">Walks and plaza paving 01</div>
+        <div id="tooltipMeta" class="tooltip-meta">5,980 ft² · Click to inspect</div>
+      </div>
+
+      <!-- Bottom-Left True-North Compass & Scale Bar -->
+      <div class="hud-bottomleft">
+        <div class="compass-pill" title="True North orientation (Click to align North-Up)">
+          <button type="button" id="btnAlignNorth" class="compass-btn" aria-label="Align camera North Up">
+            <svg id="compassNeedle" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+              <circle cx="18" cy="18" r="15" fill="rgba(9,17,30,0.75)" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" />
+              <polygon points="18,5 21.5,18 18,15.5 14.5,18" fill="#FDB927" />
+              <polygon points="18,31 21.5,18 18,20.5 14.5,18" fill="#64748b" />
+              <text x="18" y="13" text-anchor="middle" fill="#09111e" font-size="6.5" font-weight="800" font-family="Inter,sans-serif">N</text>
+            </svg>
+          </button>
+          <div class="compass-readout">
+            <span id="hudProjectionTag">3D Perspective</span>
+            <small id="hudCameraAlt">Eye-Level · 60 FPS</small>
+          </div>
+        </div>
+        <div id="orthoScaleBar" class="scale-bar hidden" aria-label="Orthographic plan graphic scale">
+          <div class="scale-ticks">
+            <span class="scale-seg dark"></span>
+            <span class="scale-seg light"></span>
+          </div>
+          <div class="scale-labels">
+            <span>0</span>
+            <span id="scaleMidLabel">20 ft</span>
+            <span id="scaleMaxLabel">40 ft</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Center Camera Preset Dock -->
+      <div class="camera-dock" role="toolbar" aria-label="Camera viewpoints">
+        <button type="button" class="cam-pill active" data-preset="hero" title="Shortcut: 1">
+          <span class="kbd">1</span> Hero Aerial
+        </button>
+        <button type="button" class="cam-pill" data-preset="entry" title="Shortcut: 2">
+          <span class="kbd">2</span> East Entry
+        </button>
+        <button type="button" class="cam-pill" data-preset="canopy" title="Shortcut: 3">
+          <span class="kbd">3</span> Under Canopy
+        </button>
+        <button type="button" class="cam-pill" data-preset="monroe" title="Shortcut: 4">
+          <span class="kbd">4</span> Monroe Plaza
+        </button>
+        <button type="button" class="cam-pill" data-preset="mcnair" title="Shortcut: 5">
+          <span class="kbd">5</span> McNair Tower
+        </button>
+        <button type="button" class="cam-pill" data-preset="ortho" title="Shortcut: 6 / O">
+          <span class="kbd">6</span> Ortho Plan
+        </button>
+      </div>
+    </section>
+
+    <!-- Collapsible Right Studio Inspector Drawer -->
+    <aside id="studioDrawer" class="studio-drawer" aria-label="Architectural Studio Controls">
+      <div class="drawer-tabs" role="tablist">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="env">Scene</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="trees">Trees</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="takeoff">Takeoff</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="render">AVA AI</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- TAB 1: ENVIRONMENT & LAYERS -->
+        <div id="tab-env" class="tab-pane active" role="tabpanel">
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Greensboro Sun &amp; Atmosphere</h3>
+              <span id="sunAltitudeBadge" class="mini-badge">64° Alt</span>
+            </div>
+            <label class="slider-row" for="sunTimeSlider">
+              <span>Solar Time</span>
+              <output id="sunTimeOut">11:30 AM</output>
+            </label>
+            <input type="range" id="sunTimeSlider" min="6.5" max="19.5" step="0.25" value="11.5" />
+
+            <div class="preset-grid-3" role="group" aria-label="Sky atmosphere presets">
+              <button type="button" class="seg-btn active" data-sky="clear">Carolina Blue</button>
+              <button type="button" class="seg-btn" data-sky="golden">Golden Hour</button>
+              <button type="button" class="seg-btn" data-sky="overcast">Soft Overcast</button>
+            </div>
+
+            <div class="sub-label">Season &amp; Foliage Palette</div>
+            <div class="preset-grid-4" role="group" aria-label="Seasonal foliage palette">
+              <button type="button" class="seg-btn" data-season="spring">Spring</button>
+              <button type="button" class="seg-btn active" data-season="summer">Summer</button>
+              <button type="button" class="seg-btn" data-season="autumn">Autumn</button>
+              <button type="button" class="seg-btn" data-season="winter">Winter</button>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Architectural Layers</h3>
+              <span class="mini-badge">v13 Unified</span>
+            </div>
+            <label class="toggle-row">
+              <span>
+                <strong>Monroe &amp; McNair Facades</strong>
+                <small>78,808 tris · reflective glass + brick</small>
+              </span>
+              <input type="checkbox" id="chkContextBuildings" checked />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>Pix4D Campus Ortho Apron</strong>
+                <small>May 30 2026 2-cm UTM17N ground</small>
+              </span>
+              <input type="checkbox" id="chkOrthoApron" checked />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>Proposed Native Understory</strong>
+                <small>242 swaying Piedmont grasses &amp; perennials</small>
+              </span>
+              <input type="checkbox" id="chkNativePlanting" checked />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>Plan Landcover Color Overlay</strong>
+                <small>CAD zoning wash for 2D Ortho Plans</small>
+              </span>
+              <input type="checkbox" id="chkPlanOverlay" />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>Architectural Soft Shadows</strong>
+                <small>Real-time PCF 2048px solar shadows</small>
+              </span>
+              <input type="checkbox" id="chkShadows" checked />
+            </label>
+          </div>
+
+          <div class="panel-group compact-help">
+            <h3>Navigation Shortcuts</h3>
+            <ul>
+              <li><span>Orbit / Pan / Zoom</span><kbd>Drag · R-Drag · Wheel</kbd></li>
+              <li><span>First-Person Walk</span><kbd>W A S D</kbd></li>
+              <li><span>Toggle 2D Ortho Plan</span><kbd>O</kbd></li>
+              <li><span>Hide / Show HUD</span><kbd>H</kbd></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- TAB 2: TREES & 4D CANOPY -->
+        <div id="tab-trees" class="tab-pane" role="tabpanel">
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>4D Canopy Growth Timeline</h3>
+              <span id="growthYearBadge" class="mini-badge gold">Yr 10 · Existing</span>
+            </div>
+            <label class="slider-row" for="growthSlider">
+              <span>Canopy Maturity</span>
+              <output id="growthOut">100% Scale</output>
+            </label>
+            <input type="range" id="growthSlider" min="1" max="25" step="1" value="10" />
+            <div class="range-ticks">
+              <span>Yr 1 (Install)</span>
+              <span>Yr 10 (Now)</span>
+              <span>Yr 25 (Mature)</span>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <h3>Existing Canopy Inventory (Swap Live)</h3>
+            <div class="field-block">
+              <label for="selT1">T1 · Central Island (39 ft · 35 cm DBH)</label>
+              <select id="selT1" class="studio-select">
+                <option value="trident_maple" selected>Trident Maple (Acer buergerianum)</option>
+                <option value="linden">American Linden (Tilia americana)</option>
+                <option value="eastern_redbud">Eastern Redbud — NC Native (Cercis canadensis)</option>
+                <option value="willow_oak">Willow Oak — NC Native (Quercus phellos)</option>
+              </select>
+            </div>
+            <div class="field-block">
+              <label for="selT2">T2 · East Berm (35 ft · 55 cm DBH)</label>
+              <select id="selT2" class="studio-select">
+                <option value="linden" selected>American Linden (Tilia americana)</option>
+                <option value="trident_maple">Trident Maple (Acer buergerianum)</option>
+                <option value="eastern_redbud">Eastern Redbud — NC Native (Cercis canadensis)</option>
+                <option value="willow_oak">Willow Oak — NC Native (Quercus phellos)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Interactive Click-to-Plant</h3>
+              <span id="plantedCountBadge" class="mini-badge">0 Added</span>
+            </div>
+            <p class="panel-note">Select a Piedmont native species, activate Plant Mode, then click directly inside any courtyard bed.</p>
+            <div class="field-block">
+              <label for="selPlantSpecies">Species to Plant</label>
+              <select id="selPlantSpecies" class="studio-select">
+                <option value="eastern_redbud" selected>Eastern Redbud (NC Native · Spring Bloom)</option>
+                <option value="willow_oak">Willow Oak (NC Native · High Shade)</option>
+                <option value="trident_maple">Trident Maple (Urban Canopy)</option>
+                <option value="linden">American Linden (Pollinator Shade)</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="btnStartPlant" class="primary-btn">Click-to-Plant Mode</button>
+              <button type="button" id="btnUndoTree" class="secondary-btn" disabled>Undo</button>
+              <button type="button" id="btnClearTrees" class="secondary-btn" disabled>Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: SEMANTIC TAKEOFF & SITES v2 -->
+        <div id="tab-takeoff" class="tab-pane" role="tabpanel">
+          <div id="selectedPartCard" class="part-inspect-card">
+            <div class="inspect-empty">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" />
+              </svg>
+              <div>
+                <strong>Click any 3D courtyard element</strong>
+                <p>Inspect exact SketchUp v13 surface area, RS Means cost basis, and SITES v2 credit mapping across all 70 parts.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Live Program &amp; RS Means Summary</h3>
+              <button type="button" id="btnExportCsv" class="link-btn">Export CSV</button>
+            </div>
+            <div class="kpi-strip">
+              <div class="kpi-box">
+                <span>Hardscape / Pervious</span>
+                <strong id="kpiPervious">50% / 50%</strong>
+              </div>
+              <div class="kpi-box">
+                <span>Est. Base Value</span>
+                <strong id="kpiTotalCost">$244,351</strong>
+              </div>
+            </div>
+            <div id="categoryBreakdownList" class="cat-list" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: AVA AI RENDER BRIDGE -->
+        <div id="tab-render" class="tab-pane" role="tabpanel">
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Render Viewport with AVA AI</h3>
+              <span class="mini-badge green">Secure Proxy</span>
+            </div>
+            <p class="panel-note">
+              Captures your exact Three.js camera framing (3D Perspective <em>or</em> 2D Orthographic Master Plan) and renders photorealistic landscape architecture via AVA's server-side Gemini engine.
+            </p>
+
+            <div class="sub-label">Quick Architectural Style Presets</div>
+            <div class="chip-stack" id="renderPresets">
+              <button type="button" class="prompt-chip" data-prompt="Transform into a vibrant NC A&T engineering student innovation plaza with native Piedmont rain gardens, permeable paver seating terraces, shaded wood-and-steel pergola benches, ornamental grasses, and diverse students collaborating under dappled sunlight">Student Plaza &amp; Rain Gardens</button>
+              <button type="button" class="prompt-chip" data-prompt="Keep exact architecture of Monroe Hall and McNair Hall, upgrade courtyard beds with lush NC native pollinator perennials, bioswale river-stone channels connected to downspouts, warm cedar bench toppers on concrete seat walls, and golden afternoon sunlight">Bioswale &amp; Native Pollinator Core</button>
+              <button type="button" class="prompt-chip" data-prompt="Photorealistic architectural twilight photography of the redesigned courtyard with warm dark-sky LED bollard lighting, glowing windows in Monroe Hall and McNair Hall, outdoor study tables, and lush native woodland understory">Golden Hour Twilight Activation</button>
+              <button type="button" class="prompt-chip" data-prompt="Crisp architectural landscape master plan rendering in professional marker and watercolor style with clear canopy shadows, labeled rain garden bioswales, permeable plaza bands, and vibrant native planting beds, preserving exact building outlines">Watercolor Master Plan (Best in 2D Ortho)</button>
+            </div>
+
+            <div class="field-block">
+              <label for="avaRenderPrompt">Design Direction Prompt</label>
+              <textarea id="avaRenderPrompt" rows="4" class="studio-textarea" placeholder="Describe planting, paving materials, seating, rain gardens, lighting, or architectural rendering style..."></textarea>
+            </div>
+
+            <button type="button" id="btnRunAvaRender" class="ava-cta-btn full-width">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
+              </svg>
+              <span>Generate Architectural Render</span>
+            </button>
+
+            <div id="renderStatusBox" class="render-status hidden" role="status" aria-live="polite">
+              <div class="mini-spinner" aria-hidden="true"></div>
+              <span id="renderStatusText">Sending clean Three.js frame to AVA...</span>
+            </div>
+
+            <div id="recentRenderCard" class="recent-render hidden">
+              <img id="recentRenderThumb" alt="Latest AVA AI architectural render" />
+              <div class="recent-render-actions">
+                <button type="button" id="btnOpenCompare" class="primary-btn">Compare Before / After</button>
+                <button type="button" id="btnDownloadRender" class="secondary-btn">Download PNG</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Before / After Split-Screen Render Modal -->
+  <div id="compareModal" class="compare-modal hidden" role="dialog" aria-modal="true" aria-labelledby="compareModalTitle">
+    <div class="compare-dialog">
+      <div class="compare-header">
+        <div>
+          <h2 id="compareModalTitle">AVA Architectural Render — Before &amp; After</h2>
+          <p id="compareSubtitle">Drag the divider to compare your exact Three.js v13 model against AVA's photorealistic rendering.</p>
+        </div>
+        <div class="compare-header-actions">
+          <button type="button" id="btnModalDownload" class="ava-cta-btn">Download Watermarked PNG</button>
+          <button type="button" id="btnCloseCompare" class="icon-btn" aria-label="Close comparison modal">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="compareStage" class="compare-stage">
+        <img id="compareAfterImg" class="compare-img" alt="AVA AI Rendered Courtyard" />
+        <div id="compareBeforeClip" class="compare-before-clip">
+          <img id="compareBeforeImg" class="compare-img" alt="Three.js v13 Architectural Model" />
+        </div>
+        <div id="compareDivider" class="compare-divider" aria-hidden="true">
+          <div class="compare-handle">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path d="M9 18l-6-6 6-6M15 6l6 6-6 6" />
+            </svg>
+          </div>
+        </div>
+        <span class="compare-badge left">Three.js v13 Model</span>
+        <span class="compare-badge right">AVA AI Render</span>
+        <input type="range" id="compareSlider" class="compare-range" min="0" max="100" value="50" aria-label="Before and after split position" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/studio/studio-main.js?v=1"></script>
+</body>
+</html>

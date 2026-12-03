@@ -1,0 +1,414 @@
+// js/studio/studio-main.js
+// Entry orchestrator for AVA Phase A Standalone Three.js Architectural 3D Studio.
+
+import { StudioScene, CAMERA_PRESETS } from './studio-scene.js';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js';
+import { StudioInspector } from './studio-inspector.js';
+import { StudioAvaBridge } from './studio-ava-bridge.js';
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function formatSolarTime(hourFloat) {
+  const h24 = Math.floor(hourFloat);
+  const mins = Math.round((hourFloat - h24) * 60);
+  const ampm = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = ((h24 + 11) % 12) + 1;
+  return `${h12}:${String(mins).padStart(2, '0')} ${ampm}`;
+}
+
+function capitalize(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = $('studioToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+async function initStudio() {
+  const canvas = $('studioCanvas');
+  const stage = $('studioCanvasWrap');
+  if (!canvas || !stage) return;
+
+  const studioScene = new StudioScene(canvas, stage);
+  const studioAssets = new StudioAssets(studioScene);
+
+  const uiRefs = {
+    tooltip: $('partTooltip'),
+    tooltipCat: $('tooltipCat'),
+    tooltipName: $('tooltipName'),
+    tooltipMeta: $('tooltipMeta'),
+    selectedPartCard: $('selectedPartCard'),
+    hudTotalSF: $('hudTotalSF'),
+    hudCanopyPct: $('hudCanopyPct'),
+    hudSitesEst: $('hudSitesEst'),
+    kpiPervious: $('kpiPervious'),
+    kpiTotalCost: $('kpiTotalCost'),
+    catList: $('categoryBreakdownList'),
+    btnRunAvaRender: $('btnRunAvaRender'),
+    renderStatusBox: $('renderStatusBox'),
+    renderStatusText: $('renderStatusText'),
+    recentRenderCard: $('recentRenderCard'),
+    recentRenderThumb: $('recentRenderThumb'),
+    btnOpenCompare: $('btnOpenCompare'),
+    btnDownloadRender: $('btnDownloadRender'),
+    compareModal: $('compareModal'),
+    compareBeforeImg: $('compareBeforeImg'),
+    compareAfterImg: $('compareAfterImg'),
+    compareBeforeClip: $('compareBeforeClip'),
+    compareDivider: $('compareDivider'),
+    compareSlider: $('compareSlider'),
+    btnCloseCompare: $('btnCloseCompare'),
+    btnModalDownload: $('btnModalDownload')
+  };
+
+  const inspector = new StudioInspector(studioScene, studioAssets, uiRefs);
+  const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast);
+
+  // Expose debug handle on window for verification & automation
+  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge };
+
+  // Start render loop immediately so sky shows cleanly while GLBs stream in
+  studioScene.start();
+
+  // Loading progress UI
+  const setProgress = (pct, msg) => {
+    const bar = $('loadingBar');
+    const lbl = $('loadingPct');
+    const sub = $('loadingSub');
+    if (bar) bar.style.width = `${pct}%`;
+    if (lbl) lbl.textContent = `${pct}%`;
+    if (sub && msg) sub.textContent = msg;
+  };
+
+  try {
+    await studioAssets.loadAll(setProgress);
+    inspector.renderDashboardMetrics();
+
+    const overlay = $('loadingOverlay');
+    if (overlay) {
+      overlay.classList.add('fade-out');
+      setTimeout(() => overlay.classList.add('hidden'), 380);
+    }
+  } catch (err) {
+    console.error('[AVA Three Studio] Asset load failure:', err);
+    const title = $('loadingTitle');
+    const sub = $('loadingSub');
+    if (title) title.textContent = 'Asset Loading Error';
+    if (sub) sub.textContent = err.message || 'Check network console for missing GLB files.';
+    return;
+  }
+
+  // ── Helper: Sync Projection Mode Buttons & Scale Bar ──
+  const syncModeUI = () => {
+    const isOrtho = studioScene.mode === 'ortho';
+    $('btnMode3D')?.classList.toggle('active', !isOrtho && !studioScene.walkMode);
+    $('btnMode3D')?.setAttribute('aria-pressed', String(!isOrtho && !studioScene.walkMode));
+    $('btnModeOrtho')?.classList.toggle('active', isOrtho);
+    $('btnModeOrtho')?.setAttribute('aria-pressed', String(isOrtho));
+    $('btnWalkMode')?.classList.toggle('active', studioScene.walkMode);
+    $('btnWalkMode')?.setAttribute('aria-pressed', String(studioScene.walkMode));
+
+    $('orthoScaleBar')?.classList.toggle('hidden', !isOrtho);
+    const projTag = $('hudProjectionTag');
+    if (projTag) {
+      projTag.textContent = isOrtho ? '2D True Ortho Plan' : (studioScene.walkMode ? 'First-Person Walk' : '3D Perspective');
+    }
+  };
+
+  const setActivePresetPill = (key) => {
+    document.querySelectorAll('.cam-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.preset === key);
+    });
+  };
+
+  // ── Helper: Switch Drawer Tab ──
+  const switchTab = (tabName) => {
+    document.querySelectorAll('.tab-btn').forEach((b) => {
+      const on = b.dataset.tab === tabName;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    document.querySelectorAll('.tab-pane').forEach((p) => {
+      p.classList.toggle('active', p.id === `tab-${tabName}`);
+    });
+  };
+
+  // Switch to Takeoff tab automatically when user clicks a 3D courtyard element
+  inspector.onPartSelected = () => {
+    const drawer = $('studioDrawer');
+    if (drawer && !drawer.classList.contains('collapsed')) {
+      switchTab('takeoff');
+    }
+  };
+
+  // ── Header Mode & Action Buttons ──
+  $('btnMode3D')?.addEventListener('click', () => {
+    studioScene.setWalkMode(false);
+    studioScene.setProjectionMode('perspective');
+    syncModeUI();
+  });
+
+  $('btnModeOrtho')?.addEventListener('click', () => {
+    studioScene.setProjectionMode('ortho');
+    setActivePresetPill('ortho');
+    syncModeUI();
+    showToast('2D True-Scale Orthographic Plan (North-Up)');
+  });
+
+  $('btnWalkMode')?.addEventListener('click', () => {
+    const next = !studioScene.walkMode;
+    studioScene.setWalkMode(next);
+    syncModeUI();
+    showToast(next ? 'Walk Mode ON — Use W A S D keys + mouse drag' : 'Orbit Mode restored');
+  });
+
+  $('btnSnapshot')?.addEventListener('click', () => avaBridge.downloadViewportSnapshot());
+
+  $('btnRenderAVA')?.addEventListener('click', () => {
+    $('studioDrawer')?.classList.remove('collapsed');
+    $('btnToggleDrawer')?.setAttribute('aria-expanded', 'true');
+    switchTab('render');
+    $('avaRenderPrompt')?.focus();
+  });
+
+  $('btnToggleDrawer')?.addEventListener('click', () => {
+    const drawer = $('studioDrawer');
+    if (!drawer) return;
+    const collapsed = drawer.classList.toggle('collapsed');
+    $('btnToggleDrawer')?.setAttribute('aria-expanded', String(!collapsed));
+  });
+
+  $('btnAlignNorth')?.addEventListener('click', () => {
+    studioScene.alignNorth();
+    showToast('Aligned True North');
+  });
+
+  // ── Camera Preset Dock ──
+  document.querySelectorAll('.cam-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.preset;
+      studioScene.setWalkMode(false);
+      studioScene.flyToPreset(key);
+      setActivePresetPill(key);
+      syncModeUI();
+    });
+  });
+
+  // ── Drawer Tabs ──
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // ── Tab 1: Sun, Sky, Season & Layers ──
+  const updateSunDisplay = (solarRes) => {
+    const tStr = formatSolarTime(studioScene.solarHour);
+    if ($('sunTimeOut')) $('sunTimeOut').textContent = tStr;
+    if ($('hudSunTime')) $('hudSunTime').textContent = `${tStr} · ${capitalize(studioScene.season)}`;
+    if ($('sunAltitudeBadge') && solarRes) $('sunAltitudeBadge').textContent = `${solarRes.altitudeDeg}° Alt`;
+  };
+
+  $('sunTimeSlider')?.addEventListener('input', (e) => {
+    const hr = parseFloat(e.target.value);
+    const res = studioScene.setSkyAndSun(hr, studioScene.season, studioScene.skyPreset);
+    updateSunDisplay(res);
+  });
+
+  document.querySelectorAll('[data-sky]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-sky]').forEach((b) => b.classList.toggle('active', b === btn));
+      const sky = btn.dataset.sky;
+      let hr = studioScene.solarHour;
+      if (sky === 'golden') {
+        hr = 17.75;
+        if ($('sunTimeSlider')) $('sunTimeSlider').value = String(hr);
+      } else if (sky === 'clear' && hr > 17) {
+        hr = 11.5;
+        if ($('sunTimeSlider')) $('sunTimeSlider').value = String(hr);
+      }
+      const res = studioScene.setSkyAndSun(hr, studioScene.season, sky);
+      updateSunDisplay(res);
+    });
+  });
+
+  document.querySelectorAll('[data-season]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-season]').forEach((b) => b.classList.toggle('active', b === btn));
+      const season = btn.dataset.season;
+      const res = studioScene.setSkyAndSun(studioScene.solarHour, season, studioScene.skyPreset);
+      studioAssets.setSeason(season);
+      updateSunDisplay(res);
+    });
+  });
+
+  $('chkContextBuildings')?.addEventListener('change', (e) => studioAssets.setContextVisible(e.target.checked));
+  $('chkOrthoApron')?.addEventListener('change', (e) => studioAssets.setOrthoApronVisible(e.target.checked));
+  $('chkNativePlanting')?.addEventListener('change', (e) => {
+    studioAssets.setUnderstoryVisible(e.target.checked);
+    inspector.renderDashboardMetrics();
+  });
+  $('chkPlanOverlay')?.addEventListener('change', (e) => {
+    studioAssets.setPlanLandcoverOverlay(e.target.checked);
+    showToast(e.target.checked ? 'CAD Landcover Color Overlay ON' : 'PBR Architectural Materials restored');
+  });
+  $('chkShadows')?.addEventListener('change', (e) => studioScene.setShadowsEnabled(e.target.checked));
+
+  // ── Tab 2: Trees, 4D Growth & Click-to-Plant ──
+  $('growthSlider')?.addEventListener('input', (e) => {
+    const yr = parseInt(e.target.value, 10);
+    studioAssets.setGrowthYear(yr);
+    const pct = Math.round(studioAssets._growthMultiplier(yr, false) * 100);
+    if ($('growthOut')) $('growthOut').textContent = `${pct}% Scale`;
+    if ($('growthYearBadge')) {
+      const stage = yr <= 3 ? 'Install' : yr <= 12 ? 'Existing' : 'Mature Shade';
+      $('growthYearBadge').textContent = `Yr ${yr} · ${stage}`;
+    }
+    inspector.renderDashboardMetrics();
+  });
+
+  $('selT1')?.addEventListener('change', (e) => {
+    studioAssets.swapExistingTree('T1', e.target.value);
+    inspector.renderDashboardMetrics();
+    showToast(`Swapped T1 to ${TREE_SPECIES_META[e.target.value]?.commonName}`);
+  });
+
+  $('selT2')?.addEventListener('change', (e) => {
+    studioAssets.swapExistingTree('T2', e.target.value);
+    inspector.renderDashboardMetrics();
+    showToast(`Swapped T2 to ${TREE_SPECIES_META[e.target.value]?.commonName}`);
+  });
+
+  const syncPlantModeUI = () => {
+    const on = inspector.plantMode;
+    stage.classList.toggle('planting-cursor', on);
+    $('plantModeBanner')?.classList.toggle('hidden', !on);
+    $('btnStartPlant')?.classList.toggle('active', on);
+    if ($('btnStartPlant')) $('btnStartPlant').textContent = on ? 'Planting Active (Click Bed)' : 'Click-to-Plant Mode';
+    const spKey = $('selPlantSpecies')?.value || 'eastern_redbud';
+    if ($('plantSpeciesLabel')) $('plantSpeciesLabel').textContent = TREE_SPECIES_META[spKey]?.commonName || spKey;
+    const count = studioAssets.plantedTrees.length;
+    if ($('plantedCountBadge')) $('plantedCountBadge').textContent = `${count} Added`;
+    if ($('btnUndoTree')) $('btnUndoTree').disabled = count === 0;
+    if ($('btnClearTrees')) $('btnClearTrees').disabled = count === 0;
+  };
+
+  $('selPlantSpecies')?.addEventListener('change', () => syncPlantModeUI());
+  $('btnStartPlant')?.addEventListener('click', () => {
+    inspector.plantMode = !inspector.plantMode;
+    syncPlantModeUI();
+  });
+  $('btnCancelPlant')?.addEventListener('click', () => {
+    inspector.plantMode = false;
+    syncPlantModeUI();
+  });
+
+  inspector.onPlantClick = (pt) => {
+    const spKey = $('selPlantSpecies')?.value || 'eastern_redbud';
+    studioAssets.plantTreeAt(pt, spKey);
+    inspector.renderDashboardMetrics();
+    syncPlantModeUI();
+    showToast(`Planted ${TREE_SPECIES_META[spKey]?.commonName} in courtyard bed`);
+  };
+  inspector.onPlantMiss = () => showToast('Click inside a green lawn or planting bed to place a tree');
+
+  $('btnUndoTree')?.addEventListener('click', () => {
+    studioAssets.undoLastPlantedTree();
+    inspector.renderDashboardMetrics();
+    syncPlantModeUI();
+  });
+  $('btnClearTrees')?.addEventListener('click', () => {
+    studioAssets.clearPlantedTrees();
+    inspector.renderDashboardMetrics();
+    syncPlantModeUI();
+    showToast('Cleared proposed trees');
+  });
+
+  // ── Tab 3: Export Takeoff CSV ──
+  $('btnExportCsv')?.addEventListener('click', () => {
+    inspector.exportTakeoffCSV();
+    showToast('Exported v13 Semantic Takeoff CSV');
+  });
+
+  // ── Tab 4: AVA AI Render Controls ──
+  document.querySelectorAll('.prompt-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if ($('avaRenderPrompt')) $('avaRenderPrompt').value = chip.dataset.prompt || '';
+    });
+  });
+
+  $('btnRunAvaRender')?.addEventListener('click', () => {
+    const prompt = $('avaRenderPrompt')?.value || '';
+    avaBridge.renderCurrentViewport(prompt);
+  });
+
+  // ── Live Per-Frame HUD Update (Compass Needle + Ortho Graphic Scale Bar + Alt/FPS) ──
+  let hudTick = 0;
+  studioScene.onFrame((dt) => {
+    hudTick += dt;
+    if (hudTick < 0.12) return;
+    hudTick = 0;
+
+    const heading = studioScene.getCompassHeadingDeg();
+    const needle = $('compassNeedle');
+    if (needle) needle.style.transform = `rotate(${-heading}deg)`;
+
+    const altEl = $('hudCameraAlt');
+    if (altEl) {
+      if (studioScene.mode === 'ortho') {
+        const sc = studioScene.getOrthoScaleMetrics();
+        altEl.textContent = `1:${Math.round((sc.totalFt * 12) / (sc.barPx / 96))} Plan · ${studioScene.fps} FPS`;
+        const ticks = document.querySelector('.scale-ticks');
+        const labels = document.querySelector('.scale-labels');
+        if (ticks) ticks.style.width = `${sc.barPx}px`;
+        if (labels) labels.style.width = `${sc.barPx}px`;
+        if ($('scaleMidLabel')) $('scaleMidLabel').textContent = `${sc.halfFt} ft`;
+        if ($('scaleMaxLabel')) $('scaleMaxLabel').textContent = `${sc.totalFt} ft`;
+      } else {
+        const elevFt = Math.max(0, Math.round(studioScene.perspCam.position.y * 3.28084));
+        altEl.textContent = `Eye ${elevFt} ft · ${studioScene.fps} FPS`;
+      }
+    }
+  });
+
+  // ── Global Keyboard Shortcuts ──
+  const presetOrder = ['hero', 'entry', 'canopy', 'monroe', 'mcnair', 'ortho'];
+  window.addEventListener('keydown', (e) => {
+    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    if (e.key >= '1' && e.key <= '6') {
+      const key = presetOrder[parseInt(e.key, 10) - 1];
+      studioScene.setWalkMode(false);
+      studioScene.flyToPreset(key);
+      setActivePresetPill(key);
+      syncModeUI();
+    } else if (e.key === 'o' || e.key === 'O') {
+      const next = studioScene.mode === 'ortho' ? 'perspective' : 'ortho';
+      studioScene.setProjectionMode(next);
+      setActivePresetPill(next === 'ortho' ? 'ortho' : 'hero');
+      syncModeUI();
+    } else if (e.key === 'h' || e.key === 'H') {
+      const drawer = $('studioDrawer');
+      if (drawer) {
+        const collapsed = drawer.classList.toggle('collapsed');
+        $('btnToggleDrawer')?.setAttribute('aria-expanded', String(!collapsed));
+      }
+    } else if (e.key === 'Escape') {
+      if (inspector.plantMode) {
+        inspector.plantMode = false;
+        syncPlantModeUI();
+      }
+      avaBridge.closeCompareModal();
+    }
+  });
+
+  syncModeUI();
+  updateSunDisplay({ altitudeDeg: 64 });
+}
+
+initStudio();
