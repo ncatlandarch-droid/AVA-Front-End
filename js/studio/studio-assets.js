@@ -198,6 +198,9 @@ export class StudioAssets {
   _mountCourtyard(root, partLookup) {
     root.traverse((obj) => {
       if (!obj.isMesh) return;
+      if (!obj.geometry.attributes.normal) {
+        obj.geometry.computeVertexNormals();
+      }
       obj.castShadow = true;
       obj.receiveShadow = true;
 
@@ -216,7 +219,7 @@ export class StudioAssets {
       // Polish PBR material response under ACES Filmic lighting
       const mat = obj.material;
       if (mat && mat.isMeshStandardMaterial) {
-        mat.envMapIntensity = partInfo?.category === 'awnings' || partInfo?.category === 'sculpture' ? 1.2 : 0.55;
+        mat.envMapIntensity = partInfo?.category === 'awnings' || partInfo?.category === 'sculpture' ? 1.1 : 0.35;
         if (mat.map) mat.map.anisotropy = 8;
         mat.needsUpdate = true;
       }
@@ -616,6 +619,9 @@ export class StudioAssets {
   setPlanLandcoverOverlay(enabled) {
     this.planOverlayActive = !!enabled;
     this.planRingsGroup.visible = !!enabled;
+    if (!this._savedContextMats) this._savedContextMats = new Map();
+
+    // Crisp architectural CAD zoning wash for courtyard parts (never dark/black!)
     for (const mesh of this.partMeshes) {
       const cat = mesh.userData.partInfo?.category || 'other';
       if (enabled) {
@@ -623,15 +629,35 @@ export class StudioAssets {
           this._savedCourtyardMats.set(mesh, mesh.material);
         }
         const col = CATEGORY_COLORS[cat] ?? 0x94a3b8;
-        mesh.material = new THREE.MeshStandardMaterial({
+        mesh.material = new THREE.MeshLambertMaterial({
           color: col,
-          roughness: 0.85,
-          metalness: 0.05,
+          emissive: col,
+          emissiveIntensity: 0.32,
+          flatShading: true,
           side: THREE.DoubleSide
         });
       } else if (this._savedCourtyardMats.has(mesh)) {
         mesh.material.dispose();
         mesh.material = this._savedCourtyardMats.get(mesh);
+      }
+    }
+
+    // Soften surrounding buildings to clean architectural figure-ground white/slate massing in CAD mode
+    for (const mesh of this.contextMeshes) {
+      if (enabled) {
+        if (!this._savedContextMats.has(mesh)) {
+          this._savedContextMats.set(mesh, mesh.material);
+        }
+        mesh.material = new THREE.MeshLambertMaterial({
+          color: 0xdbe2ea,
+          emissive: 0x334155,
+          emissiveIntensity: 0.16,
+          flatShading: true,
+          side: THREE.DoubleSide
+        });
+      } else if (this._savedContextMats.has(mesh)) {
+        mesh.material.dispose();
+        mesh.material = this._savedContextMats.get(mesh);
       }
     }
   }

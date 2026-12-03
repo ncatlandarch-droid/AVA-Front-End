@@ -249,40 +249,43 @@ export class StudioScene {
       u['rayleigh'].value = 0.65;
       u['mieCoefficient'].value = 0.015;
       u['mieDirectionalG'].value = 0.62;
-      this.sunLight.intensity = 1.55;
+      this.sunLight.intensity = 1.25;
       this.sunLight.color.setHex(0xf1f5fa);
-      this.hemiLight.intensity = 1.32;
+      this.hemiLight.intensity = 0.95;
       this.hemiLight.color.setHex(0xd8e4f0);
-      this.hemiLight.groundColor.setHex(0x6e6c64);
+      this.hemiLight.groundColor.setHex(0x52524c);
+      this.fillLight.intensity = 0.28;
       this.scene.fog.color.setHex(0xcfd8e2);
-      this.scene.fog.density = 0.0028;
-      this.renderer.toneMappingExposure = 1.02;
+      this.scene.fog.density = 0.0026;
+      this.renderer.toneMappingExposure = 0.90;
     } else if (isGolden) {
       u['turbidity'].value = 6.2;
       u['rayleigh'].value = 2.6;
       u['mieCoefficient'].value = 0.007;
       u['mieDirectionalG'].value = 0.84;
-      this.sunLight.intensity = 2.85;
-      this.sunLight.color.setHex(0xffcf8b);
-      this.hemiLight.intensity = 0.84;
-      this.hemiLight.color.setHex(0xf6c99b);
-      this.hemiLight.groundColor.setHex(0x5d4e42);
+      this.sunLight.intensity = 2.45;
+      this.sunLight.color.setHex(0xffc97d);
+      this.hemiLight.intensity = 0.56;
+      this.hemiLight.color.setHex(0xf2be88);
+      this.hemiLight.groundColor.setHex(0x463a30);
+      this.fillLight.intensity = 0.26;
       this.scene.fog.color.setHex(0xdecab8);
-      this.scene.fog.density = 0.0024;
-      this.renderer.toneMappingExposure = 1.05;
+      this.scene.fog.density = 0.0022;
+      this.renderer.toneMappingExposure = 0.93;
     } else {
       u['turbidity'].value = 2.6;
       u['rayleigh'].value = 1.45;
       u['mieCoefficient'].value = 0.004;
       u['mieDirectionalG'].value = 0.78;
-      this.sunLight.intensity = 3.15;
-      this.sunLight.color.setHex(0xfff6e8);
-      this.hemiLight.intensity = 0.96;
-      this.hemiLight.color.setHex(0xb8d8ff);
-      this.hemiLight.groundColor.setHex(0x726b5e);
+      this.sunLight.intensity = 2.40;
+      this.sunLight.color.setHex(0xfff5e4);
+      this.hemiLight.intensity = 0.60;
+      this.hemiLight.color.setHex(0xb4d4fa);
+      this.hemiLight.groundColor.setHex(0x544e44);
+      this.fillLight.intensity = 0.28;
       this.scene.fog.color.setHex(0xc8dcf0);
-      this.scene.fog.density = 0.0018;
-      this.renderer.toneMappingExposure = 1.04;
+      this.scene.fog.density = 0.0017;
+      this.renderer.toneMappingExposure = 0.91;
     }
 
     u['sunPosition'].value.copy(sunDir);
@@ -337,7 +340,7 @@ export class StudioScene {
       this.scene.fog.density = 0.0;
       this.orthoCam.position.set(-3.0, 95.0, -8.8);
       this.orthoControls.target.set(-3.0, 0.2, -8.8);
-      this.orthoCam.zoom = 1.05;
+      this.orthoCam.zoom = 0.90;
       this.orthoCam.updateProjectionMatrix();
       this.orthoControls.update();
     } else {
@@ -365,7 +368,7 @@ export class StudioScene {
     if (this.mode === 'ortho') {
       this.orthoCam.position.set(-3.0, 95.0, -8.8);
       this.orthoControls.target.set(-3.0, 0.2, -8.8);
-      this.orthoCam.zoom = 1.05;
+      this.orthoCam.zoom = 0.90;
       this.orthoCam.updateProjectionMatrix();
       this.orthoControls.update();
       return;
