@@ -292,7 +292,7 @@ export class StudioAssets {
           mat.envMapIntensity = 0.42;
           if (mat.map) mat.map.anisotropy = 4;
           obj.userData.isFoliage = true;
-          obj.userData.origColor = mat.color.clone();
+          obj.userData.origColorHex = mat.color.getHex();
         } else {
           mat.roughness = 0.92;
           mat.metalness = 0.0;
@@ -319,9 +319,6 @@ export class StudioAssets {
     clone.traverse((obj) => {
       if (obj.isMesh && obj.material) {
         obj.material = obj.material.clone();
-        if (obj.userData.isFoliage && obj.userData.origColor) {
-          obj.userData.origColor = obj.userData.origColor.clone();
-        }
       }
     });
     return clone;
@@ -454,8 +451,8 @@ export class StudioAssets {
     const sp = rec.speciesKey;
     if (!rec.group) return;
     rec.group.traverse((obj) => {
-      if (!obj.isMesh || !obj.userData.isFoliage || !obj.userData.origColor) return;
-      const c = obj.userData.origColor.clone();
+      if (!obj.isMesh || !obj.userData.isFoliage || typeof obj.userData.origColorHex !== 'number') return;
+      const c = new THREE.Color(obj.userData.origColorHex);
       if (this.season === 'spring' && sp === 'eastern_redbud') {
         c.lerp(new THREE.Color(0xd9468f), 0.38); // Iconic Piedmont spring magenta redbud bloom!
       } else if (this.season === 'autumn' && sp === 'trident_maple') {

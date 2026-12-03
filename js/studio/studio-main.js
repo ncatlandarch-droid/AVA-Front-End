@@ -2,7 +2,7 @@
 // Entry orchestrator for AVA Phase A Standalone Three.js Architectural 3D Studio.
 
 import { StudioScene, CAMERA_PRESETS } from './studio-scene.js';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=2';
 import { StudioInspector } from './studio-inspector.js';
 import { StudioAvaBridge } from './studio-ava-bridge.js';
 
