@@ -25,8 +25,8 @@ const GALLERY = {
       if (d.pre_disclaimer === true) return false;
       if (d.is_test === true) return false;
       if (d.consent_given !== true && d.consentGiven !== true) return false;
-      // Exclude removed/unauthorized student capstone site IDs from public community board
-      if (d.siteId === 'elijah-muddy-creek' || d.isCapstone === true) return false;
+      // Exclude removed/unauthorized student capstone site IDs and temporary 3D stops from public board
+      if (d.siteId === 'elijah-muddy-creek' || d.isCapstone === true || d.isEphemeral === true) return false;
       return true;
     });
 

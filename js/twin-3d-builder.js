@@ -912,7 +912,6 @@ USER DESIGN REQUEST: ${promptText}`;
       SITE_CONFIGS['twin-3d-stop'] = SITE_CONFIGS['twin-3d-stop'] || {
         id: 'twin-3d-stop',
         isEphemeral: true,
-        isCapstone: true,
         name: `3D Digital Twin Design (${_anchor?.label || 'NC A&T Campus'})`,
         shortName: '3D Twin Stop',
         metrics: { totalArea: est.siteAreaSF }
@@ -1032,7 +1031,6 @@ USER DESIGN REQUEST: ${promptText}`;
       SITE_CONFIGS[stopId] = {
         id: stopId,
         isEphemeral: true,
-        isCapstone: true,
         name: `3D Digital Twin Stop (${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)})`,
         shortName: '3D Twin Stop',
         college: 'Live 3D Zoom-In Stop · Think! Digital Twin',
