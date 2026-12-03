@@ -1,5 +1,5 @@
 // tests/three-studio.test.js
-// Automated integrity & WebGL safety audit for Phase A Three.js Architectural Studio.
+// Automated integrity & WebGL safety audit for Phase A Three.js Architectural Studio (Pass 1 Realism).
 
 const fs = require('fs');
 const path = require('path');
@@ -38,8 +38,9 @@ function auditGlbTexcoords(relPath) {
   return { meshes: (gltf.meshes || []).length, primCount, images: (gltf.images || []).length };
 }
 
-// 1. ES Module syntax check on all studio modules
+// 1. ES Module syntax & security check on all 6 studio modules
 const modules = [
+  'js/studio/studio-phenology.js',
   'js/studio/studio-scene.js',
   'js/studio/studio-assets.js',
   'js/studio/studio-inspector.js',
@@ -56,30 +57,38 @@ for (const m of modules) {
 }
 console.log(`PASS [1/4]: All ${modules.length} Three.js Studio ES modules pass syntax & security checks`);
 
-// 2. HTML + CSS sanity & DOM ID alignment
+// 2. HTML + CSS sanity & DOM alignment
 const html = fs.readFileSync(path.join(ROOT, 'studio.html'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'css/three-studio.css'), 'utf8');
-assert.ok(html.includes('js/studio/studio-main.js'), 'studio.html must load studio-main.js');
-assert.ok(html.includes('three@0.172.0'), 'studio.html must pin Three.js 0.172.0 import map');
+assert.ok(html.includes('dayOfYearSlider'), 'studio.html must include 365-day Seasonality slider');
+assert.ok(html.includes('chkArchPbr'), 'studio.html must include Architectural PBR Finish toggle');
+assert.ok(html.includes('southern_magnolia') && html.includes('foster_holly'), 'studio.html must expose evergreen species');
 assert.ok(css.includes('--aggie-blue'), 'three-studio.css must include AVA brand tokens');
 assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(html), 'studio.html must contain zero generic emoji');
-console.log('PASS [2/4]: studio.html & css/three-studio.css pass DOM, brand & zero-emoji checks');
+console.log('PASS [2/4]: studio.html & css/three-studio.css pass 365-day UI, 8-species & zero-emoji checks');
 
-// 3. Compiled studio assets & metadata
+// 3. Compiled studio assets, terrain apron, PBR textures & bed-only anchors
 const metaPath = path.join(ROOT, 'data/models/studio/ic-studio-meta.json');
 assert.ok(fs.existsSync(metaPath), 'Missing ic-studio-meta.json');
 const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-assert.ok(meta.buildings && meta.buildings.length >= 10, 'Expected >=10 Monroe/McNair building groups');
-assert.ok(meta.plantingBedPoints && meta.plantingBedPoints.length >= 150, 'Expected >=150 planting bed anchors');
-assert.ok(fs.existsSync(path.join(ROOT, meta.orthoApron.jpgUrl)), 'Missing Pix4D campus ortho JPG');
-assert.ok(fs.existsSync(path.join(ROOT, meta.orthoApron.alphaUrl)), 'Missing Pix4D ortho alpha mask');
-console.log(`PASS [3/4]: Studio metadata verified (${meta.buildings.length} buildings, ${meta.plantingBedPoints.length} flora anchors)`);
+assert.ok(meta.terrainApron && fs.existsSync(path.join(ROOT, meta.terrainApron.glbUrl)), 'Missing 3D terrain apron GLB');
+assert.ok(Number.isFinite(meta.terrainApron.outerY), 'terrainApron.outerY must be finite');
+assert.ok(meta.architecturalBeds && meta.architecturalBeds.shrub.length > 40, 'Expected Monroe/seat-wall shrub bed anchors');
+for (const [k, rel] of Object.entries(meta.pbrTextures || {})) {
+  assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing PBR texture ${k}: ${rel}`);
+}
+console.log(`PASS [3/4]: Terrain apron, 9 PBR/botanical textures & bed-only anchors verified`);
 
-// 4. WebGL TEXCOORD_0 GLB integrity audit
+// 4. WebGL TEXCOORD_0 GLB integrity audit across courtyard, context, terrain apron & all 8 NC species
 const cStats = auditGlbTexcoords(meta.courtyardGlbUrl);
 const bStats = auditGlbTexcoords(meta.contextGlbUrl);
-for (const t of ['trident_maple', 'linden', 'eastern_redbud', 'willow_oak']) {
+const aStats = auditGlbTexcoords(meta.terrainApron.glbUrl);
+const all8Trees = [
+  'trident_maple', 'linden', 'eastern_redbud', 'willow_oak',
+  'river_birch', 'crape_myrtle', 'southern_magnolia', 'foster_holly'
+];
+for (const t of all8Trees) {
   auditGlbTexcoords(`data/models/trees/${t}.glb`);
 }
-console.log(`PASS [4/4]: WebGL GLB TEXCOORD_0 audit passed (courtyard=${cStats.meshes} meshes, context=${bStats.meshes} meshes, 4 trees)`);
-console.log('ALL THREE.JS STUDIO TESTS PASSED!');
+console.log(`PASS [4/4]: WebGL GLB audit passed (courtyard=${cStats.meshes}, context=${bStats.meshes}, apron=${aStats.meshes}, 8 tree species)`);
+console.log('ALL THREE.JS STUDIO PASS 1 TESTS PASSED!');

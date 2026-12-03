@@ -1,18 +1,18 @@
 // js/studio/studio-scene.js
 // Core Three.js Architectural Viewport: ACES Filmic Renderer, Physical Sky + PMREM Reflections,
-// Greensboro NC Solar Calculator, Soft PCF Shadows, Smooth Camera Presets, WASD Walk & True Ortho Plan.
+// Continuous 365-Day Greensboro Solar Calculator, Screen-Space Ambient Occlusion (GTAO),
+// Soft PCF Shadows, Smooth Camera Presets, WASD Walk & True Ortho Plan.
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=5';
 
 const GREENSBORO_LAT_RAD = THREE.MathUtils.degToRad(36.0723);
-const SEASON_DECLINATION_DEG = {
-  spring: 12.0,   // Late April
-  summer: 22.8,   // Mid June
-  autumn: -8.5,   // Mid October
-  winter: -21.5   // Mid December
-};
 
 export const CAMERA_PRESETS = {
   hero: {
@@ -24,13 +24,13 @@ export const CAMERA_PRESETS = {
   entry: {
     label: 'East Entry',
     mode: 'perspective',
-    pos: [24.2, 2.5, 5.2],
+    pos: [24.2, 3.2, 5.2],
     target: [-5.5, 2.2, -9.5]
   },
   canopy: {
     label: 'Under Canopy',
     mode: 'perspective',
-    pos: [9.4, 1.85, 2.6],
+    pos: [9.4, 2.15, 2.6],
     target: [-6.8, 2.6, -12.5]
   },
   monroe: {
@@ -61,9 +61,10 @@ export class StudioScene {
     this.mode = 'perspective'; // 'perspective' | 'ortho'
     this.walkMode = false;
     this.skyPreset = 'clear';
-    this.season = 'summer';
+    this.dayOfYear = 172; // June 21 Summer Solstice
     this.solarHour = 11.5;
     this.orthoHalfHeight = 28.0;
+    this.aoEnabled = true;
     this.keys = new Set();
     this._tween = null;
     this._frameCallbacks = [];
@@ -75,8 +76,9 @@ export class StudioScene {
     this._initRenderer();
     this._initSceneAndLighting();
     this._initCamerasAndControls();
+    this._initPostProcessing();
     this._bindEvents();
-    this.setSkyAndSun(this.solarHour, this.season, this.skyPreset);
+    this.setSkyAndSun(this.solarHour, this.dayOfYear, this.skyPreset);
   }
 
   _initRenderer() {
@@ -84,13 +86,13 @@ export class StudioScene {
       canvas: this.canvas,
       antialias: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true // Required for instant clean AVA AI render capture
+      preserveDrawingBuffer: true
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(this.container.clientWidth, this.container.clientHeight, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.toneMappingExposure = 0.92;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -100,20 +102,18 @@ export class StudioScene {
   _initSceneAndLighting() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x9ec5e6);
-    this.scene.fog = new THREE.FogExp2(0xcbdbe8, 0.0022);
+    this.scene.fog = new THREE.FogExp2(0xcbdbe8, 0.0018);
 
-    // Physical Atmospheric Sky Dome
     this.sky = new Sky();
     this.sky.scale.setScalar(1200);
     this.scene.add(this.sky);
 
-    // Primary Solar Directional Light with crisp 2048px soft shadows focused on Inspiration Courtyard
-    this.sunLight = new THREE.DirectionalLight(0xfff6e5, 3.0);
+    this.sunLight = new THREE.DirectionalLight(0xfff5e4, 2.45);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 220;
-    const d = 48;
+    const d = 52;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -124,25 +124,23 @@ export class StudioScene {
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    // Sky-Ground Hemisphere Ambient Fill (simulates bounced light off warm red brick + green lawn)
-    this.hemiLight = new THREE.HemisphereLight(0xbcdbff, 0x6f685a, 0.92);
+    this.hemiLight = new THREE.HemisphereLight(0xb4d4fa, 0x544e44, 0.62);
     this.scene.add(this.hemiLight);
 
-    // Subtle cool bounce fill from opposite sky quadrant so shaded facades stay rich & legible
-    this.fillLight = new THREE.DirectionalLight(0xc2d8f2, 0.45);
+    this.fillLight = new THREE.DirectionalLight(0xc2d8f2, 0.28);
     this.fillLight.position.set(-45, 28, 35);
     this.scene.add(this.fillLight);
   }
 
   _initCamerasAndControls() {
     const aspect = Math.max(0.1, this.container.clientWidth / Math.max(1, this.container.clientHeight));
-    this.perspCam = new THREE.PerspectiveCamera(44, aspect, 0.15, 950);
+    this.perspCam = new THREE.PerspectiveCamera(44, aspect, 0.2, 950);
     this.perspCam.position.set(...CAMERA_PRESETS.hero.pos);
 
     const h = this.orthoHalfHeight;
     this.orthoCam = new THREE.OrthographicCamera(-h * aspect, h * aspect, h, -h, 0.5, 400);
     this.orthoCam.position.set(-3.0, 95.0, -8.8);
-    this.orthoCam.up.set(0, 0, -1); // True North UP in 2D Orthographic Plan!
+    this.orthoCam.up.set(0, 0, -1);
     this.orthoCam.lookAt(-3.0, 0.2, -8.8);
 
     this.activeCamera = this.perspCam;
@@ -152,7 +150,7 @@ export class StudioScene {
     this.controls.dampingFactor = 0.075;
     this.controls.maxPolarAngle = Math.PI * 0.492;
     this.controls.minDistance = 2.0;
-    this.controls.maxDistance = 170;
+    this.controls.maxDistance = 175;
     this.controls.target.set(...CAMERA_PRESETS.hero.target);
     this.controls.update();
 
@@ -168,11 +166,45 @@ export class StudioScene {
     this.orthoControls.update();
   }
 
+  _initPostProcessing() {
+    // Desktop Screen-Space Ambient Occlusion (GTAO) adds realistic dark crevices along seat walls, stairs & brick corners!
+    this.composer = null;
+    this.gtaoPass = null;
+    try {
+      const w = Math.max(64, this.container.clientWidth);
+      const h = Math.max(64, this.container.clientHeight);
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      this.composer.setSize(w, h);
+
+      this.renderPass = new RenderPass(this.scene, this.perspCam);
+      this.composer.addPass(this.renderPass);
+
+      this.gtaoPass = new GTAOPass(this.scene, this.perspCam, w, h);
+      this.gtaoPass.output = GTAOPass.OUTPUT.Default;
+      this.gtaoPass.updateGtaoMaterial({
+        radius: 0.72,
+        distanceExponent: 1.4,
+        thickness: 1.1,
+        scale: 1.05,
+        samples: 12,
+        distanceFallOff: 1.0
+      });
+      this.gtaoPass.blendIntensity = 0.68;
+      this.composer.addPass(this.gtaoPass);
+
+      this.outputPass = new OutputPass();
+      this.composer.addPass(this.outputPass);
+    } catch (err) {
+      console.warn('[StudioScene] GTAO composer unavailable, falling back to direct WebGL render:', err.message);
+      this.composer = null;
+      this.aoEnabled = false;
+    }
+  }
+
   _bindEvents() {
     this._onResize = () => this.resize();
     window.addEventListener('resize', this._onResize);
-
-    // ResizeObserver handles smooth drawer collapse/expand without stretching canvas
     this._ro = new ResizeObserver(() => this.resize());
     this._ro.observe(this.container);
 
@@ -180,14 +212,8 @@ export class StudioScene {
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       this.keys.add(e.code);
     });
-    window.addEventListener('keyup', (e) => {
-      this.keys.delete(e.code);
-    });
-
-    // Cancel camera tween if user grabs canvas
-    this.canvas.addEventListener('pointerdown', () => {
-      this._tween = null;
-    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    this.canvas.addEventListener('pointerdown', () => { this._tween = null; });
   }
 
   resize() {
@@ -195,6 +221,7 @@ export class StudioScene {
     const h = Math.max(1, this.container.clientHeight);
     const aspect = w / h;
     this.renderer.setSize(w, h, false);
+    if (this.composer) this.composer.setSize(w, h);
 
     this.perspCam.aspect = aspect;
     this.perspCam.updateProjectionMatrix();
@@ -207,25 +234,28 @@ export class StudioScene {
     this.orthoCam.updateProjectionMatrix();
   }
 
-  setSkyAndSun(hour, season = this.season, skyPreset = this.skyPreset) {
+  setAmbientOcclusionEnabled(enabled) {
+    this.aoEnabled = !!enabled && !!this.composer;
+    if (this.gtaoPass) this.gtaoPass.enabled = this.aoEnabled;
+  }
+
+  setSkyAndSun(hour, dayOfYear = this.dayOfYear, skyPreset = this.skyPreset) {
     this.solarHour = hour;
-    this.season = season;
+    this.dayOfYear = dayOfYear;
     this.skyPreset = skyPreset;
 
-    // Real astronomical solar position for Greensboro, NC (36.07°N)
-    const decl = THREE.MathUtils.degToRad(SEASON_DECLINATION_DEG[season] ?? 22.8);
+    const decl = THREE.MathUtils.degToRad(dayOfYearToSolarDeclinationDeg(dayOfYear));
     const hourAngle = THREE.MathUtils.degToRad((hour - 12.2) * 15.0);
     const sinAlt =
       Math.sin(GREENSBORO_LAT_RAD) * Math.sin(decl) +
       Math.cos(GREENSBORO_LAT_RAD) * Math.cos(decl) * Math.cos(hourAngle);
-    const alt = Math.max(THREE.MathUtils.degToRad(7.5), Math.asin(THREE.MathUtils.clamp(sinAlt, -1, 1)));
+    const alt = Math.max(THREE.MathUtils.degToRad(6.5), Math.asin(THREE.MathUtils.clamp(sinAlt, -1, 1)));
 
     const cosAz = (Math.sin(decl) - Math.sin(alt) * Math.sin(GREENSBORO_LAT_RAD)) /
       Math.max(1e-5, Math.cos(alt) * Math.cos(GREENSBORO_LAT_RAD));
     let az = Math.acos(THREE.MathUtils.clamp(cosAz, -1, 1));
-    if (hourAngle > 0) az = 2 * Math.PI - az; // Afternoon -> West
+    if (hourAngle > 0) az = 2 * Math.PI - az;
 
-    // Convert Azimuth (0=North, +East) & Altitude to glTF ENU (+X=East, +Y=Up, -Z=North)
     const sunDir = new THREE.Vector3(
       Math.cos(alt) * Math.sin(az),
       Math.sin(alt),
@@ -233,15 +263,10 @@ export class StudioScene {
     ).normalize();
 
     const dist = 95;
-    this.sunLight.position.set(
-      -3 + sunDir.x * dist,
-      sunDir.y * dist,
-      -9 + sunDir.z * dist
-    );
+    this.sunLight.position.set(-3 + sunDir.x * dist, sunDir.y * dist, -9 + sunDir.z * dist);
 
-    // Physical Sky Shader Tuning by Preset
     const u = this.sky.material.uniforms;
-    const isGolden = skyPreset === 'golden' || alt < THREE.MathUtils.degToRad(18);
+    const isGolden = skyPreset === 'golden' || alt < THREE.MathUtils.degToRad(17);
     const isOvercast = skyPreset === 'overcast';
 
     if (isOvercast) {
@@ -256,7 +281,7 @@ export class StudioScene {
       this.hemiLight.groundColor.setHex(0x52524c);
       this.fillLight.intensity = 0.28;
       this.scene.fog.color.setHex(0xcfd8e2);
-      this.scene.fog.density = 0.0026;
+      this.scene.fog.density = 0.0024;
       this.renderer.toneMappingExposure = 0.90;
     } else if (isGolden) {
       u['turbidity'].value = 6.2;
@@ -270,27 +295,25 @@ export class StudioScene {
       this.hemiLight.groundColor.setHex(0x463a30);
       this.fillLight.intensity = 0.26;
       this.scene.fog.color.setHex(0xdecab8);
-      this.scene.fog.density = 0.0022;
+      this.scene.fog.density = 0.0021;
       this.renderer.toneMappingExposure = 0.93;
     } else {
       u['turbidity'].value = 2.6;
       u['rayleigh'].value = 1.45;
       u['mieCoefficient'].value = 0.004;
       u['mieDirectionalG'].value = 0.78;
-      this.sunLight.intensity = 2.40;
+      this.sunLight.intensity = 2.45;
       this.sunLight.color.setHex(0xfff5e4);
       this.hemiLight.intensity = 0.60;
       this.hemiLight.color.setHex(0xb4d4fa);
       this.hemiLight.groundColor.setHex(0x544e44);
       this.fillLight.intensity = 0.28;
       this.scene.fog.color.setHex(0xc8dcf0);
-      this.scene.fog.density = 0.0017;
-      this.renderer.toneMappingExposure = 0.91;
+      this.scene.fog.density = 0.0016;
+      this.renderer.toneMappingExposure = 0.92;
     }
 
     u['sunPosition'].value.copy(sunDir);
-
-    // Re-bake physical PMREM environment map from sky dome for real architectural window reflections!
     this._updateSkyEnvMap();
 
     return {
@@ -348,20 +371,15 @@ export class StudioScene {
       this.controls.enabled = true;
       this.activeCamera = this.perspCam;
       this.sky.visible = true;
-      this.setSkyAndSun(this.solarHour, this.season, this.skyPreset);
+      this.setSkyAndSun(this.solarHour, this.dayOfYear, this.skyPreset);
       this.controls.update();
     }
   }
 
   setWalkMode(enabled) {
-    if (enabled && this.mode === 'ortho') {
-      this.setProjectionMode('perspective');
-    }
+    if (enabled && this.mode === 'ortho') this.setProjectionMode('perspective');
     this.walkMode = !!enabled;
-    if (this.walkMode) {
-      // Gently place eye-level at courtyard entry looking into the space
-      this.flyToPreset('canopy', 650);
-    }
+    if (this.walkMode) this.flyToPreset('canopy', 650);
   }
 
   alignNorth() {
@@ -386,9 +404,7 @@ export class StudioScene {
       this.setProjectionMode('ortho');
       return;
     }
-    if (this.mode === 'ortho') {
-      this.setProjectionMode('perspective');
-    }
+    if (this.mode === 'ortho') this.setProjectionMode('perspective');
     this._startTween(new THREE.Vector3(...p.pos), new THREE.Vector3(...p.target), durationMs);
   }
 
@@ -407,18 +423,14 @@ export class StudioScene {
     if (this.mode === 'ortho') return 0;
     const dir = new THREE.Vector3();
     this.perspCam.getWorldDirection(dir);
-    // -Z is True North, +X is East
-    const rad = Math.atan2(dir.x, -dir.z);
-    return THREE.MathUtils.radToDeg(rad);
+    return THREE.MathUtils.radToDeg(Math.atan2(dir.x, -dir.z));
   }
 
   getOrthoScaleMetrics() {
-    // Returns real-world feet represented by a 120px graphic scale bar in 2D Orthographic mode
     const viewH = Math.max(1, this.container.clientHeight);
     const worldHeightM = (this.orthoCam.top - this.orthoCam.bottom) / Math.max(0.01, this.orthoCam.zoom);
     const metersPerPx = worldHeightM / viewH;
     const rawFeet = metersPerPx * 120 * 3.28084;
-    // Snap cleanly to standard architectural plan bar increments
     const niceSteps = [10, 20, 40, 50, 80, 100, 150, 200];
     let best = niceSteps[0];
     for (const s of niceSteps) {
@@ -428,9 +440,17 @@ export class StudioScene {
     return { totalFt: best, halfFt: best / 2, barPx: Math.max(76, Math.min(185, barPx)) };
   }
 
+  _renderOnce() {
+    // Use GTAO composer in desktop 3D perspective; bypass in 2D Ortho Plan or WebXR stereo for max clarity & 90fps!
+    if (this.mode === 'perspective' && this.aoEnabled && this.composer && !this.renderer.xr.isPresenting) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.activeCamera);
+    }
+  }
+
   captureCleanFrame(maxWidth = 1440) {
-    // Render a fresh clean frame and return JPEG dataURL + exact dimensions
-    this.renderer.render(this.scene, this.activeCamera);
+    this._renderOnce();
     const src = this.renderer.domElement;
     const scale = Math.min(1, maxWidth / src.width);
     const w = Math.max(64, Math.round(src.width * scale));
@@ -440,11 +460,7 @@ export class StudioScene {
     off.height = h;
     const ctx = off.getContext('2d');
     ctx.drawImage(src, 0, 0, w, h);
-    return {
-      dataUrl: off.toDataURL('image/jpeg', 0.92),
-      width: w,
-      height: h
-    };
+    return { dataUrl: off.toDataURL('image/jpeg', 0.92), width: w, height: h };
   }
 
   onFrame(cb) {
@@ -457,7 +473,6 @@ export class StudioScene {
       const dt = Math.min(0.05, this._clock.getDelta());
       const elapsed = this._clock.elapsedTime;
 
-      // FPS tracker
       this._fpsFrames++;
       this._fpsTimer += dt;
       if (this._fpsTimer >= 0.6) {
@@ -466,7 +481,6 @@ export class StudioScene {
         this._fpsTimer = 0;
       }
 
-      // Smooth preset camera tween
       if (this._tween && this.mode === 'perspective') {
         this._tween.elapsed += dt;
         const t = Math.min(1, this._tween.elapsed / this._tween.duration);
@@ -476,7 +490,6 @@ export class StudioScene {
         if (t >= 1) this._tween = null;
       }
 
-      // WASD Walk / Free-Pan movement
       if (this.mode === 'perspective' && this.keys.size > 0) {
         const speed = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) ? 13.0 : 6.2;
         const forward = new THREE.Vector3();
@@ -495,22 +508,16 @@ export class StudioScene {
           this.perspCam.position.add(delta);
           this.controls.target.add(delta);
           if (this.walkMode) {
-            this.perspCam.position.y = Math.max(1.68, Math.min(2.3, this.perspCam.position.y));
+            this.perspCam.position.y = Math.max(1.85, Math.min(2.6, this.perspCam.position.y));
           }
         }
       }
 
-      if (this.mode === 'perspective') {
-        this.controls.update();
-      } else {
-        this.orthoControls.update();
-      }
+      if (this.mode === 'perspective') this.controls.update();
+      else this.orthoControls.update();
 
-      for (const cb of this._frameCallbacks) {
-        cb(dt, elapsed);
-      }
-
-      this.renderer.render(this.scene, this.activeCamera);
+      for (const cb of this._frameCallbacks) cb(dt, elapsed);
+      this._renderOnce();
     };
     tick();
   }

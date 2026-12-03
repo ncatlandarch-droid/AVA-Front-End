@@ -1,60 +1,19 @@
 // js/studio/studio-assets.js
-// Loads unified Inspiration Courtyard v13 PBR core, Monroe & McNair Hall facades,
-// georeferenced May 30 2026 Pix4D campus orthophoto apron, photorealistic alpha-cutout 3D trees,
-// instanced wind-swaying native ornamental understory, 4D canopy growth & seasonal foliage shifts.
+// Unified Inspiration Courtyard v13 PBR core, Monroe & McNair Hall architectural facades,
+// 3D Bare-Earth DSM terrain-matched Pix4D ground apron (zero East-entry slab drop!),
+// Clean Architectural PBR Mowed Fescue Turf & Broom Concrete toggle,
+// True-scale alpha-cutout botanical foundation & rain-garden beds, and 8 NC Piedmont tree species
+// driven by a continuous 365-day Seasonality Engine (true bare deciduous branches in winter!).
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {
+  TREE_SPECIES_META,
+  evaluateSpeciesPhenology,
+  evaluateTurfAndBedPhenology
+} from './studio-phenology.js?v=5';
 
-export const TREE_SPECIES_META = {
-  trident_maple: {
-    key: 'trident_maple',
-    commonName: 'Trident Maple',
-    scientificName: 'Acer buergerianum',
-    nativeNC: false,
-    url: 'data/models/trees/trident_maple.glb',
-    baseHeightM: 11.5,
-    baseCrownDiamM: 8.4,
-    unitCost: 850
-  },
-  linden: {
-    key: 'linden',
-    commonName: 'American Linden',
-    scientificName: 'Tilia americana',
-    nativeNC: true,
-    url: 'data/models/trees/linden.glb',
-    baseHeightM: 10.8,
-    baseCrownDiamM: 9.2,
-    unitCost: 920
-  },
-  eastern_redbud: {
-    key: 'eastern_redbud',
-    commonName: 'Eastern Redbud (NC Native)',
-    scientificName: 'Cercis canadensis',
-    nativeNC: true,
-    url: 'data/models/trees/eastern_redbud.glb',
-    baseHeightM: 7.4,
-    baseCrownDiamM: 6.8,
-    unitCost: 640
-  },
-  willow_oak: {
-    key: 'willow_oak',
-    commonName: 'Willow Oak (NC Native)',
-    scientificName: 'Quercus phellos',
-    nativeNC: true,
-    url: 'data/models/trees/willow_oak.glb',
-    baseHeightM: 14.2,
-    baseCrownDiamM: 10.4,
-    unitCost: 1150
-  }
-};
-
-const SEASON_TINTS = {
-  spring: new THREE.Color(0xdef7cc),
-  summer: new THREE.Color(0xffffff),
-  autumn: new THREE.Color(0xf4b668),
-  winter: new THREE.Color(0x9ca49a)
-};
+export { TREE_SPECIES_META };
 
 export const CATEGORY_COLORS = {
   lawn: 0x3da35d,
@@ -84,76 +43,132 @@ export class StudioAssets {
     this.contextGroup = new THREE.Group();
     this.apronGroup = new THREE.Group();
     this.treesGroup = new THREE.Group();
-    this.understoryGroup = new THREE.Group();
+    this.bedsGroup = new THREE.Group();
     this.planRingsGroup = new THREE.Group();
 
     this.scene.add(this.apronGroup);
     this.scene.add(this.courtyardGroup);
     this.scene.add(this.contextGroup);
-    this.scene.add(this.understoryGroup);
+    this.scene.add(this.bedsGroup);
     this.scene.add(this.treesGroup);
     this.scene.add(this.planRingsGroup);
     this.planRingsGroup.visible = false;
 
-    this.partMeshes = [];         // All clickable courtyard meshes (with userData.partInfo)
-    this.lawnMeshes = [];         // Subset for Click-to-Plant raycasting
-    this.contextMeshes = [];      // Clickable surrounding buildings
-    this.treeTemplates = {};      // Cached GLB scene templates by speciesKey
-    this.existingTrees = {};      // { T1: { group, speciesKey, anchor, meta }, T2: ... }
-    this.plantedTrees = [];       // User-planted tree records
+    this.partMeshes = [];
+    this.lawnMeshes = [];
+    this.contextMeshes = [];
+    this.treeTemplates = {};
+    this._treeLoads = {};
+    this.existingTrees = {};
+    this.plantedTrees = [];
     this.growthYear = 10;
-    this.season = 'summer';
+    this.dayOfYear = 172; // June 21
+    this.archPbrActive = true;
     this.planOverlayActive = false;
-    this._savedCourtyardMats = new Map();
-    this._grassInst = null;
-    this._bloomInst = null;
-    this._grassBaseMatrices = [];
-    this._bloomBaseMatrices = [];
+
+    this._rawCourtyardMats = new Map();
+    this._archCourtyardMats = new Map();
+    this._savedContextMats = new Map();
+    this._turfMat = null;
+    this._bedLayers = {}; // { shrub, sedge, muhly, perennial }
+    this._swayDummy = new THREE.Object3D();
     this._raycaster = new THREE.Raycaster();
   }
 
   async loadAll(onProgress = () => {}) {
-    onProgress(10, 'Loading v13 site manifest & studio metadata...');
+    onProgress(8, 'Loading v13 site manifest & Pass 1 terrain metadata...');
     const [metaRes, manRes] = await Promise.all([
-      fetch('data/models/studio/ic-studio-meta.json'),
-      fetch('data/models/ic-v13-manifest.json')
+      fetch('data/models/studio/ic-studio-meta.json?v=5'),
+      fetch('data/models/ic-v13-manifest.json?v=5')
     ]);
     this.meta = await metaRes.json();
     this.manifest = await manRes.json();
     const partLookup = new Map();
-    for (const p of (this.manifest.parts || [])) {
-      partLookup.set(p.nodeId, p);
-    }
+    for (const p of (this.manifest.parts || [])) partLookup.set(p.nodeId, p);
 
-    onProgress(24, 'Building georeferenced Pix4D campus ground apron...');
-    this._buildCampusHorizonAndApron();
-
-    onProgress(36, 'Loading v13 PBR Inspiration Courtyard (70 semantic parts)...');
-    const [courtyardGltf, contextGltf] = await Promise.all([
+    onProgress(22, 'Streaming 3D terrain-matched Pix4D apron, Courtyard v13 & Monroe/McNair...');
+    const [apronGltf, courtyardGltf, contextGltf] = await Promise.all([
+      this.loader.loadAsync(this.meta.terrainApron.glbUrl),
       this.loader.loadAsync(this.meta.courtyardGlbUrl),
       this.loader.loadAsync(this.meta.contextGlbUrl)
     ]);
 
+    onProgress(55, 'Draping May 30 2026 Pix4D orthomosaic onto bare-earth terrain mesh...');
+    this._mountTerrainApron(apronGltf.scene);
+    this._initArchitecturalPbrMaterials();
     this._mountCourtyard(courtyardGltf.scene, partLookup);
-    onProgress(68, 'Mounting Monroe Hall & McNair Hall architectural facades...');
     this._mountContextBuildings(contextGltf.scene);
 
-    onProgress(80, 'Loading photorealistic alpha-cutout 3D botanical trees...');
-    await this._preloadAllTreeTemplates();
+    onProgress(76, 'Loading existing 3D botanical trees & 3-tier winter branch skeletons...');
+    // Preload the 2 existing site species first for instant startup, then warm remaining 6 in background!
+    await Promise.all([this.ensureTreeTemplate('trident_maple'), this.ensureTreeTemplate('linden')]);
     this._mountExistingTrees();
 
-    onProgress(92, 'Scattering 242 swaying Piedmont native understory clusters...');
-    this._buildNativeUnderstory();
+    onProgress(90, 'Planting true-scale Monroe foundation & seat-wall architectural beds...');
+    this._buildArchitecturalPlantingBeds();
+    this.setDayOfYear(this.dayOfYear);
 
-    // Register subtle living wind sway animation for grasses + trees
+    // Warm the remaining 6 NC Piedmont species silently in background so species swaps feel instant
+    ['eastern_redbud', 'willow_oak', 'river_birch', 'crape_myrtle', 'southern_magnolia', 'foster_holly']
+      .forEach((k) => this.ensureTreeTemplate(k).catch(() => {}));
+
     this.studio.onFrame((dt, elapsed) => this._animateFoliage(elapsed));
     onProgress(100, 'Architectural Studio ready.');
   }
 
-  _buildCampusHorizonAndApron() {
-    const apronY = this.meta.apronY ?? 0.05;
+  _loadRepeatingTex(url, isColor, repeatX = 1, repeatY = 1) {
+    const tex = this.texLoader.load(url);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = 8;
+    if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
 
-    // 1. Seamless infinite architectural campus plane beneath everything (eliminates dark horizon edges)
+  _initArchitecturalPbrMaterials() {
+    const t = this.meta.pbrTextures || {};
+    const turfMap = this._loadRepeatingTex(t.turfAlbedo, true);
+    const turfNorm = this._loadRepeatingTex(t.turfNormal, false);
+    this._turfMat = new THREE.MeshStandardMaterial({
+      map: turfMap,
+      normalMap: turfNorm,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.90,
+      metalness: 0.0,
+      envMapIntensity: 0.25,
+      side: THREE.DoubleSide
+    });
+
+    const concMap = this._loadRepeatingTex(t.concreteAlbedo, true);
+    const concNorm = this._loadRepeatingTex(t.concreteNormal, false);
+    this._concreteMat = new THREE.MeshStandardMaterial({
+      map: concMap,
+      normalMap: concNorm,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.80,
+      metalness: 0.0,
+      envMapIntensity: 0.30,
+      side: THREE.DoubleSide
+    });
+
+    const limeMap = this._loadRepeatingTex(t.limestoneAlbedo, true);
+    this._limestoneMat = new THREE.MeshStandardMaterial({
+      map: limeMap,
+      normalMap: concNorm,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughness: 0.68,
+      metalness: 0.03,
+      envMapIntensity: 0.38,
+      side: THREE.DoubleSide
+    });
+  }
+
+  _mountTerrainApron(apronRoot) {
+    const o = this.meta.orthoApron;
+    const outerY = this.meta.terrainApron?.outerY ?? 1.0;
+
+    // 1. Subtle distant architectural horizon ground plane (tucked slightly below apron perimeter)
     const horizonGeo = new THREE.CircleGeometry(460, 64);
     horizonGeo.rotateX(-Math.PI / 2);
     const horizonMat = new THREE.MeshStandardMaterial({
@@ -162,79 +177,138 @@ export class StudioAssets {
       metalness: 0.0
     });
     const horizonMesh = new THREE.Mesh(horizonGeo, horizonMat);
-    horizonMesh.position.set(-3, apronY - 0.14, -9);
+    horizonMesh.position.set(-3, Math.min(0.3, outerY - 1.2), -9);
     horizonMesh.receiveShadow = true;
     this.apronGroup.add(horizonMesh);
 
-    // 2. Exact UTM17N-aligned May 30 2026 Pix4D 2-cm orthomosaic ground surround with feathered alpha edge
-    const o = this.meta.orthoApron;
-    if (!o) return;
+    // 2. Drape May 30 2026 Pix4D 2-cm orthomosaic + feathered alpha onto the 3D bare-earth DSM mesh!
     const colorTex = this.texLoader.load(o.jpgUrl);
     colorTex.colorSpace = THREE.SRGBColorSpace;
     colorTex.anisotropy = 8;
     const alphaTex = this.texLoader.load(o.alphaUrl);
 
-    const orthoGeo = new THREE.PlaneGeometry(o.widthM, o.heightM);
-    orthoGeo.rotateX(-Math.PI / 2);
-    const orthoMat = new THREE.MeshStandardMaterial({
-      map: colorTex,
-      alphaMap: alphaTex,
-      transparent: true,
-      roughness: 0.92,
-      metalness: 0.0,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: 2,
-      polygonOffsetUnits: 2
+    apronRoot.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.receiveShadow = true;
+      obj.castShadow = false;
+      obj.material = new THREE.MeshStandardMaterial({
+        map: colorTex,
+        alphaMap: alphaTex,
+        transparent: true,
+        roughness: 0.90,
+        metalness: 0.0,
+        envMapIntensity: 0.28,
+        depthWrite: true,
+        polygonOffset: true,
+        polygonOffsetFactor: 2,
+        polygonOffsetUnits: 2
+      });
     });
-    const orthoMesh = new THREE.Mesh(orthoGeo, orthoMat);
-    orthoMesh.position.set(o.centerGltfXZ[0], apronY, o.centerGltfXZ[1]);
-    orthoMesh.rotation.y = o.rotationYRad;
-    orthoMesh.receiveShadow = true;
-    orthoMesh.name = 'pix4d_campus_ortho_apron';
-    this.apronGroup.add(orthoMesh);
+    this.apronGroup.add(apronRoot);
+  }
+
+  _computeWorldMetricUVs(geometry, tileMeters) {
+    // Store clean world-space planar/box UVs on UV2 (or swap cleanly) so tileable PBR turf & concrete never stretch!
+    const pos = geometry.attributes.position;
+    if (!pos) return null;
+    const norm = geometry.attributes.normal;
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const ny = norm ? Math.abs(norm.getY(i)) : 1.0;
+      if (ny > 0.55) {
+        uv[i * 2] = x / tileMeters;
+        uv[i * 2 + 1] = z / tileMeters;
+      } else {
+        uv[i * 2] = (x + z) / tileMeters;
+        uv[i * 2 + 1] = y / tileMeters;
+      }
+    }
+    return new THREE.BufferAttribute(uv, 2);
   }
 
   _mountCourtyard(root, partLookup) {
     root.traverse((obj) => {
       if (!obj.isMesh) return;
-      if (!obj.geometry.attributes.normal) {
-        obj.geometry.computeVertexNormals();
-      }
+      if (!obj.geometry.attributes.normal) obj.geometry.computeVertexNormals();
       obj.castShadow = true;
       obj.receiveShadow = true;
 
-      // Match semantic nodeId (handles icv13_walks_008 and icv13_walks_008_m1 suffixes)
       const rawName = obj.name || obj.parent?.name || '';
       const baseId = rawName.replace(/_m\d+$/, '');
       const partInfo = partLookup.get(baseId) || null;
       if (partInfo) {
         obj.userData.partInfo = partInfo;
         this.partMeshes.push(obj);
-        if (partInfo.category === 'lawn') {
-          this.lawnMeshes.push(obj);
-        }
+        if (partInfo.category === 'lawn') this.lawnMeshes.push(obj);
       }
 
-      // Polish PBR material response under ACES Filmic lighting
-      const mat = obj.material;
-      if (mat && mat.isMeshStandardMaterial) {
-        mat.envMapIntensity = partInfo?.category === 'awnings' || partInfo?.category === 'sculpture' ? 1.1 : 0.35;
-        if (mat.map) mat.map.anisotropy = 8;
-        mat.needsUpdate = true;
+      const origMat = obj.material;
+      if (origMat && origMat.isMeshStandardMaterial) {
+        origMat.envMapIntensity = partInfo?.category === 'awnings' || partInfo?.category === 'sculpture' ? 1.1 : 0.35;
+        if (origMat.map) origMat.map.anisotropy = 8;
+        origMat.needsUpdate = true;
+      }
+
+      this._rawCourtyardMats.set(obj, origMat);
+      if (obj.geometry.attributes.uv) {
+        obj.userData.origUvAttr = obj.geometry.attributes.uv;
+      }
+
+      // Prepare crisp Architectural PBR alternative for lawn, walks, covered paving, seating & stairs!
+      const cat = partInfo?.category;
+      if (cat === 'lawn') {
+        obj.userData.metricUvAttr = this._computeWorldMetricUVs(obj.geometry, 4.5);
+        this._archCourtyardMats.set(obj, this._turfMat.clone());
+      } else if (cat === 'walks' || cat === 'covered') {
+        obj.userData.metricUvAttr = this._computeWorldMetricUVs(obj.geometry, 3.05); // 5-ft concrete joint rhythm!
+        this._archCourtyardMats.set(obj, this._concreteMat.clone());
+      } else if (cat === 'seating' || cat === 'stairs') {
+        obj.userData.metricUvAttr = this._computeWorldMetricUVs(obj.geometry, 2.4);
+        this._archCourtyardMats.set(obj, this._limestoneMat.clone());
+      } else {
+        this._archCourtyardMats.set(obj, origMat);
       }
     });
+
     this.courtyardGroup.add(root);
+    this.setArchitecturalPbrFinish(this.archPbrActive);
+  }
+
+  _applyCurrentCourtyardMaterials() {
+    if (this.planOverlayActive) return;
+    for (const mesh of this.partMeshes) {
+      if (this.archPbrActive && this._archCourtyardMats.has(mesh)) {
+        mesh.material = this._archCourtyardMats.get(mesh);
+        if (mesh.userData.metricUvAttr) {
+          mesh.geometry.setAttribute('uv', mesh.userData.metricUvAttr);
+          mesh.geometry.attributes.uv.needsUpdate = true;
+        }
+      } else if (this._rawCourtyardMats.has(mesh)) {
+        mesh.material = this._rawCourtyardMats.get(mesh);
+        if (mesh.userData.origUvAttr) {
+          mesh.geometry.setAttribute('uv', mesh.userData.origUvAttr);
+          mesh.geometry.attributes.uv.needsUpdate = true;
+        }
+      }
+    }
+    this._applyTurfPhenology();
+  }
+
+  setArchitecturalPbrFinish(enabled) {
+    this.archPbrActive = !!enabled;
+    this._applyCurrentCourtyardMaterials();
   }
 
   _mountContextBuildings(root) {
     const bldgLookup = new Map();
-    for (const b of (this.meta.buildings || [])) {
-      bldgLookup.set(b.id, b);
-    }
+    for (const b of (this.meta.buildings || [])) bldgLookup.set(b.id, b);
 
     root.traverse((obj) => {
       if (!obj.isMesh) return;
+      if (!obj.geometry.attributes.normal) obj.geometry.computeVertexNormals();
       obj.castShadow = true;
       obj.receiveShadow = true;
 
@@ -250,7 +324,6 @@ export class StudioAssets {
       if (mat && mat.isMeshStandardMaterial) {
         const mn = (mat.name || '').toLowerCase();
         if (mn.includes('glazing') || mn.includes('glass')) {
-          // Real sky-reflecting architectural curtain-wall & window glass!
           mat.roughness = 0.08;
           mat.metalness = 0.74;
           mat.envMapIntensity = 1.65;
@@ -259,7 +332,7 @@ export class StudioAssets {
           mat.metalness = 0.78;
           mat.envMapIntensity = 1.15;
         } else {
-          mat.envMapIntensity = 0.45;
+          mat.envMapIntensity = 0.40;
           if (mat.map) mat.map.anisotropy = 8;
         }
         mat.needsUpdate = true;
@@ -268,13 +341,17 @@ export class StudioAssets {
     this.contextGroup.add(root);
   }
 
-  async _preloadAllTreeTemplates() {
-    const entries = Object.values(TREE_SPECIES_META);
-    await Promise.all(entries.map(async (sp) => {
-      const gltf = await this.loader.loadAsync(sp.url);
-      this._polishTreeTemplate(gltf.scene);
-      this.treeTemplates[sp.key] = gltf.scene;
-    }));
+  async ensureTreeTemplate(speciesKey) {
+    if (this.treeTemplates[speciesKey]) return this.treeTemplates[speciesKey];
+    const sp = TREE_SPECIES_META[speciesKey] || TREE_SPECIES_META.trident_maple;
+    if (!this._treeLoads[sp.key]) {
+      this._treeLoads[sp.key] = this.loader.loadAsync(sp.url).then((gltf) => {
+        this._polishTreeTemplate(gltf.scene);
+        this.treeTemplates[sp.key] = gltf.scene;
+        return gltf.scene;
+      });
+    }
+    return this._treeLoads[sp.key];
   }
 
   _polishTreeTemplate(treeScene) {
@@ -284,19 +361,21 @@ export class StudioAssets {
       obj.receiveShadow = true;
       const mat = obj.material;
       if (mat && mat.isMeshStandardMaterial) {
-        const mn = (mat.name || '').toLowerCase();
-        const isFoliage = mn.includes('foliage') || mn.includes('leaf') || mn.includes('canopy') || mat.alphaMode === 'MASK' || mat.transparent;
-        if (isFoliage) {
+        const mn = (mat.name || obj.name || '').toLowerCase();
+        const isBloom = mn.includes('bloom');
+        const isFoliage = !isBloom && (mn.includes('foliage') || mn.includes('leaf') || mn.includes('canopy'));
+        if (isFoliage || isBloom) {
           mat.alphaTest = 0.42;
-          mat.transparent = false; // Crisp cutout sorting + clean PCF dappled leaf shadows!
+          mat.transparent = false;
           mat.side = THREE.DoubleSide;
-          mat.roughness = 0.78;
+          mat.roughness = isBloom ? 0.72 : (mat.roughness ?? 0.80);
           mat.metalness = 0.0;
-          mat.envMapIntensity = 0.42;
+          mat.envMapIntensity = 0.38;
           if (mat.map) mat.map.anisotropy = 4;
-          obj.userData.isFoliage = true;
+          obj.userData.partRole = isBloom ? 'bloom' : 'foliage';
           obj.userData.origColorHex = mat.color.getHex();
         } else {
+          obj.userData.partRole = 'bark';
           mat.roughness = 0.92;
           mat.metalness = 0.0;
           mat.envMapIntensity = 0.25;
@@ -306,19 +385,15 @@ export class StudioAssets {
     });
   }
 
-  _sampleGroundY(x, z, fallbackY = 0.2) {
+  _sampleGroundY(x, z, fallbackY = 0.4) {
     this._raycaster.set(new THREE.Vector3(x, 40, z), new THREE.Vector3(0, -1, 0));
     const hits = this._raycaster.intersectObjects(this.partMeshes, false);
-    if (hits.length > 0) {
-      return hits[0].point.y;
-    }
-    return fallbackY;
+    return hits.length > 0 ? hits[0].point.y : fallbackY;
   }
 
   _cloneTreeModel(speciesKey) {
     const tpl = this.treeTemplates[speciesKey] || this.treeTemplates.trident_maple;
     const clone = tpl.clone(true);
-    // Clone materials independently so seasonal tinting never corrupts cached templates
     clone.traverse((obj) => {
       if (obj.isMesh && obj.material) {
         obj.material = obj.material.clone();
@@ -330,23 +405,12 @@ export class StudioAssets {
   _createPlanCanopyRing(radiusM, colorHex) {
     const ringGeo = new THREE.RingGeometry(Math.max(0.4, radiusM - 0.14), radiusM, 40);
     ringGeo.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: colorHex,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.9
-    });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
     const fillGeo = new THREE.CircleGeometry(radiusM, 40);
     fillGeo.rotateX(-Math.PI / 2);
-    const fillMat = new THREE.MeshBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: 0.18,
-      depthWrite: false
-    });
+    const fill = new THREE.Mesh(fillGeo, new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.18, depthWrite: false }));
     const grp = new THREE.Group();
-    grp.add(new THREE.Mesh(fillGeo, fillMat));
+    grp.add(fill);
     grp.add(ring);
     return grp;
   }
@@ -371,40 +435,40 @@ export class StudioAssets {
   }
 
   _rebuildTreeRecord(record) {
-    if (record.group) {
-      this.treesGroup.remove(record.group);
-    }
-    if (record.ring) {
-      this.planRingsGroup.remove(record.ring);
-    }
+    if (record.group) this.treesGroup.remove(record.group);
+    if (record.ring) this.planRingsGroup.remove(record.ring);
+
     const model = this._cloneTreeModel(record.speciesKey);
     const holder = new THREE.Group();
     holder.position.copy(record.anchor);
-    holder.rotation.y = record.rotY ?? ((record.id === 'T1' ? 0.6 : 2.1));
+    holder.rotation.y = record.rotY ?? (record.id === 'T1' ? 0.6 : 2.1);
     holder.userData.swayPhase = record.swayPhase ?? Math.random() * Math.PI * 2;
     holder.add(model);
     this.treesGroup.add(holder);
     record.group = holder;
 
     const sp = TREE_SPECIES_META[record.speciesKey] || TREE_SPECIES_META.trident_maple;
-    const ring = this._createPlanCanopyRing((sp.baseCrownDiamM * 0.5) * record.baseScale, sp.nativeNC ? 0x16a34a : 0x0284c7);
+    const ringCol = sp.habit === 'evergreen' ? 0x15803d : (sp.nativeNC ? 0x16a34a : 0x0284c7);
+    const ring = this._createPlanCanopyRing((sp.baseCrownDiamM * 0.5) * record.baseScale, ringCol);
     ring.position.set(record.anchor.x, record.anchor.y + 14.5, record.anchor.z);
     this.planRingsGroup.add(ring);
     record.ring = ring;
 
-    this._applyGrowthAndSeasonToTree(record);
+    this._applyGrowthAndPhenologyToTree(record);
   }
 
-  swapExistingTree(treeId, newSpeciesKey) {
+  async swapExistingTree(treeId, newSpeciesKey) {
     const rec = this.existingTrees[treeId];
     if (!rec || !TREE_SPECIES_META[newSpeciesKey]) return false;
+    await this.ensureTreeTemplate(newSpeciesKey);
     rec.speciesKey = newSpeciesKey;
     this._rebuildTreeRecord(rec);
     return true;
   }
 
-  plantTreeAt(point, speciesKey) {
+  async plantTreeAt(point, speciesKey) {
     if (!TREE_SPECIES_META[speciesKey]) return null;
+    await this.ensureTreeTemplate(speciesKey);
     const groundY = this._sampleGroundY(point.x, point.z, point.y);
     const rec = {
       id: `NEW_${this.plantedTrees.length + 1}`,
@@ -430,204 +494,183 @@ export class StudioAssets {
   }
 
   clearPlantedTrees() {
-    while (this.plantedTrees.length > 0) {
-      this.undoLastPlantedTree();
-    }
+    while (this.plantedTrees.length > 0) this.undoLastPlantedTree();
   }
 
   _growthMultiplier(yr, isPlanted = false) {
-    // Yr 1 = 0.48x newly installed; Yr 10 = 1.00x existing; Yr 25 = 1.34x mature shade
-    if (yr <= 10) {
-      return isPlanted ? (0.42 + (yr - 1) * 0.055) : (0.58 + (yr - 1) * (0.42 / 9));
-    }
+    if (yr <= 10) return isPlanted ? (0.42 + (yr - 1) * 0.055) : (0.58 + (yr - 1) * (0.42 / 9));
     return 1.0 + ((yr - 10) / 15) * 0.34;
   }
 
-  _applyGrowthAndSeasonToTree(rec) {
+  _applyGrowthAndPhenologyToTree(rec) {
     const isPlanted = rec.id.startsWith('NEW_');
     const mult = this._growthMultiplier(this.growthYear, isPlanted);
-    const s = rec.baseScale * mult;
-    if (rec.group) rec.group.scale.setScalar(s);
+    if (rec.group) rec.group.scale.setScalar(rec.baseScale * mult);
     if (rec.ring) rec.ring.scale.setScalar(mult);
-
-    const tint = SEASON_TINTS[this.season] || SEASON_TINTS.summer;
-    const sp = rec.speciesKey;
     if (!rec.group) return;
+
+    const ph = evaluateSpeciesPhenology(rec.speciesKey, this.dayOfYear);
     rec.group.traverse((obj) => {
-      if (!obj.isMesh || !obj.userData.isFoliage || typeof obj.userData.origColorHex !== 'number') return;
-      const c = new THREE.Color(obj.userData.origColorHex);
-      if (this.season === 'spring' && sp === 'eastern_redbud') {
-        c.lerp(new THREE.Color(0xd9468f), 0.38); // Iconic Piedmont spring magenta redbud bloom!
-      } else if (this.season === 'autumn' && sp === 'trident_maple') {
-        c.lerp(new THREE.Color(0xd95f18), 0.52); // Fiery orange-red Trident Maple autumn color!
-      } else if (this.season === 'autumn' && sp === 'linden') {
-        c.lerp(new THREE.Color(0xe5b82e), 0.48); // Golden yellow Linden autumn foliage!
-      } else if (this.season === 'winter') {
-        c.multiply(tint);
-      } else {
-        c.multiply(tint);
+      if (!obj.isMesh) return;
+      const role = obj.userData.partRole;
+      if (role === 'foliage') {
+        // Genuine winter bare-branch deciduous drop!
+        obj.visible = ph.leafVisible;
+        if (ph.leafVisible) {
+          obj.scale.setScalar(ph.leafScale);
+          const origHex = typeof obj.userData.origColorHex === 'number' ? obj.userData.origColorHex : 0xffffff;
+          obj.material.color.setHex(origHex).multiply(ph.leafTint);
+        }
+      } else if (role === 'bloom') {
+        obj.visible = ph.bloomVisible;
       }
-      obj.material.color.copy(c);
-      obj.material.opacity = this.season === 'winter' ? 0.45 : 1.0;
     });
   }
 
   setGrowthYear(year) {
     this.growthYear = year;
-    Object.values(this.existingTrees).forEach((r) => this._applyGrowthAndSeasonToTree(r));
-    this.plantedTrees.forEach((r) => this._applyGrowthAndSeasonToTree(r));
+    Object.values(this.existingTrees).forEach((r) => this._applyGrowthAndPhenologyToTree(r));
+    this.plantedTrees.forEach((r) => this._applyGrowthAndPhenologyToTree(r));
   }
 
-  setSeason(season) {
-    this.season = season;
-    Object.values(this.existingTrees).forEach((r) => this._applyGrowthAndSeasonToTree(r));
-    this.plantedTrees.forEach((r) => this._applyGrowthAndSeasonToTree(r));
-    if (this._grassInst) {
-      const grassCol = season === 'autumn' ? 0xc29b4d : season === 'winter' ? 0x9b8e73 : season === 'spring' ? 0x4f9a45 : 0x3f843a;
-      this._grassInst.material.color.setHex(grassCol);
+  _applyTurfPhenology() {
+    const envPh = evaluateTurfAndBedPhenology(this.dayOfYear);
+    if (this.archPbrActive && !this.planOverlayActive) {
+      for (const mesh of this.lawnMeshes) {
+        if (mesh.material && mesh.material.color) {
+          mesh.material.color.copy(envPh.turfColor);
+        }
+      }
     }
-    if (this._bloomInst) {
-      this._bloomInst.visible = (season !== 'winter') && this.understoryGroup.visible;
+    if (this._bedLayers.perennial) {
+      this._bedLayers.perennial.mesh.visible = envPh.perennialVisible && this.bedsGroup.visible;
+    }
+    if (this._bedLayers.muhly) {
+      this._bedLayers.muhly.mesh.material.color.copy(envPh.muhlyTint);
+    }
+    if (this._bedLayers.sedge) {
+      this._bedLayers.sedge.mesh.material.color.copy(envPh.sedgeTint);
     }
   }
 
-  _buildNativeUnderstory() {
-    const pts = this.meta.plantingBedPoints || [];
-    if (!pts.length) return;
+  setDayOfYear(dayOfYear) {
+    this.dayOfYear = Math.max(1, Math.min(365, Math.round(dayOfYear)));
+    Object.values(this.existingTrees).forEach((r) => this._applyGrowthAndPhenologyToTree(r));
+    this.plantedTrees.forEach((r) => this._applyGrowthAndPhenologyToTree(r));
+    this._applyTurfPhenology();
+  }
 
-    // Multi-blade crossed ornamental grass geometry (Piedmont Switchgrass / Pink Muhly Grass)
-    const blades = [];
-    for (let i = 0; i < 7; i++) {
-      const ang = (i / 7) * Math.PI * 2;
-      const lean = 0.24 + (i % 3) * 0.12;
-      const h = 0.52 + (i % 3) * 0.14;
-      const g = new THREE.ConeGeometry(0.055, h, 3, 1);
-      g.translate(0, h * 0.5, 0);
-      g.rotateZ(lean);
-      g.rotateY(ang);
-      blades.push(g);
-    }
-    // Merge blade geometries cleanly without external BufferGeometryUtils dependency
-    const mergedGrass = this._mergeSimpleGeometries(blades);
-    const grassMat = new THREE.MeshStandardMaterial({
-      color: 0x3f843a,
-      roughness: 0.86,
-      metalness: 0.0,
-      side: THREE.DoubleSide
-    });
+  // ── True-Scale Crossed Alpha-Cutout Architectural Planting Beds (Monroe Bed + Seat-Wall Pockets ONLY!) ──
+  _makeCrossedPlantCardGeometry(widthM, heightM) {
+    // 2 orthogonal crossed vertical quads (8 verts, 4 tris) anchored cleanly at Y=0 base!
+    const hw = widthM * 0.5;
+    const positions = new Float32Array([
+      // Plane 1 (XY)
+      -hw, 0, 0,   hw, 0, 0,   hw, heightM, 0,   -hw, heightM, 0,
+      // Plane 2 (ZY)
+      0, 0, -hw,   0, 0, hw,   0, heightM, hw,   0, heightM, -hw
+    ]);
+    const normals = new Float32Array([
+      0, 0.35, 0.94,  0, 0.35, 0.94,  0, 0.35, 0.94,  0, 0.35, 0.94,
+      0.94, 0.35, 0,  0.94, 0.35, 0,  0.94, 0.35, 0,  0.94, 0.35, 0
+    ]);
+    const uvs = new Float32Array([
+      0, 0,  1, 0,  1, 1,  0, 1,
+      0, 0,  1, 0,  1, 1,  0, 1
+    ]);
+    const indices = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    return geo;
+  }
 
-    const count = pts.length;
-    this._grassInst = new THREE.InstancedMesh(mergedGrass, grassMat, count);
-    this._grassInst.castShadow = true;
-    this._grassInst.receiveShadow = true;
+  _buildArchitecturalPlantingBeds() {
+    const beds = this.meta.architecturalBeds || {};
+    const t = this.meta.pbrTextures || {};
 
-    // Pollinator blooms (Coneflower / Black-eyed Susan accents on ~35% of clusters)
-    const bloomPts = pts.filter((_, idx) => idx % 3 === 0);
-    const bloomGeo = new THREE.DodecahedronGeometry(0.11, 0);
-    const bloomMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.72,
-      metalness: 0.0
-    });
-    this._bloomInst = new THREE.InstancedMesh(bloomGeo, bloomMat, bloomPts.length);
-    const bloomPalette = [new THREE.Color(0xfbbf24), new THREE.Color(0xc084fc), new THREE.Color(0xf472b6), new THREE.Color(0xf97316)];
+    const specs = [
+      { key: 'shrub',     url: t.plantShrub,     w: 0.92, h: 0.62, swayAmp: 0.015 },
+      { key: 'sedge',     url: t.plantSedge,     w: 0.58, h: 0.38, swayAmp: 0.048 },
+      { key: 'muhly',     url: t.plantMuhly,     w: 0.72, h: 0.48, swayAmp: 0.055 },
+      { key: 'perennial', url: t.plantPerennial, w: 0.60, h: 0.44, swayAmp: 0.036 }
+    ];
 
     const dummy = new THREE.Object3D();
-    const tmpCol = new THREE.Color();
+    for (const sp of specs) {
+      const pts = beds[sp.key] || [];
+      if (!pts.length || !sp.url) continue;
 
-    pts.forEach((p, i) => {
-      const sc = 0.75 + ((i * 37) % 100) / 100 * 0.65;
-      dummy.position.set(p[0], p[1] - 0.03, p[2]);
-      dummy.rotation.set(0, ((i * 73) % 360) * Math.PI / 180, 0);
-      dummy.scale.set(sc, sc * (0.85 + ((i * 17) % 40) / 100), sc);
-      dummy.updateMatrix();
-      this._grassInst.setMatrixAt(i, dummy.matrix);
-      this._grassBaseMatrices.push({ pos: dummy.position.clone(), rotY: dummy.rotation.y, scale: dummy.scale.clone() });
+      const tex = this.texLoader.load(sp.url);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
 
-      // Subtle natural green variation per clump
-      const v = 0.84 + ((i * 29) % 32) / 100;
-      tmpCol.setRGB(v * 0.92, v * 1.06, v * 0.86);
-      this._grassInst.setColorAt(i, tmpCol);
-    });
-    this._grassInst.instanceMatrix.needsUpdate = true;
-    if (this._grassInst.instanceColor) this._grassInst.instanceColor.needsUpdate = true;
+      const geo = this._makeCrossedPlantCardGeometry(sp.w, sp.h);
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        alphaTest: 0.42,
+        transparent: false,
+        side: THREE.DoubleSide,
+        roughness: 0.85,
+        metalness: 0.0,
+        envMapIntensity: 0.32
+      });
 
-    bloomPts.forEach((p, i) => {
-      dummy.position.set(p[0], p[1] + 0.44, p[2]);
-      dummy.rotation.set(0, i, 0);
-      dummy.scale.setScalar(0.8 + ((i * 19) % 50) / 100);
-      dummy.updateMatrix();
-      this._bloomInst.setMatrixAt(i, dummy.matrix);
-      this._bloomInst.setColorAt(i, bloomPalette[i % bloomPalette.length]);
-      this._bloomBaseMatrices.push({ pos: dummy.position.clone(), scale: dummy.scale.clone() });
-    });
-    this._bloomInst.instanceMatrix.needsUpdate = true;
-    if (this._bloomInst.instanceColor) this._bloomInst.instanceColor.needsUpdate = true;
-
-    this.understoryGroup.add(this._grassInst);
-    this.understoryGroup.add(this._bloomInst);
-  }
-
-  _mergeSimpleGeometries(geoms) {
-    let totalVerts = 0;
-    let totalIdx = 0;
-    const converted = geoms.map((g) => (g.index ? g.toNonIndexed() : g));
-    converted.forEach((g) => { totalVerts += g.attributes.position.count; });
-    const positions = new Float32Array(totalVerts * 3);
-    const normals = new Float32Array(totalVerts * 3);
-    let offset = 0;
-    converted.forEach((g) => {
-      const p = g.attributes.position.array;
-      const n = g.attributes.normal.array;
-      positions.set(p, offset * 3);
-      normals.set(n, offset * 3);
-      offset += g.attributes.position.count;
-      g.dispose();
-    });
-    const out = new THREE.BufferGeometry();
-    out.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    out.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-    return out;
+      const inst = new THREE.InstancedMesh(geo, mat, pts.length);
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      const bases = [];
+      pts.forEach((p, i) => {
+        const sc = 0.82 + ((i * 37) % 100) / 100 * 0.38;
+        dummy.position.set(p[0], p[1] - 0.03, p[2]);
+        dummy.rotation.set(0, ((i * 73) % 360) * Math.PI / 180, 0);
+        dummy.scale.set(sc, sc * (0.88 + ((i * 19) % 26) / 100), sc);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        bases.push({ pos: dummy.position.clone(), rotY: dummy.rotation.y, scale: dummy.scale.clone() });
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      this.bedsGroup.add(inst);
+      this._bedLayers[sp.key] = { mesh: inst, bases, swayAmp: sp.swayAmp };
+    }
   }
 
   _animateFoliage(elapsed) {
-    // Gentle architectural breeze on trees
     const allTrees = [...Object.values(this.existingTrees), ...this.plantedTrees];
     for (const rec of allTrees) {
       if (!rec.group) continue;
       const ph = rec.group.userData.swayPhase || 0;
-      rec.group.rotation.z = Math.sin(elapsed * 0.9 + ph) * 0.011;
-      rec.group.rotation.x = Math.cos(elapsed * 0.7 + ph * 1.3) * 0.008;
+      rec.group.rotation.z = Math.sin(elapsed * 0.85 + ph) * 0.009;
+      rec.group.rotation.x = Math.cos(elapsed * 0.65 + ph * 1.3) * 0.006;
     }
 
-    // Living wind wave across native ornamental grass understory
-    if (this._grassInst && this.understoryGroup.visible) {
-      const dummy = new THREE.Object3D();
-      for (let i = 0; i < this._grassBaseMatrices.length; i++) {
-        const b = this._grassBaseMatrices[i];
-        const gust = Math.sin(elapsed * 1.85 + b.pos.x * 0.35 + b.pos.z * 0.25) * 0.075;
+    if (!this.bedsGroup.visible) return;
+    const dummy = this._swayDummy;
+    for (const layer of Object.values(this._bedLayers)) {
+      if (!layer.mesh.visible) continue;
+      const amp = layer.swayAmp;
+      for (let i = 0; i < layer.bases.length; i++) {
+        const b = layer.bases[i];
+        const gust = Math.sin(elapsed * 1.7 + b.pos.x * 0.38 + b.pos.z * 0.28) * amp;
         dummy.position.copy(b.pos);
-        dummy.rotation.set(gust * 0.6, b.rotY, gust);
+        dummy.rotation.set(gust * 0.5, b.rotY, gust);
         dummy.scale.copy(b.scale);
         dummy.updateMatrix();
-        this._grassInst.setMatrixAt(i, dummy.matrix);
+        layer.mesh.setMatrixAt(i, dummy.matrix);
       }
-      this._grassInst.instanceMatrix.needsUpdate = true;
+      layer.mesh.instanceMatrix.needsUpdate = true;
     }
   }
 
   setPlanLandcoverOverlay(enabled) {
     this.planOverlayActive = !!enabled;
     this.planRingsGroup.visible = !!enabled;
-    if (!this._savedContextMats) this._savedContextMats = new Map();
 
-    // Crisp architectural CAD zoning wash for courtyard parts (never dark/black!)
     for (const mesh of this.partMeshes) {
       const cat = mesh.userData.partInfo?.category || 'other';
       if (enabled) {
-        if (!this._savedCourtyardMats.has(mesh)) {
-          this._savedCourtyardMats.set(mesh, mesh.material);
-        }
         const col = CATEGORY_COLORS[cat] ?? 0x94a3b8;
         mesh.material = new THREE.MeshLambertMaterial({
           color: col,
@@ -636,18 +679,15 @@ export class StudioAssets {
           flatShading: true,
           side: THREE.DoubleSide
         });
-      } else if (this._savedCourtyardMats.has(mesh)) {
-        mesh.material.dispose();
-        mesh.material = this._savedCourtyardMats.get(mesh);
       }
     }
+    if (!enabled) {
+      this._applyCurrentCourtyardMaterials();
+    }
 
-    // Soften surrounding buildings to clean architectural figure-ground white/slate massing in CAD mode
     for (const mesh of this.contextMeshes) {
       if (enabled) {
-        if (!this._savedContextMats.has(mesh)) {
-          this._savedContextMats.set(mesh, mesh.material);
-        }
+        if (!this._savedContextMats.has(mesh)) this._savedContextMats.set(mesh, mesh.material);
         mesh.material = new THREE.MeshLambertMaterial({
           color: 0xdbe2ea,
           emissive: 0x334155,
@@ -662,25 +702,18 @@ export class StudioAssets {
     }
   }
 
-  setContextVisible(visible) {
-    this.contextGroup.visible = !!visible;
-  }
-
-  setOrthoApronVisible(visible) {
-    this.apronGroup.visible = !!visible;
-  }
-
-  setUnderstoryVisible(visible) {
-    this.understoryGroup.visible = !!visible;
-    if (this._bloomInst) {
-      this._bloomInst.visible = !!visible && this.season !== 'winter';
-    }
+  setContextVisible(visible) { this.contextGroup.visible = !!visible; }
+  setOrthoApronVisible(visible) { this.apronGroup.visible = !!visible; }
+  setBedsVisible(visible) {
+    this.bedsGroup.visible = !!visible;
+    this._applyTurfPhenology();
   }
 
   getCanopyStats() {
     const siteTotalSF = this.manifest?.summary?.totalSurfaceSF || 14901.9;
     let totalCanopySF = 0;
     let nativeCount = 0;
+    let evergreenCount = 0;
     let addedTreeCost = 0;
     const all = [...Object.values(this.existingTrees), ...this.plantedTrees];
     for (const rec of all) {
@@ -688,20 +721,20 @@ export class StudioAssets {
       const isPlanted = rec.id.startsWith('NEW_');
       const mult = this._growthMultiplier(this.growthYear, isPlanted);
       const diamM = sp.baseCrownDiamM * rec.baseScale * mult;
-      const areaSF = Math.PI * Math.pow(diamM * 0.5, 2) * 10.7639;
-      totalCanopySF += areaSF;
+      totalCanopySF += Math.PI * Math.pow(diamM * 0.5, 2) * 10.7639;
       if (sp.nativeNC) nativeCount++;
+      if (sp.habit === 'evergreen') evergreenCount++;
       if (isPlanted) addedTreeCost += sp.unitCost;
     }
-    const canopyPct = Math.min(85, (totalCanopySF / siteTotalSF) * 100);
     return {
       treeCount: all.length,
       plantedCount: this.plantedTrees.length,
       nativeCount,
+      evergreenCount,
       totalCanopySF: Math.round(totalCanopySF),
-      canopyPct: Number(canopyPct.toFixed(1)),
+      canopyPct: Number(Math.min(85, (totalCanopySF / siteTotalSF) * 100).toFixed(1)),
       addedTreeCost,
-      understoryActive: this.understoryGroup.visible
+      understoryActive: this.bedsGroup.visible
     };
   }
 }

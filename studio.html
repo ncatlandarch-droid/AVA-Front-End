@@ -230,12 +230,20 @@
               <button type="button" class="seg-btn" data-sky="overcast">Soft Overcast</button>
             </div>
 
-            <div class="sub-label">Season &amp; Foliage Palette</div>
-            <div class="preset-grid-4" role="group" aria-label="Seasonal foliage palette">
-              <button type="button" class="seg-btn" data-season="spring">Spring</button>
-              <button type="button" class="seg-btn active" data-season="summer">Summer</button>
-              <button type="button" class="seg-btn" data-season="autumn">Autumn</button>
-              <button type="button" class="seg-btn" data-season="winter">Winter</button>
+            <div class="group-head" style="margin-top:4px;">
+              <span class="sub-label" style="margin:0;">365-Day Seasonality</span>
+              <button type="button" id="btnPlayYear" class="link-btn">Play Year Cycle</button>
+            </div>
+            <label class="slider-row" for="dayOfYearSlider">
+              <span>Calendar Date</span>
+              <output id="dayOfYearOut">Jun 21 · Summer</output>
+            </label>
+            <input type="range" id="dayOfYearSlider" min="1" max="365" step="1" value="172" />
+            <div class="preset-grid-4" role="group" aria-label="Seasonal quick jumps">
+              <button type="button" class="seg-btn" data-day="15">Jan Bare</button>
+              <button type="button" class="seg-btn" data-day="96">Apr Bloom</button>
+              <button type="button" class="seg-btn active" data-day="172">Jun Lush</button>
+              <button type="button" class="seg-btn" data-day="299">Oct Fall</button>
             </div>
           </div>
 
@@ -246,6 +254,20 @@
             </div>
             <label class="toggle-row">
               <span>
+                <strong>Architectural PBR Finish</strong>
+                <small>Mowed fescue turf, broom concrete &amp; limestone</small>
+              </span>
+              <input type="checkbox" id="chkArchPbr" checked />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>Monroe &amp; Seat-Wall Beds</strong>
+                <small>True-scale foundation shrubs &amp; rain-garden sedges</small>
+              </span>
+              <input type="checkbox" id="chkNativePlanting" checked />
+            </label>
+            <label class="toggle-row">
+              <span>
                 <strong>Monroe &amp; McNair Facades</strong>
                 <small>78,808 tris · reflective glass + brick</small>
               </span>
@@ -253,17 +275,10 @@
             </label>
             <label class="toggle-row">
               <span>
-                <strong>Pix4D Campus Ortho Apron</strong>
-                <small>May 30 2026 2-cm UTM17N ground</small>
+                <strong>3D Terrain-Matched Pix4D Apron</strong>
+                <small>Bare-earth DSM grade flush to east curb</small>
               </span>
               <input type="checkbox" id="chkOrthoApron" checked />
-            </label>
-            <label class="toggle-row">
-              <span>
-                <strong>Proposed Native Understory</strong>
-                <small>242 swaying Piedmont grasses &amp; perennials</small>
-              </span>
-              <input type="checkbox" id="chkNativePlanting" checked />
             </label>
             <label class="toggle-row">
               <span>
@@ -274,7 +289,14 @@
             </label>
             <label class="toggle-row">
               <span>
-                <strong>Architectural Soft Shadows</strong>
+                <strong>Ambient Occlusion (GTAO)</strong>
+                <small>Real-time architectural contact shadows</small>
+              </span>
+              <input type="checkbox" id="chkAO" checked />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>Solar Soft Shadows</strong>
                 <small>Real-time PCF 2048px solar shadows</small>
               </span>
               <input type="checkbox" id="chkShadows" checked />
@@ -316,36 +338,48 @@
             <div class="field-block">
               <label for="selT1">T1 · Central Island (39 ft · 35 cm DBH)</label>
               <select id="selT1" class="studio-select">
-                <option value="trident_maple" selected>Trident Maple (Acer buergerianum)</option>
-                <option value="linden">American Linden (Tilia americana)</option>
-                <option value="eastern_redbud">Eastern Redbud — NC Native (Cercis canadensis)</option>
-                <option value="willow_oak">Willow Oak — NC Native (Quercus phellos)</option>
+                <option value="trident_maple" selected>Trident Maple · Deciduous (Acer buergerianum)</option>
+                <option value="linden">American Linden · Deciduous NC (Tilia americana)</option>
+                <option value="eastern_redbud">Eastern Redbud · Spring Bloom NC (Cercis canadensis)</option>
+                <option value="willow_oak">Willow Oak · Deciduous NC (Quercus phellos)</option>
+                <option value="river_birch">River Birch · Multi-Trunk NC (Betula nigra)</option>
+                <option value="crape_myrtle">Crape Myrtle · Summer Bloom (Lagerstroemia indica)</option>
+                <option value="southern_magnolia">Southern Magnolia · Evergreen NC (Magnolia grandiflora)</option>
+                <option value="foster_holly">Foster Holly · Evergreen NC (Ilex x attenuata)</option>
               </select>
             </div>
             <div class="field-block">
               <label for="selT2">T2 · East Berm (35 ft · 55 cm DBH)</label>
               <select id="selT2" class="studio-select">
-                <option value="linden" selected>American Linden (Tilia americana)</option>
-                <option value="trident_maple">Trident Maple (Acer buergerianum)</option>
-                <option value="eastern_redbud">Eastern Redbud — NC Native (Cercis canadensis)</option>
-                <option value="willow_oak">Willow Oak — NC Native (Quercus phellos)</option>
+                <option value="linden" selected>American Linden · Deciduous NC (Tilia americana)</option>
+                <option value="trident_maple">Trident Maple · Deciduous (Acer buergerianum)</option>
+                <option value="eastern_redbud">Eastern Redbud · Spring Bloom NC (Cercis canadensis)</option>
+                <option value="willow_oak">Willow Oak · Deciduous NC (Quercus phellos)</option>
+                <option value="river_birch">River Birch · Multi-Trunk NC (Betula nigra)</option>
+                <option value="crape_myrtle">Crape Myrtle · Summer Bloom (Lagerstroemia indica)</option>
+                <option value="southern_magnolia">Southern Magnolia · Evergreen NC (Magnolia grandiflora)</option>
+                <option value="foster_holly">Foster Holly · Evergreen NC (Ilex x attenuata)</option>
               </select>
             </div>
           </div>
 
           <div class="panel-group">
             <div class="group-head">
-              <h3>Interactive Click-to-Plant</h3>
+              <h3>Interactive Click-to-Plant (8 NC Species)</h3>
               <span id="plantedCountBadge" class="mini-badge">0 Added</span>
             </div>
-            <p class="panel-note">Select a Piedmont native species, activate Plant Mode, then click directly inside any courtyard bed.</p>
+            <p class="panel-note">Mix deciduous and evergreen species, then scrub the 365-day slider to compare winter shade vs. year-round evergreen structure.</p>
             <div class="field-block">
               <label for="selPlantSpecies">Species to Plant</label>
               <select id="selPlantSpecies" class="studio-select">
-                <option value="eastern_redbud" selected>Eastern Redbud (NC Native · Spring Bloom)</option>
-                <option value="willow_oak">Willow Oak (NC Native · High Shade)</option>
-                <option value="trident_maple">Trident Maple (Urban Canopy)</option>
-                <option value="linden">American Linden (Pollinator Shade)</option>
+                <option value="eastern_redbud" selected>Eastern Redbud · Spring Bloom (Deciduous NC)</option>
+                <option value="river_birch">River Birch · Rain Garden Hero (Deciduous NC)</option>
+                <option value="southern_magnolia">Southern Magnolia · Glossy Leaf (Evergreen NC)</option>
+                <option value="foster_holly">Foster Holly · Winter Berries (Evergreen NC)</option>
+                <option value="crape_myrtle">Crape Myrtle · Summer Pink Bloom (Deciduous)</option>
+                <option value="willow_oak">Willow Oak · Tall Shade Canopy (Deciduous NC)</option>
+                <option value="trident_maple">Trident Maple · Autumn Crimson (Deciduous)</option>
+                <option value="linden">American Linden · Pollinator Shade (Deciduous NC)</option>
               </select>
             </div>
             <div class="btn-row">
@@ -477,6 +511,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=3"></script>
+  <script type="module" src="js/studio/studio-main.js?v=5"></script>
 </body>
 </html>

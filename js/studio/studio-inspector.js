@@ -3,7 +3,7 @@
 // live RS Means cost + SITES v2 estimator, and CSV Takeoff exporter.
 
 import * as THREE from 'three';
-import { CATEGORY_COLORS } from './studio-assets.js?v=3';
+import { CATEGORY_COLORS } from './studio-assets.js?v=5';
 
 function hexToCss(hex) {
   return '#' + hex.toString(16).padStart(6, '0');

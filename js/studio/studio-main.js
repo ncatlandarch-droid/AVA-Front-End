@@ -1,10 +1,11 @@
 // js/studio/studio-main.js
-// Entry orchestrator for AVA Phase A Standalone Three.js Architectural 3D Studio.
+// Entry orchestrator for AVA Phase A Standalone Three.js Architectural 3D Studio (Pass 1 Realism).
 
-import { StudioScene, CAMERA_PRESETS } from './studio-scene.js?v=3';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=3';
-import { StudioInspector } from './studio-inspector.js?v=3';
-import { StudioAvaBridge } from './studio-ava-bridge.js?v=3';
+import { StudioScene } from './studio-scene.js?v=5';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=5';
+import { dayOfYearToDateParts } from './studio-phenology.js?v=5';
+import { StudioInspector } from './studio-inspector.js?v=5';
+import { StudioAvaBridge } from './studio-ava-bridge.js?v=5';
 
 function $(id) {
   return document.getElementById(id);
@@ -16,10 +17,6 @@ function formatSolarTime(hourFloat) {
   const ampm = h24 >= 12 ? 'PM' : 'AM';
   const h12 = ((h24 + 11) % 12) + 1;
   return `${h12}:${String(mins).padStart(2, '0')} ${ampm}`;
-}
-
-function capitalize(s) {
-  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
 }
 
 let toastTimer = null;
@@ -72,13 +69,9 @@ async function initStudio() {
   const inspector = new StudioInspector(studioScene, studioAssets, uiRefs);
   const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast);
 
-  // Expose debug handle on window for verification & automation
   window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge };
-
-  // Start render loop immediately so sky shows cleanly while GLBs stream in
   studioScene.start();
 
-  // Loading progress UI
   const setProgress = (pct, msg) => {
     const bar = $('loadingBar');
     const lbl = $('loadingPct');
@@ -99,14 +92,12 @@ async function initStudio() {
     }
   } catch (err) {
     console.error('[AVA Three Studio] Asset load failure:', err);
-    const title = $('loadingTitle');
-    const sub = $('loadingSub');
-    if (title) title.textContent = 'Asset Loading Error';
-    if (sub) sub.textContent = err.message || 'Check network console for missing GLB files.';
+    if ($('loadingTitle')) $('loadingTitle').textContent = 'Asset Loading Error';
+    if ($('loadingSub')) $('loadingSub').textContent = err.message || 'Check network console for missing assets.';
     return;
   }
 
-  // ── Helper: Sync Projection Mode Buttons & Scale Bar ──
+  // ── UI State Sync Helpers ──
   const syncModeUI = () => {
     const isOrtho = studioScene.mode === 'ortho';
     $('btnMode3D')?.classList.toggle('active', !isOrtho && !studioScene.walkMode);
@@ -115,11 +106,9 @@ async function initStudio() {
     $('btnModeOrtho')?.setAttribute('aria-pressed', String(isOrtho));
     $('btnWalkMode')?.classList.toggle('active', studioScene.walkMode);
     $('btnWalkMode')?.setAttribute('aria-pressed', String(studioScene.walkMode));
-
     $('orthoScaleBar')?.classList.toggle('hidden', !isOrtho);
-    const projTag = $('hudProjectionTag');
-    if (projTag) {
-      projTag.textContent = isOrtho ? '2D True Ortho Plan' : (studioScene.walkMode ? 'First-Person Walk' : '3D Perspective');
+    if ($('hudProjectionTag')) {
+      $('hudProjectionTag').textContent = isOrtho ? '2D True Ortho Plan' : (studioScene.walkMode ? 'First-Person Walk' : '3D Perspective');
     }
   };
 
@@ -129,7 +118,6 @@ async function initStudio() {
     });
   };
 
-  // ── Helper: Switch Drawer Tab ──
   const switchTab = (tabName) => {
     document.querySelectorAll('.tab-btn').forEach((b) => {
       const on = b.dataset.tab === tabName;
@@ -141,15 +129,12 @@ async function initStudio() {
     });
   };
 
-  // Switch to Takeoff tab automatically when user clicks a 3D courtyard element
   inspector.onPartSelected = () => {
     const drawer = $('studioDrawer');
-    if (drawer && !drawer.classList.contains('collapsed')) {
-      switchTab('takeoff');
-    }
+    if (drawer && !drawer.classList.contains('collapsed')) switchTab('takeoff');
   };
 
-  // ── Header Mode & Action Buttons ──
+  // ── Header Controls ──
   $('btnMode3D')?.addEventListener('click', () => {
     studioScene.setWalkMode(false);
     studioScene.setProjectionMode('perspective');
@@ -191,7 +176,6 @@ async function initStudio() {
     showToast('Aligned True North');
   });
 
-  // ── Camera Preset Dock ──
   document.querySelectorAll('.cam-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
       const key = btn.dataset.preset;
@@ -202,65 +186,94 @@ async function initStudio() {
     });
   });
 
-  // ── Drawer Tabs ──
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  // ── Tab 1: Sun, Sky, Season & Layers ──
-  const updateSunDisplay = (solarRes) => {
+  // ── Tab 1: Greensboro Sun, Continuous 365-Day Seasonality & Architectural Layers ──
+  let playingYear = false;
+  let dayFloat = studioScene.dayOfYear;
+
+  const applyCalendarDay = (dayNum, syncButtons = true) => {
+    const d = ((Math.round(dayNum) - 1 + 365) % 365) + 1;
+    const dp = dayOfYearToDateParts(d);
+    const solarRes = studioScene.setSkyAndSun(studioScene.solarHour, d, studioScene.skyPreset);
+    studioAssets.setDayOfYear(d);
+
     const tStr = formatSolarTime(studioScene.solarHour);
     if ($('sunTimeOut')) $('sunTimeOut').textContent = tStr;
-    if ($('hudSunTime')) $('hudSunTime').textContent = `${tStr} · ${capitalize(studioScene.season)}`;
+    if ($('dayOfYearOut')) $('dayOfYearOut').textContent = dp.label;
+    if ($('dayOfYearSlider')) $('dayOfYearSlider').value = String(d);
+    if ($('hudSunTime')) $('hudSunTime').textContent = `${tStr} · ${dp.monthName} ${dp.day}`;
     if ($('sunAltitudeBadge') && solarRes) $('sunAltitudeBadge').textContent = `${solarRes.altitudeDeg}° Alt`;
+
+    if (syncButtons) {
+      document.querySelectorAll('[data-day]').forEach((b) => {
+        b.classList.toggle('active', Math.abs(parseInt(b.dataset.day, 10) - d) < 16);
+      });
+    }
   };
 
   $('sunTimeSlider')?.addEventListener('input', (e) => {
-    const hr = parseFloat(e.target.value);
-    const res = studioScene.setSkyAndSun(hr, studioScene.season, studioScene.skyPreset);
-    updateSunDisplay(res);
+    studioScene.solarHour = parseFloat(e.target.value);
+    applyCalendarDay(studioScene.dayOfYear, false);
+  });
+
+  $('dayOfYearSlider')?.addEventListener('input', (e) => {
+    playingYear = false;
+    if ($('btnPlayYear')) $('btnPlayYear').textContent = 'Play Year Cycle';
+    dayFloat = parseInt(e.target.value, 10);
+    applyCalendarDay(dayFloat, true);
+  });
+
+  document.querySelectorAll('[data-day]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      playingYear = false;
+      if ($('btnPlayYear')) $('btnPlayYear').textContent = 'Play Year Cycle';
+      dayFloat = parseInt(btn.dataset.day, 10);
+      applyCalendarDay(dayFloat, true);
+    });
+  });
+
+  $('btnPlayYear')?.addEventListener('click', () => {
+    playingYear = !playingYear;
+    if ($('btnPlayYear')) $('btnPlayYear').textContent = playingYear ? 'Pause Year' : 'Play Year Cycle';
+    if (playingYear) showToast('Playing 365-day Piedmont seasonal cycle...');
   });
 
   document.querySelectorAll('[data-sky]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-sky]').forEach((b) => b.classList.toggle('active', b === btn));
-      const sky = btn.dataset.sky;
-      let hr = studioScene.solarHour;
-      if (sky === 'golden') {
-        hr = 17.75;
-        if ($('sunTimeSlider')) $('sunTimeSlider').value = String(hr);
-      } else if (sky === 'clear' && hr > 17) {
-        hr = 11.5;
-        if ($('sunTimeSlider')) $('sunTimeSlider').value = String(hr);
+      studioScene.skyPreset = btn.dataset.sky;
+      if (studioScene.skyPreset === 'golden') {
+        studioScene.solarHour = 17.5;
+        if ($('sunTimeSlider')) $('sunTimeSlider').value = '17.5';
+      } else if (studioScene.skyPreset === 'clear' && studioScene.solarHour > 16.5) {
+        studioScene.solarHour = 11.5;
+        if ($('sunTimeSlider')) $('sunTimeSlider').value = '11.5';
       }
-      const res = studioScene.setSkyAndSun(hr, studioScene.season, sky);
-      updateSunDisplay(res);
+      applyCalendarDay(studioScene.dayOfYear, false);
     });
   });
 
-  document.querySelectorAll('[data-season]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-season]').forEach((b) => b.classList.toggle('active', b === btn));
-      const season = btn.dataset.season;
-      const res = studioScene.setSkyAndSun(studioScene.solarHour, season, studioScene.skyPreset);
-      studioAssets.setSeason(season);
-      updateSunDisplay(res);
-    });
+  $('chkArchPbr')?.addEventListener('change', (e) => {
+    studioAssets.setArchitecturalPbrFinish(e.target.checked);
+    showToast(e.target.checked ? 'Architectural PBR Mowed Turf & Concrete ON' : 'Raw Pix4D Photo Baking restored');
   });
-
-  $('chkContextBuildings')?.addEventListener('change', (e) => studioAssets.setContextVisible(e.target.checked));
-  $('chkOrthoApron')?.addEventListener('change', (e) => studioAssets.setOrthoApronVisible(e.target.checked));
   $('chkNativePlanting')?.addEventListener('change', (e) => {
-    studioAssets.setUnderstoryVisible(e.target.checked);
+    studioAssets.setBedsVisible(e.target.checked);
     inspector.renderDashboardMetrics();
   });
+  $('chkContextBuildings')?.addEventListener('change', (e) => studioAssets.setContextVisible(e.target.checked));
+  $('chkOrthoApron')?.addEventListener('change', (e) => studioAssets.setOrthoApronVisible(e.target.checked));
   $('chkPlanOverlay')?.addEventListener('change', (e) => {
     studioAssets.setPlanLandcoverOverlay(e.target.checked);
-    showToast(e.target.checked ? 'CAD Landcover Color Overlay ON' : 'PBR Architectural Materials restored');
+    showToast(e.target.checked ? 'CAD Landcover Color Overlay ON' : 'Architectural Materials restored');
   });
+  $('chkAO')?.addEventListener('change', (e) => studioScene.setAmbientOcclusionEnabled(e.target.checked));
   $('chkShadows')?.addEventListener('change', (e) => studioScene.setShadowsEnabled(e.target.checked));
 
-  // ── Tab 2: Trees, 4D Growth & Click-to-Plant ──
+  // ── Tab 2: 8 NC Piedmont Tree Species, 4D Growth & Click-to-Plant ──
   $('growthSlider')?.addEventListener('input', (e) => {
     const yr = parseInt(e.target.value, 10);
     studioAssets.setGrowthYear(yr);
@@ -273,16 +286,18 @@ async function initStudio() {
     inspector.renderDashboardMetrics();
   });
 
-  $('selT1')?.addEventListener('change', (e) => {
-    studioAssets.swapExistingTree('T1', e.target.value);
+  $('selT1')?.addEventListener('change', async (e) => {
+    const key = e.target.value;
+    await studioAssets.swapExistingTree('T1', key);
     inspector.renderDashboardMetrics();
-    showToast(`Swapped T1 to ${TREE_SPECIES_META[e.target.value]?.commonName}`);
+    showToast(`Swapped T1 to ${TREE_SPECIES_META[key]?.commonName}`);
   });
 
-  $('selT2')?.addEventListener('change', (e) => {
-    studioAssets.swapExistingTree('T2', e.target.value);
+  $('selT2')?.addEventListener('change', async (e) => {
+    const key = e.target.value;
+    await studioAssets.swapExistingTree('T2', key);
     inspector.renderDashboardMetrics();
-    showToast(`Swapped T2 to ${TREE_SPECIES_META[e.target.value]?.commonName}`);
+    showToast(`Swapped T2 to ${TREE_SPECIES_META[key]?.commonName}`);
   });
 
   const syncPlantModeUI = () => {
@@ -309,12 +324,12 @@ async function initStudio() {
     syncPlantModeUI();
   });
 
-  inspector.onPlantClick = (pt) => {
+  inspector.onPlantClick = async (pt) => {
     const spKey = $('selPlantSpecies')?.value || 'eastern_redbud';
-    studioAssets.plantTreeAt(pt, spKey);
+    await studioAssets.plantTreeAt(pt, spKey);
     inspector.renderDashboardMetrics();
     syncPlantModeUI();
-    showToast(`Planted ${TREE_SPECIES_META[spKey]?.commonName} in courtyard bed`);
+    showToast(`Planted ${TREE_SPECIES_META[spKey]?.commonName}`);
   };
   inspector.onPlantMiss = () => showToast('Click inside a green lawn or planting bed to place a tree');
 
@@ -330,13 +345,12 @@ async function initStudio() {
     showToast('Cleared proposed trees');
   });
 
-  // ── Tab 3: Export Takeoff CSV ──
+  // ── Tab 3 & 4 ──
   $('btnExportCsv')?.addEventListener('click', () => {
     inspector.exportTakeoffCSV();
     showToast('Exported v13 Semantic Takeoff CSV');
   });
 
-  // ── Tab 4: AVA AI Render Controls ──
   document.querySelectorAll('.prompt-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
       if ($('avaRenderPrompt')) $('avaRenderPrompt').value = chip.dataset.prompt || '';
@@ -344,13 +358,23 @@ async function initStudio() {
   });
 
   $('btnRunAvaRender')?.addEventListener('click', () => {
-    const prompt = $('avaRenderPrompt')?.value || '';
-    avaBridge.renderCurrentViewport(prompt);
+    avaBridge.renderCurrentViewport($('avaRenderPrompt')?.value || '');
   });
 
-  // ── Live Per-Frame HUD Update (Compass Needle + Ortho Graphic Scale Bar + Alt/FPS) ──
+  // ── Per-Frame HUD + Smooth Year Cycle Playback ──
   let hudTick = 0;
+  let yearTick = 0;
   studioScene.onFrame((dt) => {
+    if (playingYear) {
+      dayFloat += dt * 22; // Full 365-day year smoothly in ~16.5 seconds
+      if (dayFloat > 365) dayFloat -= 365;
+      yearTick += dt;
+      if (yearTick >= 0.08) {
+        yearTick = 0;
+        applyCalendarDay(dayFloat, true);
+      }
+    }
+
     hudTick += dt;
     if (hudTick < 0.12) return;
     hudTick = 0;
@@ -377,7 +401,7 @@ async function initStudio() {
     }
   });
 
-  // ── Global Keyboard Shortcuts ──
+  // ── Keyboard Shortcuts ──
   const presetOrder = ['hero', 'entry', 'canopy', 'monroe', 'mcnair', 'ortho'];
   window.addEventListener('keydown', (e) => {
     if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
@@ -408,7 +432,7 @@ async function initStudio() {
   });
 
   syncModeUI();
-  updateSunDisplay({ altitudeDeg: 64 });
+  applyCalendarDay(172, true);
 }
 
 initStudio();
