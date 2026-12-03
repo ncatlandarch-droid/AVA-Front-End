@@ -33,7 +33,6 @@ const COMMUNITY = {
 
   /* Admin emails/domains — users matching these get delete + management rights */
   ADMIN_EMAILS: ['ncatlandarch@gmail.com'],
-  ADMIN_DOMAINS: ['ncatlandarch'],
 
   init(config) {
     if (!config || !config.apiKey) return;
@@ -242,8 +241,8 @@ const COMMUNITY = {
   isAdmin() {
     if (!this.user || this.user.isAnonymous) return false;
     const email = (this.user.email || '').toLowerCase();
-    if (this.ADMIN_EMAILS.includes(email)) return true;
-    return this.ADMIN_DOMAINS.some(d => email.includes(d));
+    // Exact match only; must agree with isAdmin() in firestore.rules
+    return this.ADMIN_EMAILS.includes(email) && this.user.emailVerified === true;
   },
 
   async deleteDesign(designId) {

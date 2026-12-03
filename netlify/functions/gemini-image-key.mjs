@@ -11,13 +11,23 @@ export default async (request) => {
     });
   }
 
-  // Verify origin to prevent unauthorized key access
+  // Verify origin to prevent unauthorized key access.
+  // Require an allowed Origin (or Referer) — a request carrying neither is refused,
+  // and hosts are compared exactly so look-alikes such as thinkava.app.evil.com fail.
   const origin = request.headers.get('origin') || '';
   const referer = request.headers.get('referer') || '';
-  const allowedOrigins = ['https://thinkava.app', 'https://see-platform.netlify.app', 'http://localhost', 'http://127.0.0.1'];
-  const isAllowed = allowedOrigins.some(o => origin.startsWith(o) || referer.startsWith(o));
+  const allowedHosts = ['thinkava.app', 'see-platform.netlify.app'];
+  const localHosts = ['localhost', '127.0.0.1'];
+  const isAllowedUrl = (value) => {
+    try {
+      const u = new URL(value);
+      if (u.protocol === 'https:' && allowedHosts.includes(u.hostname)) return true;
+      return u.protocol === 'http:' && localHosts.includes(u.hostname);
+    } catch { return false; }
+  };
+  const isAllowed = isAllowedUrl(origin) || isAllowedUrl(referer);
 
-  if (!isAllowed && origin && referer) {
+  if (!isAllowed) {
     return new Response(JSON.stringify({ error: 'Unauthorized origin' }), {
       status: 403, headers: { 'Content-Type': 'application/json' }
     });
@@ -35,7 +45,7 @@ export default async (request) => {
     headers: {
       'Content-Type': 'application/json',
       'Cache-Control': 'no-store, no-cache, must-revalidate',
-      'Access-Control-Allow-Origin': origin || '*',
+      'Access-Control-Allow-Origin': isAllowedUrl(origin) ? origin : 'https://thinkava.app',
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type'
     }

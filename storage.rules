@@ -1,11 +1,11 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    // Exact, verified admin email only — must match firestore.rules
     function isAdmin() {
-      return request.auth != null && (
-        request.auth.token.email == 'ncatlandarch@gmail.com' ||
-        request.auth.token.email.matches('.*ncatlandarch.*')
-      );
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'ncatlandarch@gmail.com';
     }
 
     // Community design images — authenticated upload, admin delete

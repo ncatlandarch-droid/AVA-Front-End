@@ -1,11 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Exact, verified admin email only — no pattern match, so look-alike
+    // accounts such as ncatlandarch.fake@gmail.com are not admins.
     function isAdmin() {
-      return request.auth != null && (
-        request.auth.token.email == 'ncatlandarch@gmail.com' ||
-        request.auth.token.email.matches('.*ncatlandarch.*')
-      );
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'ncatlandarch@gmail.com';
     }
 
     // Community designs
