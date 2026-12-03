@@ -479,8 +479,9 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
   left: 14px;
   z-index: 12;
   display: flex;
-  align-items: flex-end;
-  gap: 10px;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .compass-pill {
@@ -573,7 +574,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
   backdrop-filter: blur(18px);
   border: 1px solid var(--glass-border);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  max-width: calc(100% - 260px);
+  max-width: calc(100% - 210px);
   overflow-x: auto;
   scrollbar-width: none;
 }
