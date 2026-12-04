@@ -30,44 +30,81 @@ META_PATH = os.path.join(STUDIO_DIR, "ic-studio-meta.json")
 os.makedirs(TREES_DIR, exist_ok=True)
 
 
-def make_tapered_tube(p0, p1, r0, r1, segs=7, uv_v0=0.0, uv_v1=1.0):
-    """Build a UV-mapped tapered organic bark cylinder segment between 3D points p0 and p1."""
-    p0 = np.asarray(p0, dtype=np.float64)
-    p1 = np.asarray(p1, dtype=np.float64)
-    axis = p1 - p0
-    length = float(np.linalg.norm(axis))
-    if length < 1e-4:
+def make_smooth_branch_chain(pts, radii, segs=8, uv_scale_v=0.45):
+    """Build a SINGLE continuous smooth-normal bark tube along a 3D polyline (zero horizontal seams!)."""
+    pts = [np.asarray(p, dtype=np.float64) for p in pts]
+    if len(pts) < 2:
         return None
-    d = axis / length
-    ref = np.array([0.0, 0.0, 1.0]) if abs(d[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
-    u = np.cross(d, ref)
-    u /= np.linalg.norm(u)
-    v = np.cross(d, u)
-
+    n_rings = len(pts)
     angles = np.linspace(0.0, 2.0 * math.pi, segs + 1)
-    verts = []
-    uvs = []
-    for ring_idx, (pt, rad, vv) in enumerate([(p0, r0, uv_v0), (p1, r1, uv_v1)]):
+    verts, normals, uvs = [], [], []
+    cum_v = 0.0
+    prev_u = None
+
+    for ri in range(n_rings):
+        if ri == 0:
+            tan = pts[1] - pts[0]
+        elif ri == n_rings - 1:
+            tan = pts[-1] - pts[-2]
+        else:
+            tan = pts[ri + 1] - pts[ri - 1]
+        tl = float(np.linalg.norm(tan))
+        if tl < 1e-5:
+            tan = np.array([0.0, 1.0, 0.0])
+        else:
+            tan = tan / tl
+
+        if ri > 0:
+            cum_v += float(np.linalg.norm(pts[ri] - pts[ri - 1])) * uv_scale_v
+
+        if prev_u is None:
+            ref = np.array([0.0, 0.0, 1.0]) if abs(tan[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
+            u = np.cross(tan, ref)
+            u /= (np.linalg.norm(u) + 1e-12)
+        else:
+            # Parallel transport keeps UV seams twist-free along curved trunks & boughs!
+            u = prev_u - np.dot(prev_u, tan) * tan
+            ul = float(np.linalg.norm(u))
+            if ul < 1e-5:
+                ref = np.array([0.0, 0.0, 1.0]) if abs(tan[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
+                u = np.cross(tan, ref)
+                u /= (np.linalg.norm(u) + 1e-12)
+            else:
+                u = u / ul
+        prev_u = u
+        v_ax = np.cross(tan, u)
+
+        rad = radii[ri]
         for k, a in enumerate(angles):
-            radial = math.cos(a) * u + math.sin(a) * v
-            verts.append(pt + radial * rad)
-            uvs.append([k / float(segs), vv])
+            radial = math.cos(a) * u + math.sin(a) * v_ax
+            verts.append(pts[ri] + radial * rad)
+            normals.append(radial)
+            uvs.append([k / float(segs), cum_v])
 
     faces = []
     stride = segs + 1
-    for k in range(segs):
-        a = k
-        b = k + 1
-        c = stride + k
-        d_i = stride + k + 1
-        faces.append([a, b, d_i])
-        faces.append([a, d_i, c])
+    for ri in range(n_rings - 1):
+        base0 = ri * stride
+        base1 = (ri + 1) * stride
+        for k in range(segs):
+            a, b = base0 + k, base0 + k + 1
+            c, d_i = base1 + k, base1 + k + 1
+            faces.append([a, b, d_i])
+            faces.append([a, d_i, c])
 
     return (
         np.asarray(verts, dtype=np.float32),
         np.asarray(faces, dtype=np.int32),
+        np.asarray(normals, dtype=np.float32),
         np.asarray(uvs, dtype=np.float32)
     )
+
+
+def make_tapered_tube(p0, p1, r0, r1, segs=7, uv_v0=0.0, uv_v1=1.0):
+    res = make_smooth_branch_chain([p0, p1], [r0, r1], segs=segs, uv_scale_v=0.45)
+    if res is None:
+        return None
+    return res[0], res[1], res[3]
 
 
 def make_cupped_sprig_cluster(center, size_m, crown_center, crown_rx, crown_ry, rng, n_cards=3):
@@ -153,23 +190,27 @@ def build_species_tree(cfg):
     crown_y = cfg["crownBaseM"] + ry
     crown_center = np.array([0.0, crown_y, 0.0], dtype=np.float64)
 
-    bark_v, bark_f, bark_uv = [], [], []
+    bark_v, bark_f, bark_n, bark_uv = [], [], [], []
     b_off = 0
 
-    def add_seg(p0, p1, r0, r1, segs=7, v0=0.0, v1=1.0):
+    def add_chain(pts, radii, segs=8):
         nonlocal b_off
-        res = make_tapered_tube(p0, p1, r0, r1, segs=segs, uv_v0=v0, uv_v1=v1)
+        res = make_smooth_branch_chain(pts, radii, segs=segs, uv_scale_v=0.45)
         if res is None:
             return
-        vv, ff, uvv = res
+        vv, ff, nn, uvv = res
         bark_v.append(vv)
         bark_f.append(ff + b_off)
+        bark_n.append(nn)
         bark_uv.append(uvv)
         b_off += len(vv)
 
+    def add_seg(p0, p1, r0, r1, segs=6, v0=0.0, v1=1.0):
+        add_chain([p0, p1], [r0, r1], segs=segs)
+
     tip_anchors = []
 
-    # 1. Multi-trunk vs single-trunk tapered wood skeleton with root flare
+    # 1. Multi-trunk vs single-trunk CONTINUOUS SMOOTH tapered wood skeleton (zero horizontal seams!)
     n_trunks = cfg.get("trunks", 1)
     r_base = cfg["trunkRadiusM"]
     split_y = cfg["crownBaseM"]
@@ -177,38 +218,37 @@ def build_species_tree(cfg):
     for ti in range(n_trunks):
         ang_t = (ti / max(1, n_trunks)) * 2.0 * math.pi + rng.uniform(-0.3, 0.3)
         lean = 0.0 if n_trunks == 1 else cfg.get("multiLeanM", 0.9)
-        p_prev = np.array([math.cos(ang_t) * (0.12 if n_trunks > 1 else 0.0), -0.15, math.sin(ang_t) * (0.12 if n_trunks > 1 else 0.0)])
+        t_pts = [np.array([math.cos(ang_t) * (0.12 if n_trunks > 1 else 0.0), -0.15, math.sin(ang_t) * (0.12 if n_trunks > 1 else 0.0)])]
+        t_rads = [r_base * 1.45]
 
-        # Root flare buttress into ground -> trunk up to scaffold split
-        n_steps = 5
+        n_steps = 6
         for st in range(1, n_steps + 1):
             t = st / float(n_steps)
-            r0 = r_base * (1.42 if st == 1 else (1.0 - 0.30 * ((st - 1) / n_steps)))
-            r1 = r_base * (1.0 - 0.30 * t)
-            wiggle = np.array([rng.uniform(-0.08, 0.08), 0.0, rng.uniform(-0.08, 0.08)]) * t
-            p_next = np.array([
+            r_cur = r_base * (1.08 - 0.36 * t) if st == 1 else r_base * (1.0 - 0.32 * t)
+            wiggle = np.array([rng.uniform(-0.07, 0.07), 0.0, rng.uniform(-0.07, 0.07)]) * t
+            t_pts.append(np.array([
                 math.cos(ang_t) * lean * t + wiggle[0],
                 -0.15 + (split_y + 0.45) * t,
                 math.sin(ang_t) * lean * t + wiggle[2]
-            ])
-            add_seg(p_prev, p_next, r0, r1, segs=8 if st <= 2 else 7, v0=(st - 1) * 0.6, v1=st * 0.6)
-            p_prev = p_next
+            ]))
+            t_rads.append(r_cur)
+        add_chain(t_pts, t_rads, segs=10)
+        p_prev = t_pts[-1]
 
-        # Primary scaffold boughs radiating outward & upward
+        # Primary scaffold boughs as smooth 3-point chains radiating outward & upward
         n_boughs = cfg["boughs"] // n_trunks
         for bi in range(n_boughs):
             az = (bi / float(n_boughs)) * 2.0 * math.pi + ti * 1.1 + rng.uniform(-0.35, 0.35)
             elev = rng.uniform(0.32, 0.95) if cfg.get("shape") != "pyramidal" else rng.uniform(0.08, 0.55)
             b_len = rx * rng.uniform(0.55, 0.92)
             dir1 = np.array([math.cos(az) * math.cos(elev), math.sin(elev), math.sin(az) * math.cos(elev)])
-            b_start = p_prev + np.array([0.0, rng.uniform(-0.35, 0.45), 0.0])
+            b_start = p_prev + np.array([0.0, rng.uniform(-0.35, 0.40), 0.0])
             b_mid = b_start + dir1 * (b_len * 0.55)
             dir2 = dir1 + np.array([rng.uniform(-0.22, 0.22), rng.uniform(0.05, 0.25), rng.uniform(-0.22, 0.22)])
             dir2 /= np.linalg.norm(dir2)
             b_end = b_mid + dir2 * (b_len * 0.48)
-            r_b = r_base * rng.uniform(0.34, 0.48)
-            add_seg(b_start, b_mid, r_b, r_b * 0.62, segs=6, v0=0.0, v1=1.2)
-            add_seg(b_mid, b_end, r_b * 0.62, r_b * 0.28, segs=5, v0=1.2, v1=2.2)
+            r_b = r_base * rng.uniform(0.36, 0.48)
+            add_chain([b_start, b_mid, b_end], [r_b, r_b * 0.62, r_b * 0.26], segs=7)
             tip_anchors.append(b_end)
 
             # Secondary branches & winter twig forks
@@ -324,6 +364,7 @@ def build_species_tree(cfg):
     bark_mesh = trimesh.Trimesh(
         vertices=np.vstack(bark_v),
         faces=np.vstack(bark_f),
+        vertex_normals=np.vstack(bark_n),
         visual=TextureVisuals(uv=np.vstack(bark_uv), material=bark_mat),
         process=False
     )

@@ -78,7 +78,7 @@ assert.ok(html.includes('dayOfYearSlider'), 'studio.html must include 365-day Se
 assert.ok(html.includes('chkArchPbr'), 'studio.html must include Architectural PBR Finish toggle');
 assert.ok(html.includes('southern_magnolia') && html.includes('foster_holly'), 'studio.html must expose evergreen species');
 assert.ok(html.includes('tab-ddcd') && html.includes('btnExportDXF') && html.includes('sheetModal'), 'studio.html must expose Phase B DD/CD controls & Sheet Modal');
-assert.ok(html.includes('@sparkjsdev/spark') && html.includes('splatOpacitySlider') && html.includes('data-pstyle="photoreal"'), 'studio.html must expose photoreal campus people & optional 3DGS controls');
+assert.ok(html.includes('@sparkjsdev/spark') && html.includes('splatOpacitySlider') && html.includes('data-pstyle="dressed"'), 'studio.html must expose animated 3D dressed people & optional 3DGS controls');
 assert.ok(css.includes('--aggie-blue') && css.includes('.sheet-preview-stage') && css.includes('.reality-panel'), 'three-studio.css must include AVA brand, sheet & 3DGS styles');
 assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(html), 'studio.html must contain zero generic emoji');
 console.log('PASS [2/6]: studio.html & css/three-studio.css pass Phase A+B+C UI, 8-species & zero-emoji checks');
@@ -158,11 +158,11 @@ assert.ok((cad.spotElevations || []).length >= 6, 'Expected >=6 benchmark spot e
   for (const [k, rel] of Object.entries(meta.envHdris || {})) {
     assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing Poly Haven Sky HDRI ${k}: ${rel}`);
   }
-  const peopleAll = [...(meta.peopleSprites?.walk || []), ...(meta.peopleSprites?.sit || [])];
-  assert.ok(peopleAll.length >= 8, 'Expected >=8 photorealistic campus people sprites');
-  for (const rel of peopleAll) {
-    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing photoreal person sprite: ${rel}`);
+  for (const [k, rel] of Object.entries(meta.actors3D || {})) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing rigged 3D actor ${k}: ${rel}`);
   }
+  assert.ok(meta.pbrTextures?.brickAlbedo && fs.existsSync(path.join(ROOT, meta.pbrTextures.brickAlbedo)), 'Missing Poly Haven brick PBR');
+  assert.ok(meta.pbrTextures?.glazingMullion && fs.existsSync(path.join(ROOT, meta.pbrTextures.glazingMullion)), 'Missing architectural glazing texture');
   assert.ok(meta.gaussianSplat && meta.gaussianSplat.spzUrl, 'Missing gaussianSplat metadata in ic-studio-meta.json');
   const spzFull = path.join(ROOT, meta.gaussianSplat.spzUrl);
   assert.ok(fs.existsSync(spzFull), `Missing SPZ file: ${meta.gaussianSplat.spzUrl}`);

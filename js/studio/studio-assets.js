@@ -11,7 +11,7 @@ import {
   TREE_SPECIES_META,
   evaluateSpeciesPhenology,
   evaluateTurfAndBedPhenology
-} from './studio-phenology.js?v=13';
+} from './studio-phenology.js?v=14';
 
 export { TREE_SPECIES_META };
 
@@ -81,8 +81,8 @@ export class StudioAssets {
   async loadAll(onProgress = () => {}) {
     onProgress(8, 'Loading v13 site manifest & Pass 1 terrain metadata...');
     const [metaRes, manRes] = await Promise.all([
-      fetch('data/models/studio/ic-studio-meta.json?v=13'),
-      fetch('data/models/ic-v13-manifest.json?v=13')
+      fetch('data/models/studio/ic-studio-meta.json?v=14'),
+      fetch('data/models/ic-v13-manifest.json?v=14')
     ]);
     this.meta = await metaRes.json();
     this.manifest = await manRes.json();
@@ -124,7 +124,7 @@ export class StudioAssets {
   }
 
   _loadRepeatingTex(url, isColor, repeatX = 1, repeatY = 1) {
-    const tex = this.texLoader.load(`${url}?v=13`);
+    const tex = this.texLoader.load(`${url}?v=14`);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
@@ -153,24 +153,40 @@ export class StudioAssets {
     mat.customProgramCacheKey = () => `ava-macro-ground-${strength}`;
   }
 
-  _applyLeafTranslucencyShader(mat) {
-    // SpeedTree/Lumion-style backlit subsurface scattering (SSS) + soft wrap diffuse so leaves NEVER look flat or dark!
+  _applyLeafTranslucencyShader(mat, enableCrownAO = true) {
+    // SpeedTree/Lumion-style GPU Radial Inner-Crown Ambient Occlusion + backlit Subsurface Scattering (SSS)!
     const studioRef = this.studio;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uAvaSunDir = { value: studioRef.sunDir };
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uAvaSunDir;')
-        .replace(
-          '#include <lights_fragment_end>',
-          `#include <lights_fragment_end>
-          vec3 avaViewDir = normalize(vViewPosition);
-          vec3 avaSunView = normalize((viewMatrix * vec4(uAvaSunDir, 0.0)).xyz);
-          float avaBack = pow(clamp(dot(avaViewDir, -avaSunView), 0.0, 1.0), 2.8);
-          float avaWrap = clamp(dot(geometryNormal, avaSunView) * 0.45 + 0.55, 0.0, 1.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.12, 1.28, 0.58) * (avaBack * 0.48 + avaWrap * 0.14);`
-        );
+      if (enableCrownAO) {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vAvaLocalPos;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAvaLocalPos = position;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 uAvaSunDir;\nvarying vec3 vAvaLocalPos;')
+          .replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
+            float avaYNorm = clamp((vAvaLocalPos.y - 1.8) / 7.5, 0.0, 1.0);
+            float avaRNorm = clamp(length(vAvaLocalPos.xz) / 4.6, 0.0, 1.0);
+            float avaCrownAO = mix(0.54, 1.02, clamp(avaYNorm * 0.62 + avaRNorm * 0.48, 0.0, 1.0));
+            diffuseColor.rgb *= avaCrownAO;`
+          );
+      } else {
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 uAvaSunDir;');
+      }
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        vec3 avaViewDir = normalize(vViewPosition);
+        vec3 avaSunView = normalize((viewMatrix * vec4(uAvaSunDir, 0.0)).xyz);
+        float avaBack = pow(clamp(dot(avaViewDir, -avaSunView), 0.0, 1.0), 3.0);
+        float avaWrap = clamp(dot(geometryNormal, avaSunView) * 0.45 + 0.55, 0.0, 1.0);
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.10, 1.24, 0.56) * (avaBack * 0.42 + avaWrap * 0.12);`
+      );
     };
-    mat.customProgramCacheKey = () => 'ava-leaf-sss-v1';
+    mat.customProgramCacheKey = () => `ava-leaf-sss-ao-${enableCrownAO ? '1' : '0'}`;
   }
 
   _initArchitecturalPbrMaterials() {
@@ -216,6 +232,38 @@ export class StudioAssets {
       roughness: limeRough ? 0.92 : 0.70,
       metalness: 0.02,
       envMapIntensity: 0.48,
+      side: THREE.DoubleSide
+    });
+
+    // Crisp institutional red brick & reflective architectural bronze-tinted glazing for Monroe & McNair Hall!
+    if (t.brickAlbedo) {
+      this._brickMat = new THREE.MeshStandardMaterial({
+        map: this._loadRepeatingTex(t.brickAlbedo, true),
+        normalMap: t.brickNormal ? this._loadRepeatingTex(t.brickNormal, false) : null,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: t.brickRough ? this._loadRepeatingTex(t.brickRough, false) : null,
+        roughness: 0.92,
+        metalness: 0.0,
+        envMapIntensity: 0.35,
+        side: THREE.DoubleSide
+      });
+    }
+    if (t.glazingMullion) {
+      this._glazingMat = new THREE.MeshStandardMaterial({
+        map: this._loadRepeatingTex(t.glazingMullion, true),
+        color: 0x3b526b,
+        roughness: 0.08,
+        metalness: 0.82,
+        envMapIntensity: 1.85,
+        side: THREE.DoubleSide
+      });
+    }
+    // Authentic weathered ochre-bronze steel for the central AISC Engineering Sculpture (eliminates blown-out white glare!)
+    this._sculptureMat = new THREE.MeshStandardMaterial({
+      color: 0x9c7b48,
+      roughness: 0.54,
+      metalness: 0.36,
+      envMapIntensity: 0.52,
       side: THREE.DoubleSide
     });
   }
@@ -273,12 +321,17 @@ export class StudioAssets {
       const x = pos.getX(i);
       const y = pos.getY(i);
       const z = pos.getZ(i);
+      const nx = norm ? Math.abs(norm.getX(i)) : 0.0;
       const ny = norm ? Math.abs(norm.getY(i)) : 1.0;
+      const nz = norm ? Math.abs(norm.getZ(i)) : 0.0;
       if (ny > 0.55) {
         uv[i * 2] = x / tileMeters;
         uv[i * 2 + 1] = z / tileMeters;
+      } else if (nx > nz) {
+        uv[i * 2] = z / tileMeters;
+        uv[i * 2 + 1] = y / tileMeters;
       } else {
-        uv[i * 2] = (x + z) / tileMeters;
+        uv[i * 2] = x / tileMeters;
         uv[i * 2 + 1] = y / tileMeters;
       }
     }
@@ -324,6 +377,8 @@ export class StudioAssets {
       } else if (cat === 'seating' || cat === 'stairs') {
         obj.userData.metricUvAttr = this._computeWorldMetricUVs(obj.geometry, 2.4);
         this._archCourtyardMats.set(obj, this._limestoneMat.clone());
+      } else if (cat === 'sculpture' && this._sculptureMat) {
+        this._archCourtyardMats.set(obj, this._sculptureMat.clone());
       } else {
         this._archCourtyardMats.set(obj, origMat);
       }
@@ -380,18 +435,28 @@ export class StudioAssets {
       if (mat && mat.isMeshStandardMaterial) {
         const mn = (mat.name || '').toLowerCase();
         if (mn.includes('glazing') || mn.includes('glass')) {
-          mat.roughness = 0.08;
-          mat.metalness = 0.74;
-          mat.envMapIntensity = 1.65;
+          if (this._glazingMat) {
+            obj.geometry.setAttribute('uv', this._computeWorldMetricUVs(obj.geometry, 3.4));
+            obj.material = this._glazingMat.clone();
+          } else {
+            mat.roughness = 0.08;
+            mat.metalness = 0.80;
+            mat.envMapIntensity = 1.75;
+          }
+        } else if (mn.includes('brick') || mn.includes('masonry')) {
+          if (this._brickMat) {
+            obj.geometry.setAttribute('uv', this._computeWorldMetricUVs(obj.geometry, 2.2));
+            obj.material = this._brickMat.clone();
+          }
         } else if (mn.includes('frame') || mn.includes('metal')) {
           mat.roughness = 0.30;
           mat.metalness = 0.78;
           mat.envMapIntensity = 1.15;
         } else {
-          mat.envMapIntensity = 0.40;
+          mat.envMapIntensity = 0.42;
           if (mat.map) mat.map.anisotropy = 8;
         }
-        mat.needsUpdate = true;
+        obj.material.needsUpdate = true;
       }
     });
     this.contextGroup.add(root);
@@ -401,7 +466,7 @@ export class StudioAssets {
     if (this.treeTemplates[speciesKey]) return this.treeTemplates[speciesKey];
     const sp = TREE_SPECIES_META[speciesKey] || TREE_SPECIES_META.trident_maple;
     if (!this._treeLoads[sp.key]) {
-      this._treeLoads[sp.key] = this.loader.loadAsync(`${sp.url}?v=13`).then((gltf) => {
+      this._treeLoads[sp.key] = this.loader.loadAsync(`${sp.url}?v=14`).then((gltf) => {
         this._polishTreeTemplate(gltf.scene);
         this.treeTemplates[sp.key] = gltf.scene;
         return gltf.scene;
@@ -429,7 +494,7 @@ export class StudioAssets {
           mat.metalness = 0.0;
           mat.envMapIntensity = 0.55;
           if (mat.map) mat.map.anisotropy = 8;
-          this._applyLeafTranslucencyShader(mat);
+          this._applyLeafTranslucencyShader(mat, true);
           obj.userData.partRole = isBloom ? 'bloom' : 'foliage';
           obj.userData.origColorHex = mat.color.getHex();
         } else {
@@ -639,9 +704,10 @@ export class StudioAssets {
       // Plane 2 (ZY)
       0, 0, -hw,   0, 0, hw,   0, heightM, hw,   0, heightM, -hw
     ]);
+    // Unified upward dome normals (0,1,0) completely eliminate vertical bright/dark split seams on crossed shrub cards!
     const normals = new Float32Array([
-      0, 0.35, 0.94,  0, 0.35, 0.94,  0, 0.35, 0.94,  0, 0.35, 0.94,
-      0.94, 0.35, 0,  0.94, 0.35, 0,  0.94, 0.35, 0,  0.94, 0.35, 0
+      0, 1, 0,  0, 1, 0,  0, 1, 0,  0, 1, 0,
+      0, 1, 0,  0, 1, 0,  0, 1, 0,  0, 1, 0
     ]);
     const uvs = new Float32Array([
       0, 0,  1, 0,  1, 1,  0, 1,
@@ -661,10 +727,10 @@ export class StudioAssets {
     const t = this.meta.pbrTextures || {};
 
     const specs = [
-      { key: 'shrub',     url: t.plantShrub,     w: 0.92, h: 0.62, swayAmp: 0.015 },
-      { key: 'sedge',     url: t.plantSedge,     w: 0.58, h: 0.38, swayAmp: 0.048 },
-      { key: 'muhly',     url: t.plantMuhly,     w: 0.72, h: 0.48, swayAmp: 0.055 },
-      { key: 'perennial', url: t.plantPerennial, w: 0.60, h: 0.44, swayAmp: 0.036 }
+      { key: 'shrub',     url: t.plantShrub,     w: 0.78, h: 0.50, swayAmp: 0.012 },
+      { key: 'sedge',     url: t.plantSedge,     w: 0.48, h: 0.32, swayAmp: 0.042 },
+      { key: 'muhly',     url: t.plantMuhly,     w: 0.60, h: 0.40, swayAmp: 0.048 },
+      { key: 'perennial', url: t.plantPerennial, w: 0.48, h: 0.35, swayAmp: 0.032 }
     ];
 
     const dummy = new THREE.Object3D();
@@ -686,7 +752,7 @@ export class StudioAssets {
         metalness: 0.0,
         envMapIntensity: 0.42
       });
-      this._applyLeafTranslucencyShader(mat);
+      this._applyLeafTranslucencyShader(mat, false);
 
       const inst = new THREE.InstancedMesh(geo, mat, pts.length);
       inst.castShadow = true;

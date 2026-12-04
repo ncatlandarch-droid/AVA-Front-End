@@ -1,30 +1,184 @@
 // js/studio/studio-living.js
-// Living Campus Engine for AVA Three.js Architectural Studio (Pass 2):
-//  1. Architectural Scale People (walking real sidewalk splines + seated on concrete seat walls)
-//  2. Live Weather Engine (Clear / Mist / Light Rain / Piedmont Storm + wet reflective paving)
-//  3. True Topographic Stormwater Flow Visualizer (animated steepest-descent streamlines from
-//     Monroe Hall downspouts DS2-DS4 & high east walks downslope to storm drains D1-D7)
+// Living Campus Engine for AVA Three.js Architectural Studio:
+//  1. True Skeletally Animated 3D Humans (MIT Mixamo walk/idle AnimationMixer on rigged 3D dressed models —
+//     REAL stepping legs, bending knees, swinging arms, seated 3D bench posture — ZERO face-me gliding!)
+//  2. Live Weather Engine (Clear / Mist / Light Rain / Piedmont Storm + glistening wet reflective paving)
+//  3. True Topographic Stormwater Flow Visualizer (Monroe Hall downspouts DS2-DS4 to storm drains D1-D7)
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-const PEOPLE_STYLES = {
-  photoreal: { mode: 'photo' },
-  frosted:   { mode: 'mesh', body: 0xf1f5f9, accent: 0xcbd5e1, opacity: 0.88, transparent: true, rough: 0.35 },
-  slate:     { mode: 'mesh', body: 0x1e293b, accent: 0x475569, opacity: 0.90, transparent: true, rough: 0.55 }
-};
+const WARDROBE_TINTS = [
+  0xdbeafe, 0xfef3c7, 0xe2e8f0, 0xfce7f3, 0xd1fae5, 0xfde68a, 0xcbd5e1, 0xe0e7ff
+];
 
-function makeSoftShadowTexture() {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
-  g.addColorStop(0, 'rgba(10, 14, 22, 0.42)');
-  g.addColorStop(0.55, 'rgba(10, 14, 22, 0.18)');
-  g.addColorStop(1, 'rgba(10, 14, 22, 0.0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(c);
+const SCULPT_COLORS = [
+  0x1e3a5f, 0x334155, 0x7c2d12, 0x1e40af, 0x3f6212, 0x475569
+];
+
+function normBoneKey(name) {
+  return String(name || '').replace(/^mixamorig:?/i, '').toLowerCase();
+}
+
+function captureTPoseRig(root, armLiftDeg = 0) {
+  root.updateMatrixWorld(true);
+  const bones = [];
+  const byKey = new Map();
+  root.traverse((o) => {
+    if (!o.isBone) return;
+    bones.push(o);
+    const k = normBoneKey(o.name);
+    if (!byKey.has(k)) byKey.set(k, o);
+  });
+
+  // Normalize A-pose models (e.g. ReadyPlayerMe 60deg, Pablo 72deg) up into true T-pose
+  // so world-space deltas from T-pose Mixamo source clips map 1:1 with zero rib clipping!
+  if (armLiftDeg > 0) {
+    const rad = THREE.MathUtils.degToRad(armLiftDeg);
+    const axisZ = new THREE.Vector3(0, 0, 1);
+    const applyLift = (key, sign) => {
+      const b = byKey.get(key);
+      if (!b || !b.parent) return;
+      const pW = b.parent.getWorldQuaternion(new THREE.Quaternion());
+      const cW = b.getWorldQuaternion(new THREE.Quaternion());
+      const tW = new THREE.Quaternion().setFromAxisAngle(axisZ, sign * rad).multiply(cW);
+      b.quaternion.copy(pW.clone().invert().multiply(tW));
+      root.updateMatrixWorld(true);
+    };
+    applyLift('leftarm', +1);
+    applyLift('rightarm', -1);
+  }
+
+  const restWorldQ = new Map();
+  const restLocalQ = new Map();
+  const nonBoneParentWorldQ = new Map();
+  for (const b of bones) {
+    const k = normBoneKey(b.name);
+    if (!restWorldQ.has(k)) restWorldQ.set(k, b.getWorldQuaternion(new THREE.Quaternion()));
+    restLocalQ.set(b, b.quaternion.clone());
+    if (b.parent && !b.parent.isBone) {
+      nonBoneParentWorldQ.set(b, b.parent.getWorldQuaternion(new THREE.Quaternion()));
+    }
+  }
+  return { bones, byKey, restWorldQ, restLocalQ, nonBoneParentWorldQ };
+}
+
+// Rest-pose world-space delta retargeter:
+// Q_target(b, t) = [Q_src(b, t) * Q_src0(b)^-1] * Q_target0(b)
+// Works cleanly across mismatched bind axes (xbot identity vs Mixamo/RPM 180deg Z legs vs Armature 90deg X)!
+function bakeWorldDeltaClip(sourceScene, sourceClip, targetScene, armLiftDeg = 0, label = 'clip') {
+  if (!sourceScene || !sourceClip || !targetScene) return null;
+
+  const srcClone = SkeletonUtils.clone(sourceScene);
+  const srcRig = captureTPoseRig(srcClone, 0);
+
+  const tgtClone = SkeletonUtils.clone(targetScene);
+  const tgtRig = captureTPoseRig(tgtClone, armLiftDeg);
+
+  // Sample clip at 24 fps across its full loop duration
+  const dur = Math.max(0.25, sourceClip.duration);
+  const nFrames = Math.max(16, Math.min(48, Math.round(dur * 24) + 1));
+  const times = new Float32Array(nFrames);
+  const valuesByBone = new Map();
+  const prevQByBone = new Map();
+  for (const b of tgtRig.bones) {
+    valuesByBone.set(b, new Float32Array(nFrames * 4));
+  }
+
+  const srcMixer = new THREE.AnimationMixer(srcClone);
+  const srcAct = srcMixer.clipAction(sourceClip);
+  srcAct.play();
+
+  const tmpParentW = new THREE.Quaternion();
+  const tmpQS = new THREE.Quaternion();
+  const tmpDelta = new THREE.Quaternion();
+  const tmpQT = new THREE.Quaternion();
+  const tmpLocal = new THREE.Quaternion();
+
+  for (let f = 0; f < nFrames; f++) {
+    const t = (f / (nFrames - 1)) * dur;
+    times[f] = t;
+    srcMixer.setTime(t === dur ? dur - 0.0001 : t);
+    srcClone.updateMatrixWorld(true);
+
+    const frameWorldQ = new Map();
+    for (const b of tgtRig.bones) {
+      if (frameWorldQ.has(b.parent)) {
+        tmpParentW.copy(frameWorldQ.get(b.parent));
+      } else if (b.parent) {
+        b.parent.getWorldQuaternion(tmpParentW);
+      } else {
+        tmpParentW.identity();
+      }
+
+      const key = normBoneKey(b.name);
+      const srcBone = srcRig.byKey.get(key);
+      const srcRest = srcRig.restWorldQ.get(key);
+      const tgtRest = tgtRig.restWorldQ.get(key);
+
+      if (srcBone && srcRest && tgtRest) {
+        srcBone.getWorldQuaternion(tmpQS);
+        tmpDelta.copy(tmpQS).multiply(srcRest.clone().invert());
+        tmpQT.copy(tmpDelta).multiply(tgtRest);
+      } else {
+        tmpQT.copy(tmpParentW).multiply(tgtRig.restLocalQ.get(b));
+      }
+
+      frameWorldQ.set(b, tmpQT.clone());
+      tmpLocal.copy(tmpParentW).invert().multiply(tmpQT).normalize();
+
+      // Keep quaternion hemisphere continuous across consecutive frames to prevent SLERP 360deg flips
+      const prev = prevQByBone.get(b);
+      if (prev && prev.dot(tmpLocal) < 0) tmpLocal.negate();
+      prevQByBone.set(b, tmpLocal.clone());
+
+      const arr = valuesByBone.get(b);
+      const off = f * 4;
+      arr[off] = tmpLocal.x;
+      arr[off + 1] = tmpLocal.y;
+      arr[off + 2] = tmpLocal.z;
+      arr[off + 3] = tmpLocal.w;
+    }
+  }
+
+  srcMixer.uncacheClip(sourceClip);
+  const tracks = [];
+  for (const b of tgtRig.bones) {
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${b.name}.quaternion`, times, valuesByBone.get(b)));
+  }
+  return new THREE.AnimationClip(label, dur, tracks);
+}
+
+// Apply world-space delta Euler poses (character facing +Z, +Y up, +X left) cleanly from T-pose reference
+function applyWorldDeltaPose(rig, worldDeltas) {
+  const frameWorldQ = new Map();
+  const tmpParentW = new THREE.Quaternion();
+  const tmpQT = new THREE.Quaternion();
+  const tmpLocal = new THREE.Quaternion();
+
+  for (const b of rig.bones) {
+    if (frameWorldQ.has(b.parent)) {
+      tmpParentW.copy(frameWorldQ.get(b.parent));
+    } else if (rig.nonBoneParentWorldQ?.has(b)) {
+      tmpParentW.copy(rig.nonBoneParentWorldQ.get(b));
+    } else {
+      tmpParentW.identity();
+    }
+
+    const key = normBoneKey(b.name);
+    const deltaQ = worldDeltas[key];
+    const tgtRest = rig.restWorldQ.get(key);
+    if (deltaQ && tgtRest) {
+      tmpQT.copy(deltaQ).multiply(tgtRest);
+    } else {
+      tmpQT.copy(tmpParentW).multiply(rig.restLocalQ.get(b));
+    }
+
+    frameWorldQ.set(b, tmpQT.clone());
+    tmpLocal.copy(tmpParentW).invert().multiply(tmpQT).normalize();
+    b.quaternion.copy(tmpLocal);
+  }
 }
 
 export class StudioLiving {
@@ -32,6 +186,7 @@ export class StudioLiving {
     this.studio = studioScene;
     this.assets = studioAssets;
     this.scene = studioScene.scene;
+    this.loader = new GLTFLoader();
 
     this.peopleGroup = new THREE.Group();
     this.weatherGroup = new THREE.Group();
@@ -40,22 +195,21 @@ export class StudioLiving {
     this.scene.add(this.weatherGroup);
     this.scene.add(this.waterFlowGroup);
 
-    // Exclude particles, flow ribbons & alpha-cutout photo people from GTAO depth pass so they stay halo-free!
-    this.studio.excludeFromAmbientOcclusion?.(this.peopleGroup);
+    // Exclude thin particles & flow ribbons from GTAO; real 3D skeletal people KEEP real contact AO shadows!
     this.studio.excludeFromAmbientOcclusion?.(this.weatherGroup);
     this.studio.excludeFromAmbientOcclusion?.(this.waterFlowGroup);
 
-    this.peopleDensity = 12;
-    this.peopleStyle = 'photoreal';
-    this.weatherMode = 'clear'; // 'clear' | 'mist' | 'rain' | 'storm'
+    this.peopleDensity = 10;
+    this.peopleStyle = 'dressed'; // 'dressed' | 'alabaster' | 'bronze'
+    this.weatherMode = 'clear';   // 'clear' | 'mist' | 'rain' | 'storm'
     this.waterFlowVisible = false;
-    this._texLoader = new THREE.TextureLoader();
-    this._shadowTex = makeSoftShadowTexture();
-    this._photoWalkTex = [];
-    this._photoSitTex = [];
 
     this._walkers = [];
     this._sitters = [];
+    this._mixers = [];
+    this._actorTemplates = {};
+    this._walkClipRaw = null;
+    this._idleClipRaw = null;
     this._rainLines = null;
     this._rainPositions = null;
     this._rainSpeeds = null;
@@ -69,218 +223,239 @@ export class StudioLiving {
   }
 
   init() {
-    this._buildPeople();
     this._buildRainSystem();
     this._buildStormwaterFlow();
-    this.setPeopleDensity(this.peopleDensity);
+    this._loadAndBuildRiggedPeople().catch((err) => {
+      console.warn('[StudioLiving] 3D actors load warning:', err.message);
+    });
     this.studio.onFrame((dt, elapsed) => this._update(dt, elapsed));
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 1. ARCHITECTURAL SCALE PEOPLE (WALKERS ON REAL WALKS + SITTERS ON SEAT WALLS)
+  // 1. REAL SKELETALLY ANIMATED 3D WALKING & SITTING HUMANS (ZERO FACE-ME!)
   // ═══════════════════════════════════════════════════════════════════════════
-  _loadPeopleTextures() {
-    const sp = this.assets.meta?.peopleSprites || {};
-    const loadList = (urls) => (urls || []).map((u) => {
-      const tex = this._texLoader.load(`${u}?v=13`);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 8;
-      return tex;
-    });
-    this._photoWalkTex = loadList(sp.walk);
-    this._photoSitTex = loadList(sp.sit);
+  async _loadAndBuildRiggedPeople() {
+    const actors = this.assets.meta?.actors3D;
+    if (!actors) return;
+
+    const [animGltf, femaleGltf, maleGltf, sculptGltf] = await Promise.all([
+      this.loader.loadAsync(`${actors.anims}?v=14`),
+      this.loader.loadAsync(`${actors.female}?v=14`),
+      this.loader.loadAsync(`${actors.male}?v=14`),
+      this.loader.loadAsync(`${actors.sculpt}?v=14`)
+    ]);
+
+    const anims = animGltf.animations || [];
+    this._walkClipRaw = anims.find((a) => a.name.toLowerCase() === 'walk') || anims[0] || null;
+    this._idleClipRaw = anims.find((a) => a.name.toLowerCase() === 'idle') || null;
+
+    this._actorTemplates = {
+      female: {
+        scene: femaleGltf.scene,
+        targetH: 1.66,
+        armLiftDeg: 0,
+        isSculpt: false,
+        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, femaleGltf.scene, 0, 'walk_female')
+      },
+      male: {
+        scene: maleGltf.scene,
+        targetH: 1.78,
+        armLiftDeg: 60,
+        isSculpt: false,
+        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, maleGltf.scene, 60, 'walk_male')
+      },
+      sculpt: {
+        scene: sculptGltf.scene,
+        targetH: 1.73,
+        armLiftDeg: 72,
+        isSculpt: true,
+        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, sculptGltf.scene, 72, 'walk_sculpt')
+      }
+    };
+
+    this._buildPeople();
+    this.setPeopleDensity(this.peopleDensity);
+    this.setPeopleStyle(this.peopleStyle);
   }
 
-  _createArchitecturalFigure(isSeated, seedIdx) {
-    const st = PEOPLE_STYLES.frosted;
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: st.body,
-      roughness: st.rough,
-      metalness: 0.05,
-      transparent: st.transparent,
-      opacity: st.opacity,
-      envMapIntensity: 0.6
-    });
-    const accentMat = new THREE.MeshStandardMaterial({
-      color: st.accent,
-      roughness: st.rough + 0.1,
-      metalness: 0.05,
-      transparent: st.transparent,
-      opacity: st.opacity
-    });
+  _spawnRiggedActor(kind, seedIdx, isSeated) {
+    const tpl = this._actorTemplates[kind] || this._actorTemplates.female;
+    const model = SkeletonUtils.clone(tpl.scene);
+    const dressedMats = new Map();
 
-    const fig = new THREE.Group();
-    const hScale = 0.95 + ((seedIdx * 31) % 12) * 0.01; // Natural 5'5" to 6'1" height variation
-    fig.scale.setScalar(hScale);
-    fig.userData.bodyMat = bodyMat;
-    fig.userData.accentMat = accentMat;
+    // Normalize rendered character height cleanly to real-world human meters with feet flush at Y=0
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model);
+    const rawH = Math.max(0.01, box.max.y - box.min.y);
+    const hVar = 0.96 + ((seedIdx * 17) % 9) * 0.01;
+    const normScale = (tpl.targetH * hVar) / rawH;
 
-    // 1. Photorealistic Architectural Entourage Cutout Plane (with soft ground contact shadow!)
-    const photoGroup = new THREE.Group();
-    const texPool = isSeated ? this._photoSitTex : this._photoWalkTex;
-    if (texPool.length > 0) {
-      const tex = texPool[seedIdx % texPool.length];
-      const hM = isSeated ? 1.24 : 1.72;
-      const wM = isSeated ? (hM * (384 / 576)) : (hM * (384 / 768));
-      const pGeo = new THREE.PlaneGeometry(wM, hM);
-      // Anchor feet at Y=0 for walkers; anchor seated hips slightly above Y=0 so calves hang over seat wall front!
-      pGeo.translate(0, isSeated ? (hM * 0.5 - 0.36) : (hM * 0.5), 0);
-      const pMat = new THREE.MeshStandardMaterial({
-        map: tex,
-        alphaTest: 0.35,
-        transparent: false,
-        side: THREE.DoubleSide,
-        roughness: 0.86,
-        metalness: 0.0,
-        envMapIntensity: 0.32
+    const pivot = new THREE.Group();
+    model.scale.multiplyScalar(normScale);
+    model.position.y = -box.min.y * normScale;
+    pivot.add(model);
+
+    // Clone materials per actor so we can give diverse tasteful wardrobe colors AND switch Alabaster / Bronze!
+    const tintHex = WARDROBE_TINTS[seedIdx % WARDROBE_TINTS.length];
+    const sculptHex = SCULPT_COLORS[seedIdx % SCULPT_COLORS.length];
+    model.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      obj.frustumCulled = false; // Essential for SkinnedMesh animation stability!
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const cloned = mats.map((m) => {
+        const cm = m.clone();
+        if (tpl.isSculpt) {
+          cm.color.setHex(sculptHex);
+          cm.roughness = 0.62;
+          cm.metalness = 0.06;
+        } else if (cm.color) {
+          // Subtle natural clothing palette variation on female/male outfits
+          if (seedIdx % 3 !== 0 && !(cm.name || '').toLowerCase().includes('skin') && !(cm.name || '').toLowerCase().includes('eye')) {
+            cm.color.lerp(new THREE.Color(tintHex), 0.28);
+          }
+          cm.roughness = Math.max(0.55, cm.roughness ?? 0.72);
+          cm.envMapIntensity = 0.45;
+        }
+        return cm;
       });
-      const card = new THREE.Mesh(pGeo, pMat);
-      card.castShadow = true;
-      card.receiveShadow = false;
-      photoGroup.add(card);
-      fig.userData.photoCard = card;
+      obj.material = Array.isArray(obj.material) ? cloned : cloned[0];
+      dressedMats.set(obj, obj.material);
+    });
 
-      // Ground contact shadow ellipse directly beneath shoes
-      const shGeo = new THREE.PlaneGeometry(isSeated ? 0.68 : 0.78, isSeated ? 0.68 : 0.78);
-      shGeo.rotateX(-Math.PI / 2);
-      const shMesh = new THREE.Mesh(shGeo, new THREE.MeshBasicMaterial({
-        map: this._shadowTex,
-        transparent: true,
-        depthWrite: false
-      }));
-      shMesh.position.y = isSeated ? -0.35 : 0.025;
-      photoGroup.add(shMesh);
+    const holder = new THREE.Group();
+    holder.add(pivot);
+    holder.userData.modelRoot = model;
+    holder.userData.pivot = pivot;
+    holder.userData.dressedMats = dressedMats;
+
+    if (!isSeated && tpl.walkClip) {
+      const mixer = new THREE.AnimationMixer(model);
+      this._mixers.push(mixer);
+      const action = mixer.clipAction(tpl.walkClip);
+      action.play();
+      action.time = (seedIdx * 0.37) % Math.max(0.5, tpl.walkClip.duration);
+      holder.userData.mixer = mixer;
+      holder.userData.walkAction = action;
+    } else if (isSeated) {
+      // Capture T-pose reference BEFORE holder is rotated into scene so world-space seated deltas are exact!
+      const sitRig = captureTPoseRig(model, tpl.armLiftDeg);
+      holder.userData.sitRig = sitRig;
+      pivot.updateMatrixWorld(true);
+      const hipsBone = sitRig.byKey.get('hips');
+      const hipsY = hipsBone ? hipsBone.getWorldPosition(new THREE.Vector3()).y : tpl.targetH * 0.52;
+      // Drop pivot so bent seated thighs rest flush on top of the concrete seat wall ledge!
+      pivot.position.y = -(hipsY - 0.08);
+      pivot.position.z = 0.05;
+      this._applySeatedBonePose(holder, 0, seedIdx);
     }
-    fig.add(photoGroup);
-    fig.userData.photoGroup = photoGroup;
 
-    // 2. Sculptural 3D Silhouette fallback (shown when user picks Frosted or Dark Slate)
-    const meshGroup = new THREE.Group();
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), bodyMat);
-    head.castShadow = true;
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.34, 6, 12), bodyMat);
-    torso.scale.set(1.12, 1.0, 0.72);
-    torso.castShadow = true;
-    const armGeo = new THREE.CapsuleGeometry(0.048, 0.38, 4, 8);
-    const legGeo = new THREE.CapsuleGeometry(0.062, 0.56, 4, 8);
-    const leftArm = new THREE.Mesh(armGeo, accentMat);
-    const rightArm = new THREE.Mesh(armGeo, accentMat);
-    const leftLeg = new THREE.Mesh(legGeo, accentMat);
-    const rightLeg = new THREE.Mesh(legGeo, accentMat);
-    [leftArm, rightArm, leftLeg, rightLeg].forEach((m) => { m.castShadow = true; });
-
-    if (isSeated) {
-      torso.position.set(0, 0.34, -0.02);
-      head.position.set(0, 0.74, 0.0);
-      leftArm.position.set(-0.20, 0.32, 0.07);
-      leftArm.rotation.x = -0.55;
-      rightArm.position.set(0.20, 0.32, 0.07);
-      rightArm.rotation.x = -0.55;
-      const thighGeo = new THREE.CapsuleGeometry(0.062, 0.28, 4, 8);
-      const calfGeo = new THREE.CapsuleGeometry(0.052, 0.32, 4, 8);
-      for (const side of [-1, 1]) {
-        const thigh = new THREE.Mesh(thighGeo, accentMat);
-        thigh.rotation.x = Math.PI * 0.48;
-        thigh.position.set(side * 0.095, 0.07, 0.16);
-        thigh.castShadow = true;
-        const calf = new THREE.Mesh(calfGeo, accentMat);
-        calf.position.set(side * 0.095, -0.17, 0.31);
-        calf.castShadow = true;
-        meshGroup.add(thigh, calf);
-      }
-      meshGroup.add(torso, head, leftArm, rightArm);
-    } else {
-      leftLeg.position.set(-0.088, 0.42, 0);
-      rightLeg.position.set(0.088, 0.42, 0);
-      torso.position.set(0, 1.08, 0);
-      head.position.set(0, 1.54, 0);
-      leftArm.position.set(-0.21, 1.06, 0);
-      rightArm.position.set(0.21, 1.06, 0);
-      meshGroup.add(torso, head, leftArm, rightArm, leftLeg, rightLeg);
-      fig.userData.limbs = { leftLeg, rightLeg, leftArm, rightArm, torso };
-    }
-    meshGroup.visible = this.peopleStyle !== 'photoreal';
-    photoGroup.visible = this.peopleStyle === 'photoreal';
-    fig.add(meshGroup);
-    fig.userData.meshGroup = meshGroup;
-    return fig;
+    return holder;
   }
 
   _buildPeople() {
-    this._loadPeopleTextures();
     const walkPaths = this.assets.meta?.walkPaths || [];
     const seatAnchors = this.assets.meta?.seatingAnchors || [];
+    const kindOrder = ['female', 'male', 'sculpt', 'female', 'male', 'female'];
 
-    // Build 12 smooth walking silhouettes distributed across all 5 real sidewalk routes
     const curves = walkPaths.map((p) => {
       const pts = p.points.map((v) => new THREE.Vector3(v[0], v[1], v[2]));
       return new THREE.CatmullRomCurve3(pts, false);
     });
 
-    for (let i = 0; i < 12 && curves.length > 0; i++) {
+    // 10 real skeletally animated walkers distributed across all 5 sidewalk splines
+    for (let i = 0; i < 10 && curves.length > 0; i++) {
       const curve = curves[i % curves.length];
       const len = Math.max(4, curve.getLength());
-      const fig = this._createArchitecturalFigure(false, i + 1);
+      const kind = kindOrder[i % kindOrder.length];
+      const fig = this._spawnRiggedActor(kind, i + 1, false);
       this.peopleGroup.add(fig);
+      const speed = 1.02 + (i % 4) * 0.10; // Natural 1.02..1.32 m/s walking velocity
+      if (fig.userData.walkAction) {
+        fig.userData.walkAction.timeScale = speed / 1.18; // Sync foot cycle speed to real ground distance!
+      }
       this._walkers.push({
         fig,
         curve,
         len,
-        u: ((i * 0.27) % 0.92) + 0.04,
+        u: ((i * 0.23) % 0.88) + 0.06,
         dir: i % 2 === 0 ? 1 : -1,
-        speed: 0.95 + (i % 5) * 0.11, // Natural 0.95..1.4 m/s campus strolling speed
+        speed,
         phase: i * 1.4
       });
     }
 
-    // Build 12 seated architectural silhouettes anchored flush on real concrete seat-wall ledges
-    for (let i = 0; i < Math.min(12, seatAnchors.length); i++) {
+    // 8 real skeletally posed seated figures perched naturally along the concrete seat walls
+    for (let i = 0; i < Math.min(8, seatAnchors.length); i++) {
       const s = seatAnchors[i];
-      const fig = this._createArchitecturalFigure(true, i + 20);
-      fig.position.set(s.xyz[0], s.xyz[1] + 0.01, s.xyz[2]);
+      const kind = kindOrder[(i + 1) % kindOrder.length];
+      const fig = this._spawnRiggedActor(kind, i + 20, true);
+      fig.position.set(s.xyz[0], s.xyz[1] + 0.02, s.xyz[2]);
       fig.rotation.y = s.yawRad;
       this.peopleGroup.add(fig);
-      this._sitters.push({ fig, baseYaw: s.yawRad, phase: i * 0.9 });
+      this._sitters.push({ fig, baseYaw: s.yawRad, phase: i * 1.1 });
     }
   }
 
   setPeopleDensity(count) {
-    this.peopleDensity = Math.max(0, Math.min(24, Number(count) || 0));
-    const nWalk = Math.ceil(this.peopleDensity * 0.52);
-    const nSit = Math.floor(this.peopleDensity * 0.48);
+    this.peopleDensity = Math.max(0, Math.min(18, Number(count) || 0));
+    const nWalk = Math.ceil(this.peopleDensity * 0.56);
+    const nSit = Math.floor(this.peopleDensity * 0.44);
     this._walkers.forEach((w, idx) => { w.fig.visible = idx < nWalk; });
     this._sitters.forEach((s, idx) => { s.fig.visible = idx < nSit; });
   }
 
   setPeopleStyle(styleKey) {
-    if (!PEOPLE_STYLES[styleKey]) return;
+    if (!['dressed', 'alabaster', 'bronze'].includes(styleKey)) return;
     this.peopleStyle = styleKey;
-    const st = PEOPLE_STYLES[styleKey];
-    const isPhoto = st.mode === 'photo';
+    const alabMat = styleKey === 'alabaster'
+      ? new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.48, metalness: 0.02, envMapIntensity: 0.55 })
+      : null;
+    const bronzeMat = styleKey === 'bronze'
+      ? new THREE.MeshStandardMaterial({ color: 0x5c4a38, roughness: 0.42, metalness: 0.45, envMapIntensity: 0.85 })
+      : null;
+
     const apply = (fig) => {
-      if (fig.userData.photoGroup) fig.userData.photoGroup.visible = isPhoto;
-      if (fig.userData.meshGroup) fig.userData.meshGroup.visible = !isPhoto;
-      if (!isPhoto) {
-        const bm = fig.userData.bodyMat;
-        const am = fig.userData.accentMat;
-        if (bm) {
-          bm.color.setHex(st.body);
-          bm.roughness = st.rough;
-          bm.transparent = st.transparent;
-          bm.opacity = st.opacity;
-          bm.needsUpdate = true;
-        }
-        if (am) {
-          am.color.setHex(st.accent);
-          am.roughness = st.rough + 0.1;
-          am.transparent = st.transparent;
-          am.opacity = st.opacity;
-          am.needsUpdate = true;
-        }
+      const dressed = fig.userData.dressedMats;
+      if (!dressed) return;
+      for (const [mesh, origMat] of dressed.entries()) {
+        mesh.material = styleKey === 'dressed' ? origMat : (alabMat || bronzeMat);
       }
     };
     this._walkers.forEach((w) => apply(w.fig));
     this._sitters.forEach((s) => apply(s.fig));
+  }
+
+  _applySeatedBonePose(fig, elapsed, phase) {
+    const rig = fig.userData.sitRig;
+    if (!rig) return;
+    const breath = Math.sin(elapsed * 1.15 + phase) * 0.018;
+    const headYaw = Math.sin(elapsed * 0.42 + phase) * 0.22;
+    const q = (rx, ry, rz) => new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ'));
+
+    // World-space delta rotations from T-pose (+Z forward, +Y up, +X character-left):
+    // Thighs lifted horizontally forward (-1.45 rad around X), shins hanging vertically (+0.08 rad),
+    // arms dropped naturally beside ribs and forearms resting comfortably over thighs!
+    const deltas = {
+      hips: q(-0.04, 0, 0),
+      spine: q(0.06 + breath, 0, 0),
+      spine1: q(0.04 + breath * 0.5, 0, 0),
+      spine2: q(0.02, 0, 0),
+      neck: q(-0.03, headYaw * 0.35, 0),
+      head: q(-0.02, headYaw, 0),
+      leftupleg: q(-1.45, 0.11, 0),
+      rightupleg: q(-1.43, -0.11, 0),
+      leftleg: q(0.06, 0.06, 0),
+      rightleg: q(0.14, -0.06, 0),
+      leftfoot: q(0.05, 0.06, 0),
+      rightfoot: q(0.10, -0.06, 0),
+      leftarm: q(-0.28, 0.06, -1.28),
+      rightarm: q(-0.28, -0.06, 1.28),
+      leftforearm: q(-1.05, -0.35, -1.16),
+      rightforearm: q(-1.05, 0.35, 1.16)
+    };
+    applyWorldDeltaPose(rig, deltas);
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -288,7 +463,7 @@ export class StudioLiving {
   // ═══════════════════════════════════════════════════════════════════════════
   _buildRainSystem() {
     const N = 1500;
-    const positions = new Float32Array(N * 6); // 2 vertices per rain streak
+    const positions = new Float32Array(N * 6);
     const speeds = new Float32Array(N);
     for (let i = 0; i < N; i++) {
       const x = -32 + Math.random() * 62;
@@ -302,18 +477,12 @@ export class StudioLiving {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.LineBasicMaterial({
-      color: 0xdbeafe,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false
-    });
+    const mat = new THREE.LineBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.42, depthWrite: false });
     this._rainLines = new THREE.LineSegments(geo, mat);
     this._rainPositions = positions;
     this._rainSpeeds = speeds;
     this.weatherGroup.add(this._rainLines);
 
-    // Subtle rain splash ripples on courtyard paving
     const ringGeo = new THREE.RingGeometry(0.06, 0.11, 16);
     ringGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 24; i++) {
@@ -326,7 +495,6 @@ export class StudioLiving {
   }
 
   _applyWetPaving(wetness) {
-    // Lowers concrete/seating/stair roughness & boosts environment reflections so walkways glisten in rain!
     for (const mesh of this.assets.partMeshes) {
       const cat = mesh.userData.partInfo?.category;
       if (!['walks', 'covered', 'seating', 'stairs'].includes(cat)) continue;
@@ -335,7 +503,7 @@ export class StudioLiving {
       if (!this._wetSavedMats.has(mat)) {
         this._wetSavedMats.set(mat, {
           roughness: mat.roughness,
-          envMapIntensity: mat.envMapIntensity ?? 0.35,
+          envMapIntensity: mat.envMapIntensity ?? 0.42,
           colorHex: mat.color.getHex()
         });
       }
@@ -360,11 +528,8 @@ export class StudioLiving {
     const isMist = mode === 'mist';
 
     this.weatherGroup.visible = isRain;
-    if (this._rainLines) {
-      this._rainLines.material.opacity = isStorm ? 0.58 : 0.34;
-    }
+    if (this._rainLines) this._rainLines.material.opacity = isStorm ? 0.58 : 0.34;
 
-    // Coordinate sky atmosphere, fog, cloud thickness & wet paving reflections!
     if (isRain || isMist) {
       this.studio.setSkyAndSun(this.studio.solarHour, this.studio.dayOfYear, 'overcast');
       this.studio.setCloudWeather?.(mode);
@@ -390,15 +555,14 @@ export class StudioLiving {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 3. TRUE TOPOGRAPHIC STORMWATER RUNOFF VISUALIZER (DOWNSPOUTS -> DRAINS!)
+  // 3. TRUE TOPOGRAPHIC STORMWATER RUNOFF VISUALIZER (DOWNSPOUTS -> DRAINS)
   // ═══════════════════════════════════════════════════════════════════════════
   _buildStormwaterFlow() {
     const wf = this.assets.meta?.waterFlow;
     if (!wf) return;
 
-    // A. Ground-hugging steepest-descent flow tubes + animated directional droplets
     const dropletGeo = new THREE.ConeGeometry(0.14, 0.42, 8);
-    dropletGeo.rotateX(Math.PI * 0.5); // Tip points +Z for lookAt()!
+    dropletGeo.rotateX(Math.PI * 0.5);
 
     for (const s of (wf.streamlines || [])) {
       if (!s.points || s.points.length < 3) continue;
@@ -415,22 +579,15 @@ export class StudioLiving {
       });
       this.waterFlowGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
 
-      // 3 animated directional flow chevron arrows gliding smoothly downslope along every streamline!
       const nArrows = isDS ? 3 : 2;
       for (let k = 0; k < nArrows; k++) {
         const aMat = new THREE.MeshBasicMaterial({ color: isDS ? 0x7dd3fc : 0xe0f2fe });
         const arrow = new THREE.Mesh(dropletGeo, aMat);
         this.waterFlowGroup.add(arrow);
-        this._flowPulses.push({
-          mesh: arrow,
-          curve,
-          t: k / nArrows,
-          speed: isDS ? 0.34 : 0.24
-        });
+        this._flowPulses.push({ mesh: arrow, curve, t: k / nArrows, speed: isDS ? 0.34 : 0.24 });
       }
     }
 
-    // B. Pulsing Storm Drain Inlet Rings at every real v13 drain cover (D1-D7)
     const ringGeo = new THREE.RingGeometry(0.32, 0.48, 24);
     ringGeo.rotateX(-Math.PI / 2);
     for (const d of (wf.drains || [])) {
@@ -440,7 +597,6 @@ export class StudioLiving {
       this._drainRings.push(m);
     }
 
-    // C. Translucent Rain-Garden Opportunity Basins right at Monroe Downspout discharge points!
     for (const b of (wf.rainGardenBasins || [])) {
       const r = b.radiusM || 1.8;
       const diskGeo = new THREE.CircleGeometry(r, 32);
@@ -464,12 +620,11 @@ export class StudioLiving {
   // PER-FRAME ANIMATION LOOP
   // ═══════════════════════════════════════════════════════════════════════════
   _update(dt, elapsed) {
-    // 1. Animate walking & seated campus people (photoreal cylindrical billboard OR articulated 3D silhouettes)
+    // 1. Advance real skeletal AnimationMixers (real bending knees & swinging arms!)
+    for (const m of this._mixers) m.update(dt);
+
     const tmpPos = new THREE.Vector3();
     const tmpTan = new THREE.Vector3();
-    const camPos = this.studio.activeCamera.position;
-    const isPhoto = this.peopleStyle === 'photoreal';
-
     for (const w of this._walkers) {
       if (!w.fig.visible) continue;
       w.u += (w.speed / w.len) * dt * w.dir;
@@ -479,42 +634,12 @@ export class StudioLiving {
       w.curve.getTangentAt(w.u, tmpTan);
       if (w.dir < 0) tmpTan.negate();
       w.fig.position.copy(tmpPos);
-
-      const stride = Math.sin(elapsed * 5.2 * w.speed + w.phase);
-      if (isPhoto) {
-        // Cylindrical Y-axis billboard facing camera smoothly + natural walking bounce & stride flip!
-        const toCamX = camPos.x - tmpPos.x;
-        const toCamZ = camPos.z - tmpPos.z;
-        w.fig.rotation.y = Math.atan2(toCamX, toCamZ);
-        const card = w.fig.userData.photoCard;
-        if (card) {
-          card.position.y = Math.abs(stride) * 0.032;
-          card.rotation.z = stride * 0.018;
-          // Flip card horizontally based on whether walker moves left or right across camera view
-          const crossY = toCamZ * tmpTan.x - toCamX * tmpTan.z;
-          card.scale.x = crossY >= 0 ? 1 : -1;
-        }
-      } else {
-        w.fig.rotation.y = Math.atan2(tmpTan.x, tmpTan.z);
-        const limbs = w.fig.userData.limbs;
-        if (limbs) {
-          limbs.leftLeg.rotation.x = stride * 0.42;
-          limbs.rightLeg.rotation.x = -stride * 0.42;
-          limbs.leftArm.rotation.x = -stride * 0.30;
-          limbs.rightArm.rotation.x = stride * 0.30;
-          limbs.torso.position.y = 1.08 + Math.abs(stride) * 0.025;
-        }
-      }
+      w.fig.rotation.y = Math.atan2(tmpTan.x, tmpTan.z);
     }
 
-    // Seated campus people on real concrete seat walls
     for (const s of this._sitters) {
       if (!s.fig.visible) continue;
-      if (isPhoto) {
-        s.fig.rotation.y = Math.atan2(camPos.x - s.fig.position.x, camPos.z - s.fig.position.z);
-      } else {
-        s.fig.rotation.y = s.baseYaw + Math.sin(elapsed * 0.55 + s.phase) * 0.08;
-      }
+      this._applySeatedBonePose(s.fig, elapsed, s.phase);
     }
 
     // 2. Animate falling rain streaks & plaza puddle ripples
