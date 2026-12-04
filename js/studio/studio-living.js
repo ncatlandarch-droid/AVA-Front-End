@@ -130,7 +130,9 @@ function bakeWorldDeltaClip(sourceScene, sourceClip, targetScene, armLiftDeg = 0
 
       // Keep quaternion hemisphere continuous across consecutive frames to prevent SLERP 360deg flips
       const prev = prevQByBone.get(b);
-      if (prev && prev.dot(tmpLocal) < 0) tmpLocal.negate();
+      if (prev && prev.dot(tmpLocal) < 0) {
+        tmpLocal.set(-tmpLocal.x, -tmpLocal.y, -tmpLocal.z, -tmpLocal.w);
+      }
       prevQByBone.set(b, tmpLocal.clone());
 
       const arr = valuesByBone.get(b);
@@ -199,7 +201,7 @@ export class StudioLiving {
     this.studio.excludeFromAmbientOcclusion?.(this.weatherGroup);
     this.studio.excludeFromAmbientOcclusion?.(this.waterFlowGroup);
 
-    this.peopleDensity = 10;
+    this.peopleDensity = 12;
     this.peopleStyle = 'dressed'; // 'dressed' | 'alabaster' | 'bronze'
     this.weatherMode = 'clear';   // 'clear' | 'mist' | 'rain' | 'storm'
     this.waterFlowVisible = false;
@@ -260,16 +262,16 @@ export class StudioLiving {
       male: {
         scene: maleGltf.scene,
         targetH: 1.78,
-        armLiftDeg: 60,
+        armLiftDeg: 45,
         isSculpt: false,
-        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, maleGltf.scene, 60, 'walk_male')
+        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, maleGltf.scene, 45, 'walk_male')
       },
       sculpt: {
         scene: sculptGltf.scene,
         targetH: 1.73,
-        armLiftDeg: 72,
+        armLiftDeg: 55,
         isSculpt: true,
-        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, sculptGltf.scene, 72, 'walk_sculpt')
+        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, sculptGltf.scene, 55, 'walk_sculpt')
       }
     };
 
