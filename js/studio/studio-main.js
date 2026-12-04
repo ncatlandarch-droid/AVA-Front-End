@@ -1,17 +1,17 @@
 // js/studio/studio-main.js
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
-import { StudioScene } from './studio-scene.js?v=11';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=11';
-import { dayOfYearToDateParts } from './studio-phenology.js?v=11';
-import { StudioInspector } from './studio-inspector.js?v=11';
-import { StudioAvaBridge } from './studio-ava-bridge.js?v=11';
-import { StudioLiving } from './studio-living.js?v=11';
-import { StudioXR } from './studio-xr.js?v=11';
-import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=11';
-import { downloadCourtyardDXF } from './studio-dxf.js?v=11';
-import { StudioSheets } from './studio-sheets.js?v=11';
-import { StudioSplat } from './studio-splat.js?v=12';
+import { StudioScene } from './studio-scene.js?v=13';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=13';
+import { dayOfYearToDateParts } from './studio-phenology.js?v=13';
+import { StudioInspector } from './studio-inspector.js?v=13';
+import { StudioAvaBridge } from './studio-ava-bridge.js?v=13';
+import { StudioLiving } from './studio-living.js?v=13';
+import { StudioXR } from './studio-xr.js?v=13';
+import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=13';
+import { downloadCourtyardDXF } from './studio-dxf.js?v=13';
+import { StudioSheets } from './studio-sheets.js?v=13';
+import { StudioSplat } from './studio-splat.js?v=13';
 
 function $(id) {
   return document.getElementById(id);

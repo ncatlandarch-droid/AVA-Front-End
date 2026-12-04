@@ -6,11 +6,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=11';
+import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=13';
 
 const GREENSBORO_LAT_RAD = THREE.MathUtils.degToRad(36.0723);
 
@@ -67,6 +68,9 @@ export class StudioScene {
     this.aoEnabled = true;
     this.bypassPostProcessing = false;
     this._aoExcludedGroups = [];
+    this.sunDir = new THREE.Vector3(0.45, 0.82, 0.35).normalize();
+    this._hdrEnvMaps = {};
+    this._hdrBgMaps = {};
     this.keys = new Set();
     this._tween = null;
     this._frameCallbacks = [];
@@ -129,18 +133,18 @@ export class StudioScene {
     this.scene.add(this.cloudDome);
     this._cloudWeather = 'clear';
 
-    this.sunLight = new THREE.DirectionalLight(0xfff5e4, 2.45);
+    this.sunLight = new THREE.DirectionalLight(0xfff5e4, 2.55);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.mapSize.set(4096, 4096);
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 220;
-    const d = 52;
+    const d = 48;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.00045;
-    this.sunLight.shadow.normalBias = 0.032;
+    this.sunLight.shadow.bias = -0.00035;
+    this.sunLight.shadow.normalBias = 0.026;
     this.sunLight.target.position.set(-3, 0, -9);
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
@@ -299,6 +303,7 @@ export class StudioScene {
       Math.sin(alt),
       -Math.cos(alt) * Math.cos(az)
     ).normalize();
+    this.sunDir.copy(sunDir);
 
     const dist = 95;
     this.sunLight.position.set(-3 + sunDir.x * dist, sunDir.y * dist, -9 + sunDir.z * dist);
@@ -364,6 +369,7 @@ export class StudioScene {
   setCloudWeather(weatherMode) {
     this._cloudWeather = weatherMode || 'clear';
     this._updateCloudAppearance();
+    this._applyActiveSkyEnvironment();
   }
 
   _updateCloudAppearance() {
@@ -386,7 +392,56 @@ export class StudioScene {
     }
   }
 
+  async loadPhotorealHDRIs(envHdris) {
+    if (!envHdris) return;
+    const rgbe = new RGBELoader();
+    const entries = Object.entries(envHdris);
+    await Promise.all(entries.map(async ([key, url]) => {
+      try {
+        const tex = await rgbe.loadAsync(`${url}?v=13`);
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        this._hdrBgMaps[key] = tex;
+        const rt = this.pmrem.fromEquirectangular(tex);
+        this._hdrEnvMaps[key] = rt.texture;
+      } catch (err) {
+        console.warn(`[StudioScene] HDRI ${key} unavailable:`, err.message);
+      }
+    }));
+    this._applyActiveSkyEnvironment();
+  }
+
+  _applyActiveSkyEnvironment() {
+    if (this.mode === 'ortho') return;
+    const isStormy = this._cloudWeather === 'rain' || this._cloudWeather === 'storm' || this._cloudWeather === 'mist';
+    const isGolden = this.skyPreset === 'golden' && !isStormy;
+    const isOvercast = this.skyPreset === 'overcast' || isStormy;
+    const hdrKey = isGolden ? 'golden' : 'clear';
+
+    if (!isOvercast && this._hdrEnvMaps[hdrKey] && this._hdrBgMaps[hdrKey]) {
+      this.scene.environment = this._hdrEnvMaps[hdrKey];
+      this.scene.background = this._hdrBgMaps[hdrKey];
+      this.scene.backgroundIntensity = isGolden ? 0.92 : 1.0;
+      this.scene.environmentIntensity = isGolden ? 0.88 : 0.85;
+      this.sky.visible = false;
+      if (this.cloudDome) this.cloudDome.visible = false;
+    } else {
+      this.sky.visible = true;
+      if (this.cloudDome) this.cloudDome.visible = true;
+      this.scene.background = new THREE.Color(0x9ec5e6);
+      this.scene.environmentIntensity = 0.72;
+      this._updateSkyEnvMap();
+    }
+  }
+
   _updateSkyEnvMap() {
+    const isStormy = this._cloudWeather === 'rain' || this._cloudWeather === 'storm' || this._cloudWeather === 'mist';
+    const isGolden = this.skyPreset === 'golden' && !isStormy;
+    const isOvercast = this.skyPreset === 'overcast' || isStormy;
+    const hdrKey = isGolden ? 'golden' : 'clear';
+    if (this.mode !== 'ortho' && !isOvercast && this._hdrEnvMaps[hdrKey] && this._hdrBgMaps[hdrKey]) {
+      this._applyActiveSkyEnvironment();
+      return;
+    }
     if (this._envScene === undefined) {
       this._envScene = new THREE.Scene();
       this._envSky = new Sky();

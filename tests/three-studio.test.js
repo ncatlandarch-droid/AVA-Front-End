@@ -78,7 +78,7 @@ assert.ok(html.includes('dayOfYearSlider'), 'studio.html must include 365-day Se
 assert.ok(html.includes('chkArchPbr'), 'studio.html must include Architectural PBR Finish toggle');
 assert.ok(html.includes('southern_magnolia') && html.includes('foster_holly'), 'studio.html must expose evergreen species');
 assert.ok(html.includes('tab-ddcd') && html.includes('btnExportDXF') && html.includes('sheetModal'), 'studio.html must expose Phase B DD/CD controls & Sheet Modal');
-assert.ok(html.includes('@sparkjsdev/spark') && html.includes('btnRealityMode') && html.includes('splatOpacitySlider'), 'studio.html must expose Phase C SparkJS 3DGS Reality controls');
+assert.ok(html.includes('@sparkjsdev/spark') && html.includes('splatOpacitySlider') && html.includes('data-pstyle="photoreal"'), 'studio.html must expose photoreal campus people & optional 3DGS controls');
 assert.ok(css.includes('--aggie-blue') && css.includes('.sheet-preview-stage') && css.includes('.reality-panel'), 'three-studio.css must include AVA brand, sheet & 3DGS styles');
 assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(html), 'studio.html must contain zero generic emoji');
 console.log('PASS [2/6]: studio.html & css/three-studio.css pass Phase A+B+C UI, 8-species & zero-emoji checks');
@@ -151,8 +151,18 @@ assert.ok((cad.spotElevations || []).length >= 6, 'Expected >=6 benchmark spot e
   assert.ok(dxf.trim().endsWith('EOF'), 'DXF must close cleanly with EOF');
   console.log(`PASS [5/6]: Phase B CAD vectors (${(fs.statSync(cadPath).size / 1024).toFixed(1)} KB) & AutoCAD .DXF (${(dxf.length / 1024).toFixed(1)} KB) verified`);
 
-  // 6. Phase C 3DGS Niantic SPZ v2 binary header & integrity audit
+  // 6. Photoreal PBR, Sky HDRIs, Campus People & Exact Pix4D Tree Anchors + SPZ v2 audit
   const zlib = require('zlib');
+  const t2 = (meta.trees || []).find((t) => t.id === 'T2');
+  assert.ok(t2 && t2.gltfXYZ[2] > 1.5, `T2 East Berm Linden must sit at Pix4D canopy Z~2.15, got ${JSON.stringify(t2?.gltfXYZ)}`);
+  for (const [k, rel] of Object.entries(meta.envHdris || {})) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing Poly Haven Sky HDRI ${k}: ${rel}`);
+  }
+  const peopleAll = [...(meta.peopleSprites?.walk || []), ...(meta.peopleSprites?.sit || [])];
+  assert.ok(peopleAll.length >= 8, 'Expected >=8 photorealistic campus people sprites');
+  for (const rel of peopleAll) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing photoreal person sprite: ${rel}`);
+  }
   assert.ok(meta.gaussianSplat && meta.gaussianSplat.spzUrl, 'Missing gaussianSplat metadata in ic-studio-meta.json');
   const spzFull = path.join(ROOT, meta.gaussianSplat.spzUrl);
   assert.ok(fs.existsSync(spzFull), `Missing SPZ file: ${meta.gaussianSplat.spzUrl}`);
@@ -162,8 +172,8 @@ assert.ok((cad.spotElevations || []).length >= 6, 'Expected >=6 benchmark spot e
   const nSplats = spzRaw.readUInt32LE(8);
   assert.ok(nSplats > 250000, `Expected >250K splats, got ${nSplats}`);
   assert.strictEqual(spzRaw.length, 16 + nSplats * 19, 'SPZ v2 byte length mismatch');
-  console.log(`PASS [6/6]: Phase C 3DGS SPZ v2 verified (${nSplats.toLocaleString()} splats, ${(fs.statSync(spzFull).size / 1048576).toFixed(2)} MB, ICP err=${meta.gaussianSplat.alignmentMedianErrM}m)`);
-  console.log('ALL THREE.JS STUDIO PHASE A + B + C TESTS PASSED!');
+  console.log(`PASS [6/6]: Photoreal HDRIs, 8 campus people sprites, fixed T2 Pix4D anchor & SPZ v2 verified`);
+  console.log('ALL THREE.JS STUDIO PHOTOREALISM + DD/CD TESTS PASSED!');
 })().catch((err) => {
   console.error(err);
   process.exit(1);

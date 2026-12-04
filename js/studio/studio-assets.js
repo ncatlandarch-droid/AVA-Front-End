@@ -11,7 +11,7 @@ import {
   TREE_SPECIES_META,
   evaluateSpeciesPhenology,
   evaluateTurfAndBedPhenology
-} from './studio-phenology.js?v=11';
+} from './studio-phenology.js?v=13';
 
 export { TREE_SPECIES_META };
 
@@ -81,11 +81,15 @@ export class StudioAssets {
   async loadAll(onProgress = () => {}) {
     onProgress(8, 'Loading v13 site manifest & Pass 1 terrain metadata...');
     const [metaRes, manRes] = await Promise.all([
-      fetch('data/models/studio/ic-studio-meta.json?v=11'),
-      fetch('data/models/ic-v13-manifest.json?v=11')
+      fetch('data/models/studio/ic-studio-meta.json?v=13'),
+      fetch('data/models/ic-v13-manifest.json?v=13')
     ]);
     this.meta = await metaRes.json();
     this.manifest = await manRes.json();
+    // Kick off real CC0 Poly Haven Sky HDRI loading in parallel!
+    if (this.meta.envHdris) {
+      this.studio.loadPhotorealHDRIs?.(this.meta.envHdris).catch(() => {});
+    }
     const partLookup = new Map();
     for (const p of (this.manifest.parts || [])) partLookup.set(p.nodeId, p);
 
@@ -120,7 +124,7 @@ export class StudioAssets {
   }
 
   _loadRepeatingTex(url, isColor, repeatX = 1, repeatY = 1) {
-    const tex = this.texLoader.load(url);
+    const tex = this.texLoader.load(`${url}?v=13`);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
@@ -129,40 +133,89 @@ export class StudioAssets {
     return tex;
   }
 
+  _applyMacroGroundBreakup(mat, strength = 0.14) {
+    // Eliminates tiled-wallpaper artifacts on lawns & sidewalks via multi-frequency world-space mottling!
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vAvaWorldPos;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvAvaWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vAvaWorldPos;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float avaM1 = sin(vAvaWorldPos.x * 0.27 + cos(vAvaWorldPos.z * 0.23)) * cos(vAvaWorldPos.z * 0.31 - sin(vAvaWorldPos.x * 0.19));
+          float avaM2 = sin(vAvaWorldPos.x * 0.78 - vAvaWorldPos.z * 0.64) * 0.5;
+          float avaTone = 1.0 + (avaM1 * 0.65 + avaM2 * 0.35) * ${strength.toFixed(3)};
+          diffuseColor.rgb *= vec3(avaTone, 1.0 + (avaTone - 1.0) * 0.85, 1.0 + (avaTone - 1.0) * 1.15);`
+        );
+    };
+    mat.customProgramCacheKey = () => `ava-macro-ground-${strength}`;
+  }
+
+  _applyLeafTranslucencyShader(mat) {
+    // SpeedTree/Lumion-style backlit subsurface scattering (SSS) + soft wrap diffuse so leaves NEVER look flat or dark!
+    const studioRef = this.studio;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uAvaSunDir = { value: studioRef.sunDir };
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uAvaSunDir;')
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
+          vec3 avaViewDir = normalize(vViewPosition);
+          vec3 avaSunView = normalize((viewMatrix * vec4(uAvaSunDir, 0.0)).xyz);
+          float avaBack = pow(clamp(dot(avaViewDir, -avaSunView), 0.0, 1.0), 2.8);
+          float avaWrap = clamp(dot(geometryNormal, avaSunView) * 0.45 + 0.55, 0.0, 1.0);
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.12, 1.28, 0.58) * (avaBack * 0.48 + avaWrap * 0.14);`
+        );
+    };
+    mat.customProgramCacheKey = () => 'ava-leaf-sss-v1';
+  }
+
   _initArchitecturalPbrMaterials() {
     const t = this.meta.pbrTextures || {};
     const turfMap = this._loadRepeatingTex(t.turfAlbedo, true);
     const turfNorm = this._loadRepeatingTex(t.turfNormal, false);
+    const turfRough = t.turfRough ? this._loadRepeatingTex(t.turfRough, false) : null;
     this._turfMat = new THREE.MeshStandardMaterial({
       map: turfMap,
       normalMap: turfNorm,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.90,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: turfRough,
+      roughness: turfRough ? 1.0 : 0.92,
       metalness: 0.0,
-      envMapIntensity: 0.25,
+      envMapIntensity: 0.35,
       side: THREE.DoubleSide
     });
+    this._applyMacroGroundBreakup(this._turfMat, 0.15);
 
     const concMap = this._loadRepeatingTex(t.concreteAlbedo, true);
     const concNorm = this._loadRepeatingTex(t.concreteNormal, false);
+    const concRough = t.concreteRough ? this._loadRepeatingTex(t.concreteRough, false) : null;
     this._concreteMat = new THREE.MeshStandardMaterial({
       map: concMap,
       normalMap: concNorm,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.80,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: concRough,
+      roughness: concRough ? 0.95 : 0.80,
       metalness: 0.0,
-      envMapIntensity: 0.30,
+      envMapIntensity: 0.42,
       side: THREE.DoubleSide
     });
+    this._applyMacroGroundBreakup(this._concreteMat, 0.08);
 
     const limeMap = this._loadRepeatingTex(t.limestoneAlbedo, true);
+    const limeNorm = t.limestoneNormal ? this._loadRepeatingTex(t.limestoneNormal, false) : concNorm;
+    const limeRough = t.limestoneRough ? this._loadRepeatingTex(t.limestoneRough, false) : null;
     this._limestoneMat = new THREE.MeshStandardMaterial({
       map: limeMap,
-      normalMap: concNorm,
-      normalScale: new THREE.Vector2(0.35, 0.35),
-      roughness: 0.68,
-      metalness: 0.03,
-      envMapIntensity: 0.38,
+      normalMap: limeNorm,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: limeRough,
+      roughness: limeRough ? 0.92 : 0.70,
+      metalness: 0.02,
+      envMapIntensity: 0.48,
       side: THREE.DoubleSide
     });
   }
@@ -348,7 +401,7 @@ export class StudioAssets {
     if (this.treeTemplates[speciesKey]) return this.treeTemplates[speciesKey];
     const sp = TREE_SPECIES_META[speciesKey] || TREE_SPECIES_META.trident_maple;
     if (!this._treeLoads[sp.key]) {
-      this._treeLoads[sp.key] = this.loader.loadAsync(sp.url).then((gltf) => {
+      this._treeLoads[sp.key] = this.loader.loadAsync(`${sp.url}?v=13`).then((gltf) => {
         this._polishTreeTemplate(gltf.scene);
         this.treeTemplates[sp.key] = gltf.scene;
         return gltf.scene;
@@ -369,20 +422,22 @@ export class StudioAssets {
         const isBloom = mn.includes('bloom');
         const isFoliage = !isBloom && (mn.includes('foliage') || mn.includes('leaf') || mn.includes('canopy'));
         if (isFoliage || isBloom) {
-          mat.alphaTest = 0.42;
+          mat.alphaTest = 0.38;
           mat.transparent = false;
           mat.side = THREE.DoubleSide;
-          mat.roughness = isBloom ? 0.72 : (mat.roughness ?? 0.80);
+          mat.roughness = isBloom ? 0.68 : 0.74;
           mat.metalness = 0.0;
-          mat.envMapIntensity = 0.38;
-          if (mat.map) mat.map.anisotropy = 4;
+          mat.envMapIntensity = 0.55;
+          if (mat.map) mat.map.anisotropy = 8;
+          this._applyLeafTranslucencyShader(mat);
           obj.userData.partRole = isBloom ? 'bloom' : 'foliage';
           obj.userData.origColorHex = mat.color.getHex();
         } else {
           obj.userData.partRole = 'bark';
           mat.roughness = 0.92;
           mat.metalness = 0.0;
-          mat.envMapIntensity = 0.25;
+          mat.envMapIntensity = 0.32;
+          if (mat.normalMap) mat.normalScale.set(1.15, 1.15);
         }
         mat.needsUpdate = true;
       }
@@ -401,6 +456,9 @@ export class StudioAssets {
     clone.traverse((obj) => {
       if (obj.isMesh && obj.material) {
         obj.material = obj.material.clone();
+        if (obj.userData.partRole === 'foliage' || obj.userData.partRole === 'bloom') {
+          this._applyLeafTranslucencyShader(obj.material);
+        }
       }
     });
     return clone;
@@ -614,20 +672,21 @@ export class StudioAssets {
       const pts = beds[sp.key] || [];
       if (!pts.length || !sp.url) continue;
 
-      const tex = this.texLoader.load(sp.url);
+      const tex = this.texLoader.load(`${sp.url}?v=13`);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
+      tex.anisotropy = 8;
 
       const geo = this._makeCrossedPlantCardGeometry(sp.w, sp.h);
       const mat = new THREE.MeshStandardMaterial({
         map: tex,
-        alphaTest: 0.42,
+        alphaTest: 0.36,
         transparent: false,
         side: THREE.DoubleSide,
-        roughness: 0.85,
+        roughness: 0.80,
         metalness: 0.0,
-        envMapIntensity: 0.32
+        envMapIntensity: 0.42
       });
+      this._applyLeafTranslucencyShader(mat);
 
       const inst = new THREE.InstancedMesh(geo, mat, pts.length);
       inst.castShadow = true;

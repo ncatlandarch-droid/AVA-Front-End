@@ -8,10 +8,24 @@
 import * as THREE from 'three';
 
 const PEOPLE_STYLES = {
-  frosted: { body: 0xf1f5f9, accent: 0xcbd5e1, opacity: 0.88, transparent: true, rough: 0.35 },
-  slate:   { body: 0x1e293b, accent: 0x475569, opacity: 0.90, transparent: true, rough: 0.55 },
-  campus:  { body: 0x004684, accent: 0xfdb927, opacity: 1.00, transparent: false, rough: 0.65 }
+  photoreal: { mode: 'photo' },
+  frosted:   { mode: 'mesh', body: 0xf1f5f9, accent: 0xcbd5e1, opacity: 0.88, transparent: true, rough: 0.35 },
+  slate:     { mode: 'mesh', body: 0x1e293b, accent: 0x475569, opacity: 0.90, transparent: true, rough: 0.55 }
 };
+
+function makeSoftShadowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+  g.addColorStop(0, 'rgba(10, 14, 22, 0.42)');
+  g.addColorStop(0.55, 'rgba(10, 14, 22, 0.18)');
+  g.addColorStop(1, 'rgba(10, 14, 22, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
 
 export class StudioLiving {
   constructor(studioScene, studioAssets) {
@@ -26,14 +40,19 @@ export class StudioLiving {
     this.scene.add(this.weatherGroup);
     this.scene.add(this.waterFlowGroup);
 
-    // Exclude particles/flow ribbons from GTAO depth pass so they stay crisp & luminous!
+    // Exclude particles, flow ribbons & alpha-cutout photo people from GTAO depth pass so they stay halo-free!
+    this.studio.excludeFromAmbientOcclusion?.(this.peopleGroup);
     this.studio.excludeFromAmbientOcclusion?.(this.weatherGroup);
     this.studio.excludeFromAmbientOcclusion?.(this.waterFlowGroup);
 
     this.peopleDensity = 12;
-    this.peopleStyle = 'frosted';
+    this.peopleStyle = 'photoreal';
     this.weatherMode = 'clear'; // 'clear' | 'mist' | 'rain' | 'storm'
     this.waterFlowVisible = false;
+    this._texLoader = new THREE.TextureLoader();
+    this._shadowTex = makeSoftShadowTexture();
+    this._photoWalkTex = [];
+    this._photoSitTex = [];
 
     this._walkers = [];
     this._sitters = [];
@@ -60,8 +79,20 @@ export class StudioLiving {
   // ═══════════════════════════════════════════════════════════════════════════
   // 1. ARCHITECTURAL SCALE PEOPLE (WALKERS ON REAL WALKS + SITTERS ON SEAT WALLS)
   // ═══════════════════════════════════════════════════════════════════════════
+  _loadPeopleTextures() {
+    const sp = this.assets.meta?.peopleSprites || {};
+    const loadList = (urls) => (urls || []).map((u) => {
+      const tex = this._texLoader.load(`${u}?v=13`);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    });
+    this._photoWalkTex = loadList(sp.walk);
+    this._photoSitTex = loadList(sp.sit);
+  }
+
   _createArchitecturalFigure(isSeated, seedIdx) {
-    const st = PEOPLE_STYLES[this.peopleStyle] || PEOPLE_STYLES.frosted;
+    const st = PEOPLE_STYLES.frosted;
     const bodyMat = new THREE.MeshStandardMaterial({
       color: st.body,
       roughness: st.rough,
@@ -79,21 +110,57 @@ export class StudioLiving {
     });
 
     const fig = new THREE.Group();
-    const hScale = 0.94 + ((seedIdx * 31) % 14) * 0.01; // Natural 5'4" to 6'1" height variation
+    const hScale = 0.95 + ((seedIdx * 31) % 12) * 0.01; // Natural 5'5" to 6'1" height variation
     fig.scale.setScalar(hScale);
     fig.userData.bodyMat = bodyMat;
     fig.userData.accentMat = accentMat;
 
-    // Sculptural architectural head + neck
+    // 1. Photorealistic Architectural Entourage Cutout Plane (with soft ground contact shadow!)
+    const photoGroup = new THREE.Group();
+    const texPool = isSeated ? this._photoSitTex : this._photoWalkTex;
+    if (texPool.length > 0) {
+      const tex = texPool[seedIdx % texPool.length];
+      const hM = isSeated ? 1.24 : 1.72;
+      const wM = isSeated ? (hM * (384 / 576)) : (hM * (384 / 768));
+      const pGeo = new THREE.PlaneGeometry(wM, hM);
+      // Anchor feet at Y=0 for walkers; anchor seated hips slightly above Y=0 so calves hang over seat wall front!
+      pGeo.translate(0, isSeated ? (hM * 0.5 - 0.36) : (hM * 0.5), 0);
+      const pMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        alphaTest: 0.35,
+        transparent: false,
+        side: THREE.DoubleSide,
+        roughness: 0.86,
+        metalness: 0.0,
+        envMapIntensity: 0.32
+      });
+      const card = new THREE.Mesh(pGeo, pMat);
+      card.castShadow = true;
+      card.receiveShadow = false;
+      photoGroup.add(card);
+      fig.userData.photoCard = card;
+
+      // Ground contact shadow ellipse directly beneath shoes
+      const shGeo = new THREE.PlaneGeometry(isSeated ? 0.68 : 0.78, isSeated ? 0.68 : 0.78);
+      shGeo.rotateX(-Math.PI / 2);
+      const shMesh = new THREE.Mesh(shGeo, new THREE.MeshBasicMaterial({
+        map: this._shadowTex,
+        transparent: true,
+        depthWrite: false
+      }));
+      shMesh.position.y = isSeated ? -0.35 : 0.025;
+      photoGroup.add(shMesh);
+    }
+    fig.add(photoGroup);
+    fig.userData.photoGroup = photoGroup;
+
+    // 2. Sculptural 3D Silhouette fallback (shown when user picks Frosted or Dark Slate)
+    const meshGroup = new THREE.Group();
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), bodyMat);
     head.castShadow = true;
-
-    // Tapered architectural torso (smooth capsule/cylinder silhouette)
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.34, 6, 12), bodyMat);
     torso.scale.set(1.12, 1.0, 0.72);
     torso.castShadow = true;
-
-    // Articulated upper/lower limbs
     const armGeo = new THREE.CapsuleGeometry(0.048, 0.38, 4, 8);
     const legGeo = new THREE.CapsuleGeometry(0.062, 0.56, 4, 8);
     const leftArm = new THREE.Mesh(armGeo, accentMat);
@@ -103,15 +170,12 @@ export class StudioLiving {
     [leftArm, rightArm, leftLeg, rightLeg].forEach((m) => { m.castShadow = true; });
 
     if (isSeated) {
-      // Anchored with seat bottom at Y=0 (sits flush on concrete seat wall ledge!)
       torso.position.set(0, 0.34, -0.02);
       head.position.set(0, 0.74, 0.0);
       leftArm.position.set(-0.20, 0.32, 0.07);
       leftArm.rotation.x = -0.55;
       rightArm.position.set(0.20, 0.32, 0.07);
       rightArm.rotation.x = -0.55;
-
-      // Thighs forward + calves dropping cleanly down front of seat wall
       const thighGeo = new THREE.CapsuleGeometry(0.062, 0.28, 4, 8);
       const calfGeo = new THREE.CapsuleGeometry(0.052, 0.32, 4, 8);
       for (const side of [-1, 1]) {
@@ -122,24 +186,28 @@ export class StudioLiving {
         const calf = new THREE.Mesh(calfGeo, accentMat);
         calf.position.set(side * 0.095, -0.17, 0.31);
         calf.castShadow = true;
-        fig.add(thigh, calf);
+        meshGroup.add(thigh, calf);
       }
-      fig.add(torso, head, leftArm, rightArm);
+      meshGroup.add(torso, head, leftArm, rightArm);
     } else {
-      // Standing/walking figure with feet cleanly at Y=0
       leftLeg.position.set(-0.088, 0.42, 0);
       rightLeg.position.set(0.088, 0.42, 0);
       torso.position.set(0, 1.08, 0);
       head.position.set(0, 1.54, 0);
       leftArm.position.set(-0.21, 1.06, 0);
       rightArm.position.set(0.21, 1.06, 0);
-      fig.add(torso, head, leftArm, rightArm, leftLeg, rightLeg);
+      meshGroup.add(torso, head, leftArm, rightArm, leftLeg, rightLeg);
       fig.userData.limbs = { leftLeg, rightLeg, leftArm, rightArm, torso };
     }
+    meshGroup.visible = this.peopleStyle !== 'photoreal';
+    photoGroup.visible = this.peopleStyle === 'photoreal';
+    fig.add(meshGroup);
+    fig.userData.meshGroup = meshGroup;
     return fig;
   }
 
   _buildPeople() {
+    this._loadPeopleTextures();
     const walkPaths = this.assets.meta?.walkPaths || [];
     const seatAnchors = this.assets.meta?.seatingAnchors || [];
 
@@ -188,22 +256,27 @@ export class StudioLiving {
     if (!PEOPLE_STYLES[styleKey]) return;
     this.peopleStyle = styleKey;
     const st = PEOPLE_STYLES[styleKey];
+    const isPhoto = st.mode === 'photo';
     const apply = (fig) => {
-      const bm = fig.userData.bodyMat;
-      const am = fig.userData.accentMat;
-      if (bm) {
-        bm.color.setHex(st.body);
-        bm.roughness = st.rough;
-        bm.transparent = st.transparent;
-        bm.opacity = st.opacity;
-        bm.needsUpdate = true;
-      }
-      if (am) {
-        am.color.setHex(st.accent);
-        am.roughness = st.rough + 0.1;
-        am.transparent = st.transparent;
-        am.opacity = st.opacity;
-        am.needsUpdate = true;
+      if (fig.userData.photoGroup) fig.userData.photoGroup.visible = isPhoto;
+      if (fig.userData.meshGroup) fig.userData.meshGroup.visible = !isPhoto;
+      if (!isPhoto) {
+        const bm = fig.userData.bodyMat;
+        const am = fig.userData.accentMat;
+        if (bm) {
+          bm.color.setHex(st.body);
+          bm.roughness = st.rough;
+          bm.transparent = st.transparent;
+          bm.opacity = st.opacity;
+          bm.needsUpdate = true;
+        }
+        if (am) {
+          am.color.setHex(st.accent);
+          am.roughness = st.rough + 0.1;
+          am.transparent = st.transparent;
+          am.opacity = st.opacity;
+          am.needsUpdate = true;
+        }
       }
     };
     this._walkers.forEach((w) => apply(w.fig));
@@ -391,9 +464,12 @@ export class StudioLiving {
   // PER-FRAME ANIMATION LOOP
   // ═══════════════════════════════════════════════════════════════════════════
   _update(dt, elapsed) {
-    // 1. Animate walking architectural figures along real sidewalk splines
+    // 1. Animate walking & seated campus people (photoreal cylindrical billboard OR articulated 3D silhouettes)
     const tmpPos = new THREE.Vector3();
     const tmpTan = new THREE.Vector3();
+    const camPos = this.studio.activeCamera.position;
+    const isPhoto = this.peopleStyle === 'photoreal';
+
     for (const w of this._walkers) {
       if (!w.fig.visible) continue;
       w.u += (w.speed / w.len) * dt * w.dir;
@@ -403,24 +479,42 @@ export class StudioLiving {
       w.curve.getTangentAt(w.u, tmpTan);
       if (w.dir < 0) tmpTan.negate();
       w.fig.position.copy(tmpPos);
-      w.fig.rotation.y = Math.atan2(tmpTan.x, tmpTan.z);
 
-      // Smooth human walking gait cycle
       const stride = Math.sin(elapsed * 5.2 * w.speed + w.phase);
-      const limbs = w.fig.userData.limbs;
-      if (limbs) {
-        limbs.leftLeg.rotation.x = stride * 0.42;
-        limbs.rightLeg.rotation.x = -stride * 0.42;
-        limbs.leftArm.rotation.x = -stride * 0.30;
-        limbs.rightArm.rotation.x = stride * 0.30;
-        limbs.torso.position.y = 1.08 + Math.abs(stride) * 0.025;
+      if (isPhoto) {
+        // Cylindrical Y-axis billboard facing camera smoothly + natural walking bounce & stride flip!
+        const toCamX = camPos.x - tmpPos.x;
+        const toCamZ = camPos.z - tmpPos.z;
+        w.fig.rotation.y = Math.atan2(toCamX, toCamZ);
+        const card = w.fig.userData.photoCard;
+        if (card) {
+          card.position.y = Math.abs(stride) * 0.032;
+          card.rotation.z = stride * 0.018;
+          // Flip card horizontally based on whether walker moves left or right across camera view
+          const crossY = toCamZ * tmpTan.x - toCamX * tmpTan.z;
+          card.scale.x = crossY >= 0 ? 1 : -1;
+        }
+      } else {
+        w.fig.rotation.y = Math.atan2(tmpTan.x, tmpTan.z);
+        const limbs = w.fig.userData.limbs;
+        if (limbs) {
+          limbs.leftLeg.rotation.x = stride * 0.42;
+          limbs.rightLeg.rotation.x = -stride * 0.42;
+          limbs.leftArm.rotation.x = -stride * 0.30;
+          limbs.rightArm.rotation.x = stride * 0.30;
+          limbs.torso.position.y = 1.08 + Math.abs(stride) * 0.025;
+        }
       }
     }
 
-    // Subtle seated posture breath/turn
+    // Seated campus people on real concrete seat walls
     for (const s of this._sitters) {
       if (!s.fig.visible) continue;
-      s.fig.rotation.y = s.baseYaw + Math.sin(elapsed * 0.55 + s.phase) * 0.08;
+      if (isPhoto) {
+        s.fig.rotation.y = Math.atan2(camPos.x - s.fig.position.x, camPos.z - s.fig.position.z);
+      } else {
+        s.fig.rotation.y = s.baseYaw + Math.sin(elapsed * 0.55 + s.phase) * 0.08;
+      }
     }
 
     // 2. Animate falling rain streaks & plaza puddle ripples
