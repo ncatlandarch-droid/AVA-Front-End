@@ -11,7 +11,7 @@ import {
   TREE_SPECIES_META,
   evaluateSpeciesPhenology,
   evaluateTurfAndBedPhenology
-} from './studio-phenology.js?v=8';
+} from './studio-phenology.js?v=9';
 
 export { TREE_SPECIES_META };
 

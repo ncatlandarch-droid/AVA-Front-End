@@ -46,7 +46,7 @@ function auditGlbTexcoords(relPath, checkTreeUnitColor = false) {
   return { meshes: (gltf.meshes || []).length, primCount, images: (gltf.images || []).length };
 }
 
-// 1. ES Module syntax & security check on all 6 studio modules
+// 1. ES Module syntax & security check on all 11 studio modules (Phase A + Phase B)
 const modules = [
   'js/studio/studio-phenology.js',
   'js/studio/studio-scene.js',
@@ -55,6 +55,9 @@ const modules = [
   'js/studio/studio-ava-bridge.js',
   'js/studio/studio-living.js',
   'js/studio/studio-xr.js',
+  'js/studio/studio-drafting.js',
+  'js/studio/studio-dxf.js',
+  'js/studio/studio-sheets.js',
   'js/studio/studio-main.js'
 ];
 for (const m of modules) {
@@ -65,17 +68,18 @@ for (const m of modules) {
   assert.ok(!src.includes('gemini-image-key'), `${m} must never reference retired gemini-image-key`);
   assert.ok(!src.includes('AIzaSy'), `${m} must never contain hardcoded API keys`);
 }
-console.log(`PASS [1/4]: All ${modules.length} Three.js Studio ES modules pass syntax & security checks`);
+console.log(`PASS [1/5]: All ${modules.length} Three.js Studio ES modules pass syntax & security checks`);
 
-// 2. HTML + CSS sanity & DOM alignment
+// 2. HTML + CSS sanity & DOM alignment (Phase A + Phase B DD/CD)
 const html = fs.readFileSync(path.join(ROOT, 'studio.html'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'css/three-studio.css'), 'utf8');
 assert.ok(html.includes('dayOfYearSlider'), 'studio.html must include 365-day Seasonality slider');
 assert.ok(html.includes('chkArchPbr'), 'studio.html must include Architectural PBR Finish toggle');
 assert.ok(html.includes('southern_magnolia') && html.includes('foster_holly'), 'studio.html must expose evergreen species');
-assert.ok(css.includes('--aggie-blue'), 'three-studio.css must include AVA brand tokens');
+assert.ok(html.includes('tab-ddcd') && html.includes('btnExportDXF') && html.includes('sheetModal'), 'studio.html must expose Phase B DD/CD controls & Sheet Modal');
+assert.ok(css.includes('--aggie-blue') && css.includes('.sheet-preview-stage'), 'three-studio.css must include AVA brand tokens & sheet modal styles');
 assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(html), 'studio.html must contain zero generic emoji');
-console.log('PASS [2/4]: studio.html & css/three-studio.css pass 365-day UI, 8-species & zero-emoji checks');
+console.log('PASS [2/5]: studio.html & css/three-studio.css pass Phase A+B UI, 8-species & zero-emoji checks');
 
 // 3. Compiled studio assets, terrain apron, PBR textures & bed-only anchors
 const metaPath = path.join(ROOT, 'data/models/studio/ic-studio-meta.json');
@@ -90,7 +94,7 @@ assert.ok(meta.waterFlow && meta.waterFlow.streamlines.length >= 8, 'Expected >=
 for (const [k, rel] of Object.entries(meta.pbrTextures || {})) {
   assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing PBR texture ${k}: ${rel}`);
 }
-console.log(`PASS [3/4]: Terrain apron, 9 PBR/botanical textures & bed-only anchors verified`);
+console.log(`PASS [3/5]: Terrain apron, 9 PBR/botanical textures & bed-only anchors verified`);
 
 // 4. WebGL TEXCOORD_0 GLB integrity audit across courtyard, context, terrain apron & all 8 NC species
 const cStats = auditGlbTexcoords(meta.courtyardGlbUrl);
@@ -103,5 +107,49 @@ const all8Trees = [
 for (const t of all8Trees) {
   auditGlbTexcoords(`data/models/trees/${t}.glb`, true);
 }
-console.log(`PASS [4/4]: WebGL GLB audit passed (courtyard=${cStats.meshes}, context=${bStats.meshes}, apron=${aStats.meshes}, 8 tree species)`);
-console.log('ALL THREE.JS STUDIO PASS 1 TESTS PASSED!');
+console.log(`PASS [4/5]: WebGL GLB audit passed (courtyard=${cStats.meshes}, context=${bStats.meshes}, apron=${aStats.meshes}, 8 tree species)`);
+
+// 5. Phase B CAD Vectors + End-to-End AutoCAD .DXF Generation Audit
+const cadPath = path.join(ROOT, 'data/models/studio/ic-cad-vectors.json');
+assert.ok(fs.existsSync(cadPath), 'Missing data/models/studio/ic-cad-vectors.json');
+const cad = JSON.parse(fs.readFileSync(cadPath, 'utf8'));
+assert.ok((cad.layers?.['A-BLDG-OUTL'] || []).length >= 8, 'Expected >=8 campus building CAD outlines');
+assert.ok((cad.contours || []).length >= 4, 'Expected >=4 1-ft topographic contour levels');
+assert.ok((cad.spotElevations || []).length >= 6, 'Expected >=6 benchmark spot elevations');
+
+(async () => {
+  const { pathToFileURL } = require('url');
+  const dxfMod = await import(pathToFileURL(path.join(ROOT, 'js/studio/studio-dxf.js')).href);
+  const dxf = dxfMod.buildCourtyardDXF({
+    cadData: cad,
+    studioAssets: {
+      meta,
+      growthYear: 10,
+      existingTrees: {
+        T1: { id: 'T1', speciesKey: 'trident_maple', anchor: { x: -4.2, z: -8.5 }, baseScale: 1.0 }
+      },
+      plantedTrees: [
+        { id: 'NEW_1', speciesKey: 'eastern_redbud', anchor: { x: 2.0, z: -15.0 }, baseScale: 0.86 }
+      ]
+    },
+    studioDrafting: {
+      userZones: [
+        { id: 'RG-1', label: 'Rain Garden', pointsXZ: [[0, -18], [5, -18], [5, -14], [0, -14]], areaFt2: 215 }
+      ]
+    },
+    speciesMeta: {
+      trident_maple: { commonName: 'Trident Maple', baseCrownDiamM: 9.2 },
+      eastern_redbud: { commonName: 'Eastern Redbud', baseCrownDiamM: 5.8 }
+    }
+  });
+  assert.ok(dxf.includes('$INSUNITS\n70\n2'), 'DXF must declare US Feet ($INSUNITS=2)');
+  assert.ok(dxf.includes('C-TOPO-MAJR') && dxf.includes('A-BLDG-OUTL') && dxf.includes('L-PROP-ZONES'), 'DXF missing required ASLA/NCS layers');
+  assert.ok(dxf.includes('L-PLNT-TREE-PROP') && dxf.includes('Eastern Redbud'), 'DXF missing proposed planted tree');
+  assert.ok(!dxf.includes('NaN'), 'DXF output must never contain NaN coordinates');
+  assert.ok(dxf.trim().endsWith('EOF'), 'DXF must close cleanly with EOF');
+  console.log(`PASS [5/5]: Phase B CAD vectors (${(fs.statSync(cadPath).size / 1024).toFixed(1)} KB) & AutoCAD .DXF (${(dxf.length / 1024).toFixed(1)} KB) verified`);
+  console.log('ALL THREE.JS STUDIO PHASE A + PHASE B TESTS PASSED!');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

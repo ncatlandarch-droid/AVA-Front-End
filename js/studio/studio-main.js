@@ -1,13 +1,16 @@
 // js/studio/studio-main.js
-// Entry orchestrator for AVA Phase A Standalone Three.js Architectural 3D Studio (Pass 1 Realism).
+// Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
-import { StudioScene } from './studio-scene.js?v=8';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=8';
-import { dayOfYearToDateParts } from './studio-phenology.js?v=8';
-import { StudioInspector } from './studio-inspector.js?v=8';
-import { StudioAvaBridge } from './studio-ava-bridge.js?v=8';
-import { StudioLiving } from './studio-living.js?v=8';
-import { StudioXR } from './studio-xr.js?v=8';
+import { StudioScene } from './studio-scene.js?v=9';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=9';
+import { dayOfYearToDateParts } from './studio-phenology.js?v=9';
+import { StudioInspector } from './studio-inspector.js?v=9';
+import { StudioAvaBridge } from './studio-ava-bridge.js?v=9';
+import { StudioLiving } from './studio-living.js?v=9';
+import { StudioXR } from './studio-xr.js?v=9';
+import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=9';
+import { downloadCourtyardDXF } from './studio-dxf.js?v=9';
+import { StudioSheets } from './studio-sheets.js?v=9';
 
 function $(id) {
   return document.getElementById(id);
@@ -72,8 +75,13 @@ async function initStudio() {
   const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast);
   const living = new StudioLiving(studioScene, studioAssets);
   const xr = new StudioXR(studioScene, studioAssets, showToast);
+  const drafting = new StudioDrafting(studioScene, studioAssets, showToast);
+  const sheets = new StudioSheets(studioAssets, drafting, TREE_SPECIES_META, showToast);
 
-  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, xr };
+  inspector.drafting = drafting;
+  inspector.isInteractionBlocked = () => drafting.isActive();
+
+  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, xr, drafting, sheets };
   studioScene.start();
 
   const setProgress = (pct, msg) => {
@@ -87,6 +95,7 @@ async function initStudio() {
 
   try {
     await studioAssets.loadAll(setProgress);
+    await drafting.loadCadVectors();
     living.init();
     xr.init($('btnEnterVR'), $('btnExportUSDZ')).catch(() => {});
     inspector.renderDashboardMetrics();
@@ -385,11 +394,129 @@ async function initStudio() {
     showToast('Cleared proposed trees');
   });
 
-  // ── Tab 3 & 4 ──
+  // ── Tab 3: Takeoff CSV ──
   $('btnExportCsv')?.addEventListener('click', () => {
     inspector.exportTakeoffCSV();
     showToast('Exported v13 Semantic Takeoff CSV');
   });
+
+  // ── Tab 4: Phase B DD/CD Contours, 2D Drafting, AutoCAD .DXF & 3-Sheet ARCH D Set ──
+  const syncDraftUI = () => {
+    const tool = drafting.activeTool;
+    const active = tool !== null;
+    stage.classList.toggle('planting-cursor', active || inspector.plantMode);
+    $('draftModeBanner')?.classList.toggle('hidden', !active);
+    if ($('draftBannerText') && active) {
+      const label = tool === 'measure' ? 'Tape Measure (ft)' : (ZONE_TYPES[tool]?.label || tool);
+      $('draftBannerText').textContent = `${label} · ${drafting._draftPts.length} pts placed · Double-click or click Finish Shape`;
+    }
+    document.querySelectorAll('[data-draft-tool]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.draftTool === tool);
+    });
+    const canFinish = tool === 'measure' ? drafting._draftPts.length >= 2 : drafting._draftPts.length >= 3;
+    const hasAny = drafting._draftPts.length > 0 || drafting.userZones.length > 0 || drafting.measurements.length > 0;
+    if ($('btnFinishDraft')) $('btnFinishDraft').disabled = !canFinish;
+    if ($('btnUndoDraft')) $('btnUndoDraft').disabled = !hasAny;
+    if ($('btnClearDraft')) $('btnClearDraft').disabled = (drafting.userZones.length + drafting.measurements.length) === 0;
+    if ($('draftZoneCountBadge')) {
+      $('draftZoneCountBadge').textContent = `${drafting.userZones.length} Zone${drafting.userZones.length === 1 ? '' : 's'}`;
+    }
+
+    const list = $('drawnZonesList');
+    if (list) {
+      if (drafting.userZones.length === 0 && drafting.measurements.length === 0) {
+        list.innerHTML = '<div class="zone-empty">No custom zones drafted yet. Select a tool above to trace on the 2D plan.</div>';
+      } else {
+        const rows = drafting.userZones.map((z) => `
+          <div class="zone-row">
+            <div class="zone-row-meta">
+              <strong><span class="tool-swatch" style="display:inline-block;margin-right:6px;background:${z.cssColor}"></span>${z.id} · ${z.label}</strong>
+              <small>${z.areaFt2.toLocaleString()} ft² · ${z.perimFt} LF perimeter</small>
+            </div>
+            <span class="cat-row-val">${z.estCost > 0 ? '$' + z.estCost.toLocaleString() : 'Boundary'}</span>
+          </div>
+        `);
+        drafting.measurements.forEach((m, i) => {
+          rows.push(`
+            <div class="zone-row">
+              <div class="zone-row-meta">
+                <strong><span class="tool-swatch" style="display:inline-block;margin-right:6px;background:#fdb927"></span>DIM-${i + 1} · Distance</strong>
+                <small>${m.pointsXZ.length} survey points</small>
+              </div>
+              <span class="cat-row-val">${m.totalFt} ft</span>
+            </div>
+          `);
+        });
+        list.innerHTML = rows.join('');
+      }
+    }
+    syncModeUI();
+  };
+
+  drafting.onToolChanged = () => {
+    if (drafting.isActive() && inspector.plantMode) {
+      inspector.plantMode = false;
+      syncPlantModeUI();
+    }
+    syncDraftUI();
+  };
+  drafting.onChanged = () => {
+    inspector.renderDashboardMetrics();
+    syncDraftUI();
+  };
+
+  $('chkContours')?.addEventListener('change', (e) => {
+    drafting.setContoursVisible(e.target.checked);
+    showToast(e.target.checked ? "1-ft Topographic Contours (674'–678' NAVD88) ON" : 'Contours hidden');
+  });
+
+  $('btnJumpOrthoDD')?.addEventListener('click', () => {
+    studioScene.setProjectionMode('ortho');
+    setActivePresetPill('ortho');
+    syncModeUI();
+    showToast('2D True-Scale Orthographic Plan ready for drafting');
+  });
+
+  document.querySelectorAll('[data-draft-tool]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      drafting.setTool(btn.dataset.draftTool);
+      if (studioScene.mode === 'ortho') setActivePresetPill('ortho');
+      syncDraftUI();
+    });
+  });
+
+  $('btnFinishDraft')?.addEventListener('click', () => drafting.finishCurrentShape());
+  $('btnBannerFinishDraft')?.addEventListener('click', () => drafting.finishCurrentShape());
+  $('btnBannerCancelDraft')?.addEventListener('click', () => drafting.cancelDraft());
+  $('btnUndoDraft')?.addEventListener('click', () => drafting.undoLast());
+  $('btnClearDraft')?.addEventListener('click', () => {
+    drafting.clearAll();
+    showToast('Cleared drafted zones & measurements');
+  });
+
+  const triggerDXFExport = () => {
+    const bytes = downloadCourtyardDXF({
+      cadData: drafting.cadData,
+      studioAssets,
+      studioDrafting: drafting,
+      speciesMeta: TREE_SPECIES_META
+    });
+    showToast(`Exported AutoCAD .DXF (1:1 US Feet · ${(bytes / 1024).toFixed(1)} KB)`);
+  };
+
+  $('btnExportDXF')?.addEventListener('click', triggerDXFExport);
+  $('btnModalExportDXF')?.addEventListener('click', triggerDXFExport);
+  $('btnOpenSheetSet')?.addEventListener('click', () => sheets.openSheetPreviewModal('L-101'));
+  $('btnPrintArchDPDF')?.addEventListener('click', () => sheets.printAllSheetsArchDPDF());
+  $('btnExportPlantCsv')?.addEventListener('click', () => sheets.exportPlantScheduleCSV());
+  $('btnCloseSheetModal')?.addEventListener('click', () => sheets.closeSheetPreviewModal());
+  $('btnModalPrintPDF')?.addEventListener('click', () => sheets.printAllSheetsArchDPDF());
+  $('btnModalDownloadSheetPNG')?.addEventListener('click', () => sheets.downloadActiveSheetPNG());
+  document.querySelectorAll('.sheet-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => sheets.renderSheetIntoModal(btn.dataset.sheet));
+  });
+
+  // ── Tab 5: AVA AI Render Bridge ──
 
   document.querySelectorAll('.prompt-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
@@ -462,12 +589,18 @@ async function initStudio() {
         const collapsed = drawer.classList.toggle('collapsed');
         $('btnToggleDrawer')?.setAttribute('aria-expanded', String(!collapsed));
       }
+    } else if (e.key === 'Enter' && drafting.isActive()) {
+      drafting.finishCurrentShape();
     } else if (e.key === 'Escape') {
       if (inspector.plantMode) {
         inspector.plantMode = false;
         syncPlantModeUI();
       }
+      if (drafting.isActive()) {
+        drafting.cancelDraft();
+      }
       avaBridge.closeCompareModal();
+      sheets.closeSheetPreviewModal();
     }
   });
 

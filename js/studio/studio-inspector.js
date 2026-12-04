@@ -3,7 +3,7 @@
 // live RS Means cost + SITES v2 estimator, and CSV Takeoff exporter.
 
 import * as THREE from 'three';
-import { CATEGORY_COLORS } from './studio-assets.js?v=8';
+import { CATEGORY_COLORS } from './studio-assets.js?v=9';
 
 function hexToCss(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
@@ -39,7 +39,8 @@ export class StudioInspector {
 
     canvas.addEventListener('pointermove', (e) => {
       this._updatePointerNDC(e);
-      if (this.plantMode) {
+      if (this.plantMode || this.isInteractionBlocked?.()) {
+        this._setHoverMesh(null);
         this._hideTooltip();
         return;
       }
@@ -53,6 +54,7 @@ export class StudioInspector {
 
     canvas.addEventListener('pointerup', (e) => {
       if (e.button !== 0) return;
+      if (this.isInteractionBlocked?.()) return;
       const dist = Math.hypot(e.clientX - this._pointerDownXY[0], e.clientY - this._pointerDownXY[1]);
       if (dist > 5) return; // Drag orbit, not click
       this._updatePointerNDC(e);
@@ -228,19 +230,21 @@ export class StudioInspector {
 
     const lawnCat = cats.find((c) => c.category === 'lawn');
     const lawnSF = lawnCat ? lawnCat.area_ft2 : 7459.1;
-    const perviousPct = Math.round((lawnSF / totalSF) * 100);
+    const zoneSum = this.drafting?.getProposedZonesSummary ? this.drafting.getProposedZonesSummary() : { count: 0, addedCost: 0, rainGardenSF: 0, permeableSF: 0, sitesBonus: 0 };
+    const perviousPct = Math.min(95, Math.round(((lawnSF + zoneSum.rainGardenSF + zoneSum.permeableSF) / totalSF) * 100));
     const hardscapePct = Math.max(0, 100 - perviousPct);
 
     const baseCost = cats.reduce((acc, c) => acc + (c.estCost || 0), 0);
     const understoryCost = canopy.understoryActive ? Math.round(lawnSF * 3.8) : 0;
-    const grandTotal = baseCost + canopy.addedTreeCost + understoryCost;
+    const grandTotal = baseCost + canopy.addedTreeCost + understoryCost + zoneSum.addedCost;
 
-    // Live SITES v2 Projection (baseline 63 + canopy + native understory + native tree bonus)
+    // Live SITES v2 Projection (baseline 63 + canopy + native understory + native tree bonus + proposed rain gardens/permeable)
     let sitesEst = 63;
     sitesEst += Math.min(18, Math.round(canopy.canopyPct * 0.65));
     sitesEst += canopy.understoryActive ? 14 : 0;
     sitesEst += Math.min(12, canopy.nativeCount * 3);
-    sitesEst = Math.min(185, sitesEst);
+    sitesEst += zoneSum.sitesBonus || 0;
+    sitesEst = Math.min(190, sitesEst);
     const tier = sitesEst >= 135 ? 'Platinum' : sitesEst >= 100 ? 'Gold' : sitesEst >= 85 ? 'Silver' : sitesEst >= 70 ? 'Certified' : 'Baseline';
 
     if (this.ui.hudTotalSF) this.ui.hudTotalSF.textContent = `${Math.round(totalSF).toLocaleString()} ft²`;
@@ -262,6 +266,17 @@ export class StudioInspector {
           </div>
         `;
       });
+      if (zoneSum.count > 0) {
+        rows.unshift(`
+          <div class="cat-row">
+            <div class="cat-row-left">
+              <span class="cat-dot" style="background:#10b981"></span>
+              <span class="cat-row-name">Drafted Proposed Zones (${zoneSum.count})</span>
+            </div>
+            <span class="cat-row-val">${formatMoney(zoneSum.addedCost)}</span>
+          </div>
+        `);
+      }
       if (canopy.plantedCount > 0) {
         rows.unshift(`
           <div class="cat-row">

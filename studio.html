@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/three-studio.css?v=4" />
+  <link rel="stylesheet" href="css/three-studio.css?v=9" />
 
   <script type="importmap">
     {
@@ -46,7 +46,7 @@
       <div class="brand-titles">
         <div class="brand-row">
           <h1>AVA Architectural 3D Studio</h1>
-          <span class="phase-pill">Phase A Sandbox</span>
+          <span class="phase-pill">Phase B · DD/CD</span>
         </div>
         <p class="brand-sub">Inspiration Courtyard (v13 PBR + Monroe &amp; McNair Facades) · Think! Design &amp; Planning</p>
       </div>
@@ -148,6 +148,15 @@
         <button type="button" id="btnCancelPlant" class="banner-cancel">Done (Esc)</button>
       </div>
 
+      <!-- 2D Drafting Mode Banner (shown only while drafting/measuring) -->
+      <div id="draftModeBanner" class="plant-banner draft-banner hidden" role="status">
+        <span id="draftBannerText">Click corners to draw polygon · Double-click or Finish</span>
+        <div class="banner-actions">
+          <button type="button" id="btnBannerFinishDraft" class="banner-finish">Finish Shape</button>
+          <button type="button" id="btnBannerCancelDraft" class="banner-cancel">Cancel (Esc)</button>
+        </div>
+      </div>
+
       <!-- Hover Part Tooltip -->
       <div id="partTooltip" class="part-tooltip hidden" role="tooltip">
         <div id="tooltipCat" class="tooltip-cat">Walks &amp; Plaza</div>
@@ -213,6 +222,7 @@
         <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="env">Scene</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="trees">Trees</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="takeoff">Takeoff</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ddcd">DD/CD</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="render">AVA AI</button>
       </div>
 
@@ -461,7 +471,79 @@
           </div>
         </div>
 
-        <!-- TAB 4: AVA AI RENDER BRIDGE -->
+        <!-- TAB 4: PHASE B DD/CD DRAWINGS, 1-FT CONTOURS & AUTOCAD DXF -->
+        <div id="tab-ddcd" class="tab-pane" role="tabpanel">
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Grading &amp; 1-ft Contours</h3>
+              <span class="mini-badge gold">NAVD88</span>
+            </div>
+            <label class="toggle-row">
+              <span>
+                <strong>1-ft Topographic Contours (C-TOPO)</strong>
+                <small>674' to 678' index contours &amp; benchmark spots</small>
+              </span>
+              <input type="checkbox" id="chkContours" />
+            </label>
+            <button type="button" id="btnJumpOrthoDD" class="secondary-btn" style="width:100%;">Switch to 2D True-Scale Ortho Plan</button>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>2D Ortho Drafting &amp; Measure</h3>
+              <span id="draftZoneCountBadge" class="mini-badge">0 Zones</span>
+            </div>
+            <p class="panel-note">Draw true-scale polygons directly on the courtyard plan. Areas (ft²), RS Means costs, DXF layers, and ARCH D sheets update automatically.</p>
+            <div class="draft-tool-grid" role="group" aria-label="2D CAD drafting tools">
+              <button type="button" class="draft-tool-btn" data-draft-tool="extent">
+                <span class="tool-swatch" style="background:#ef4444"></span>
+                <span>Design Extent</span>
+              </button>
+              <button type="button" class="draft-tool-btn" data-draft-tool="rain_garden">
+                <span class="tool-swatch" style="background:#10b981"></span>
+                <span>Rain Garden</span>
+              </button>
+              <button type="button" class="draft-tool-btn" data-draft-tool="permeable_plaza">
+                <span class="tool-swatch" style="background:#0ea5e9"></span>
+                <span>Permeable Plaza</span>
+              </button>
+              <button type="button" class="draft-tool-btn" data-draft-tool="measure">
+                <span class="tool-swatch" style="background:#fdb927"></span>
+                <span>Measure (ft)</span>
+              </button>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="btnFinishDraft" class="primary-btn" disabled>Finish Shape</button>
+              <button type="button" id="btnUndoDraft" class="secondary-btn" disabled>Undo</button>
+              <button type="button" id="btnClearDraft" class="secondary-btn" disabled>Clear</button>
+            </div>
+            <div id="drawnZonesList" class="zone-list" aria-live="polite">
+              <div class="zone-empty">No custom zones drafted yet. Select a tool above to trace on the 2D plan.</div>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>DD / CD Deliverables</h3>
+              <span class="mini-badge green">ARCH D · DXF</span>
+            </div>
+            <button type="button" id="btnOpenSheetSet" class="ava-cta-btn full-width">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16M3 10h12" />
+              </svg>
+              <span>Preview 3-Sheet ARCH D Set (L-101..L-301)</span>
+            </button>
+            <button type="button" id="btnExportDXF" class="primary-btn" style="width:100%;">
+              Export AutoCAD (.DXF · 1:1 US Feet)
+            </button>
+            <div class="btn-row">
+              <button type="button" id="btnPrintArchDPDF" class="secondary-btn" style="flex:1;">Print 3-Sheet PDF</button>
+              <button type="button" id="btnExportPlantCsv" class="secondary-btn" style="flex:1;">Plant Schedule CSV</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: AVA AI RENDER BRIDGE -->
         <div id="tab-render" class="tab-pane" role="tabpanel">
           <div class="panel-group">
             <div class="group-head">
@@ -546,9 +628,37 @@
     </div>
   </div>
 
+  <!-- 3-Sheet ARCH D (24"x36") DD/CD Sheet Preview Modal -->
+  <div id="sheetModal" class="compare-modal sheet-modal hidden" role="dialog" aria-modal="true" aria-labelledby="sheetModalTitle">
+    <div class="compare-dialog sheet-dialog">
+      <div class="compare-header">
+        <div>
+          <h2 id="sheetModalTitle">Inspiration Courtyard — 3-Sheet ARCH D Drawing Set (24" × 36")</h2>
+          <p>True-scale vector landscape architecture submittal synced live to your 3D trees, contours &amp; drafted zones.</p>
+        </div>
+        <div class="compare-header-actions">
+          <button type="button" id="btnModalExportDXF" class="secondary-btn">Export .DXF</button>
+          <button type="button" id="btnModalDownloadSheetPNG" class="primary-btn">Download Sheet PNG</button>
+          <button type="button" id="btnModalPrintPDF" class="ava-cta-btn">Print / Save 3-Sheet PDF</button>
+          <button type="button" id="btnCloseSheetModal" class="icon-btn" aria-label="Close sheet preview modal">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="sheet-tabs" role="tablist" aria-label="Drawing sheets">
+        <button type="button" class="sheet-tab-btn active" role="tab" aria-selected="true" data-sheet="L-101">L-101 · Existing, 1-ft Grading &amp; Hydrology</button>
+        <button type="button" class="sheet-tab-btn" role="tab" aria-selected="false" data-sheet="L-201">L-201 · Planting Plan &amp; ASLA Schedule</button>
+        <button type="button" class="sheet-tab-btn" role="tab" aria-selected="false" data-sheet="L-301">L-301 · Materials, RS Means Cost &amp; SITES v2</button>
+      </div>
+      <div id="sheetPreviewStage" class="sheet-preview-stage"></div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=8"></script>
+  <script type="module" src="js/studio/studio-main.js?v=9"></script>
 </body>
 </html>
