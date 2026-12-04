@@ -1,16 +1,17 @@
 // js/studio/studio-main.js
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
-import { StudioScene } from './studio-scene.js?v=9';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=9';
-import { dayOfYearToDateParts } from './studio-phenology.js?v=9';
-import { StudioInspector } from './studio-inspector.js?v=9';
-import { StudioAvaBridge } from './studio-ava-bridge.js?v=9';
-import { StudioLiving } from './studio-living.js?v=9';
-import { StudioXR } from './studio-xr.js?v=9';
-import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=10';
-import { downloadCourtyardDXF } from './studio-dxf.js?v=9';
-import { StudioSheets } from './studio-sheets.js?v=9';
+import { StudioScene } from './studio-scene.js?v=11';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=11';
+import { dayOfYearToDateParts } from './studio-phenology.js?v=11';
+import { StudioInspector } from './studio-inspector.js?v=11';
+import { StudioAvaBridge } from './studio-ava-bridge.js?v=11';
+import { StudioLiving } from './studio-living.js?v=11';
+import { StudioXR } from './studio-xr.js?v=11';
+import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=11';
+import { downloadCourtyardDXF } from './studio-dxf.js?v=11';
+import { StudioSheets } from './studio-sheets.js?v=11';
+import { StudioSplat } from './studio-splat.js?v=11';
 
 function $(id) {
   return document.getElementById(id);
@@ -77,11 +78,12 @@ async function initStudio() {
   const xr = new StudioXR(studioScene, studioAssets, showToast);
   const drafting = new StudioDrafting(studioScene, studioAssets, showToast);
   const sheets = new StudioSheets(studioAssets, drafting, TREE_SPECIES_META, showToast);
+  const splat = new StudioSplat(studioScene, studioAssets, showToast);
 
   inspector.drafting = drafting;
   inspector.isInteractionBlocked = () => drafting.isActive();
 
-  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, xr, drafting, sheets };
+  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, xr, drafting, sheets, splat };
   studioScene.start();
 
   const setProgress = (pct, msg) => {
@@ -148,6 +150,45 @@ async function initStudio() {
     const drawer = $('studioDrawer');
     if (drawer && !drawer.classList.contains('collapsed')) switchTab('takeoff');
   };
+
+  // ── Phase C: 3DGS Photorealistic Reality Mode Controls ──
+  const syncSplatUI = (st = {}) => {
+    const mode = st.mode || splat.mode;
+    const isReality = mode !== 'cad';
+    $('btnRealityMode')?.classList.toggle('active', isReality);
+    $('btnRealityMode')?.setAttribute('aria-pressed', String(isReality));
+    document.querySelectorAll('[data-splat-mode]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.splatMode === mode);
+    });
+    const badge = $('splatStatusBadge');
+    const info = splat.getInfo();
+    if (badge) {
+      if (st.status === 'loading') badge.textContent = 'Streaming...';
+      else if (st.status === 'error') badge.textContent = 'Error';
+      else if (info) badge.textContent = `${Math.round((info.splatCount || 0) / 1000)}K · ${info.sizeMB} MB`;
+    }
+    if ($('splatInfoNote') && info) {
+      $('splatInfoNote').textContent = `Trained on RTX 3090 from ${info.sourcePhotos} overcast May 1 captures · ${info.alignmentMedianErrM}m ICP lock to v13 CAD.`;
+    }
+    syncModeUI();
+  };
+  splat.onStateChange = syncSplatUI;
+  syncSplatUI({ mode: 'cad' });
+
+  $('btnRealityMode')?.addEventListener('click', () => {
+    const next = splat.mode === 'cad' ? 'reality' : 'cad';
+    splat.setMode(next);
+  });
+
+  document.querySelectorAll('[data-splat-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => splat.setMode(btn.dataset.splatMode));
+  });
+
+  $('splatOpacitySlider')?.addEventListener('input', (e) => {
+    const pct = parseInt(e.target.value, 10);
+    if ($('splatOpacityOut')) $('splatOpacityOut').textContent = `${pct}%`;
+    splat.setOpacity(pct / 100);
+  });
 
   // ── Header Controls ──
   $('btnMode3D')?.addEventListener('click', () => {

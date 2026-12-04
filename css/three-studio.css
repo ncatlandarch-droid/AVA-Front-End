@@ -1475,6 +1475,18 @@ input[type="range"] {
   display: block;
 }
 
+.reality-panel {
+  border-color: rgba(253, 185, 39, 0.38);
+  background: linear-gradient(155deg, rgba(0, 70, 132, 0.28), rgba(10, 20, 38, 0.55));
+}
+
+.reality-btn.active {
+  background: linear-gradient(135deg, #FDB927, #d97706);
+  border-color: #fef08a;
+  color: #0b1324;
+  font-weight: 700;
+}
+
 /* ── Toast ── */
 .studio-toast {
   position: fixed;

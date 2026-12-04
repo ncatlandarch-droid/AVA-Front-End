@@ -46,7 +46,7 @@ function auditGlbTexcoords(relPath, checkTreeUnitColor = false) {
   return { meshes: (gltf.meshes || []).length, primCount, images: (gltf.images || []).length };
 }
 
-// 1. ES Module syntax & security check on all 11 studio modules (Phase A + Phase B)
+// 1. ES Module syntax & security check on all 12 studio modules (Phase A + B + C)
 const modules = [
   'js/studio/studio-phenology.js',
   'js/studio/studio-scene.js',
@@ -58,6 +58,7 @@ const modules = [
   'js/studio/studio-drafting.js',
   'js/studio/studio-dxf.js',
   'js/studio/studio-sheets.js',
+  'js/studio/studio-splat.js',
   'js/studio/studio-main.js'
 ];
 for (const m of modules) {
@@ -68,18 +69,19 @@ for (const m of modules) {
   assert.ok(!src.includes('gemini-image-key'), `${m} must never reference retired gemini-image-key`);
   assert.ok(!src.includes('AIzaSy'), `${m} must never contain hardcoded API keys`);
 }
-console.log(`PASS [1/5]: All ${modules.length} Three.js Studio ES modules pass syntax & security checks`);
+console.log(`PASS [1/6]: All ${modules.length} Three.js Studio ES modules pass syntax & security checks`);
 
-// 2. HTML + CSS sanity & DOM alignment (Phase A + Phase B DD/CD)
+// 2. HTML + CSS sanity & DOM alignment (Phase A + B + C 3DGS)
 const html = fs.readFileSync(path.join(ROOT, 'studio.html'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'css/three-studio.css'), 'utf8');
 assert.ok(html.includes('dayOfYearSlider'), 'studio.html must include 365-day Seasonality slider');
 assert.ok(html.includes('chkArchPbr'), 'studio.html must include Architectural PBR Finish toggle');
 assert.ok(html.includes('southern_magnolia') && html.includes('foster_holly'), 'studio.html must expose evergreen species');
 assert.ok(html.includes('tab-ddcd') && html.includes('btnExportDXF') && html.includes('sheetModal'), 'studio.html must expose Phase B DD/CD controls & Sheet Modal');
-assert.ok(css.includes('--aggie-blue') && css.includes('.sheet-preview-stage'), 'three-studio.css must include AVA brand tokens & sheet modal styles');
+assert.ok(html.includes('@sparkjsdev/spark') && html.includes('btnRealityMode') && html.includes('splatOpacitySlider'), 'studio.html must expose Phase C SparkJS 3DGS Reality controls');
+assert.ok(css.includes('--aggie-blue') && css.includes('.sheet-preview-stage') && css.includes('.reality-panel'), 'three-studio.css must include AVA brand, sheet & 3DGS styles');
 assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(html), 'studio.html must contain zero generic emoji');
-console.log('PASS [2/5]: studio.html & css/three-studio.css pass Phase A+B UI, 8-species & zero-emoji checks');
+console.log('PASS [2/6]: studio.html & css/three-studio.css pass Phase A+B+C UI, 8-species & zero-emoji checks');
 
 // 3. Compiled studio assets, terrain apron, PBR textures & bed-only anchors
 const metaPath = path.join(ROOT, 'data/models/studio/ic-studio-meta.json');
@@ -147,8 +149,21 @@ assert.ok((cad.spotElevations || []).length >= 6, 'Expected >=6 benchmark spot e
   assert.ok(dxf.includes('L-PLNT-TREE-PROP') && dxf.includes('Eastern Redbud'), 'DXF missing proposed planted tree');
   assert.ok(!dxf.includes('NaN'), 'DXF output must never contain NaN coordinates');
   assert.ok(dxf.trim().endsWith('EOF'), 'DXF must close cleanly with EOF');
-  console.log(`PASS [5/5]: Phase B CAD vectors (${(fs.statSync(cadPath).size / 1024).toFixed(1)} KB) & AutoCAD .DXF (${(dxf.length / 1024).toFixed(1)} KB) verified`);
-  console.log('ALL THREE.JS STUDIO PHASE A + PHASE B TESTS PASSED!');
+  console.log(`PASS [5/6]: Phase B CAD vectors (${(fs.statSync(cadPath).size / 1024).toFixed(1)} KB) & AutoCAD .DXF (${(dxf.length / 1024).toFixed(1)} KB) verified`);
+
+  // 6. Phase C 3DGS Niantic SPZ v2 binary header & integrity audit
+  const zlib = require('zlib');
+  assert.ok(meta.gaussianSplat && meta.gaussianSplat.spzUrl, 'Missing gaussianSplat metadata in ic-studio-meta.json');
+  const spzFull = path.join(ROOT, meta.gaussianSplat.spzUrl);
+  assert.ok(fs.existsSync(spzFull), `Missing SPZ file: ${meta.gaussianSplat.spzUrl}`);
+  const spzRaw = zlib.gunzipSync(fs.readFileSync(spzFull));
+  assert.strictEqual(spzRaw.readUInt32LE(0), 0x5053474E, 'SPZ header magic must be NGSP (0x5053474E)');
+  assert.strictEqual(spzRaw.readUInt32LE(4), 2, 'SPZ version must be 2');
+  const nSplats = spzRaw.readUInt32LE(8);
+  assert.ok(nSplats > 250000, `Expected >250K splats, got ${nSplats}`);
+  assert.strictEqual(spzRaw.length, 16 + nSplats * 19, 'SPZ v2 byte length mismatch');
+  console.log(`PASS [6/6]: Phase C 3DGS SPZ v2 verified (${nSplats.toLocaleString()} splats, ${(fs.statSync(spzFull).size / 1048576).toFixed(2)} MB, ICP err=${meta.gaussianSplat.alignmentMedianErrM}m)`);
+  console.log('ALL THREE.JS STUDIO PHASE A + B + C TESTS PASSED!');
 })().catch((err) => {
   console.error(err);
   process.exit(1);

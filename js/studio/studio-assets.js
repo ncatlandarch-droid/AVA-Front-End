@@ -11,7 +11,7 @@ import {
   TREE_SPECIES_META,
   evaluateSpeciesPhenology,
   evaluateTurfAndBedPhenology
-} from './studio-phenology.js?v=9';
+} from './studio-phenology.js?v=11';
 
 export { TREE_SPECIES_META };
 
@@ -81,8 +81,8 @@ export class StudioAssets {
   async loadAll(onProgress = () => {}) {
     onProgress(8, 'Loading v13 site manifest & Pass 1 terrain metadata...');
     const [metaRes, manRes] = await Promise.all([
-      fetch('data/models/studio/ic-studio-meta.json?v=8'),
-      fetch('data/models/ic-v13-manifest.json?v=8')
+      fetch('data/models/studio/ic-studio-meta.json?v=11'),
+      fetch('data/models/ic-v13-manifest.json?v=11')
     ]);
     this.meta = await metaRes.json();
     this.manifest = await manRes.json();

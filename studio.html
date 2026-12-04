@@ -9,13 +9,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/three-studio.css?v=10" />
+  <link rel="stylesheet" href="css/three-studio.css?v=11" />
 
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+        "@sparkjsdev/spark": "https://sparkjs.dev/releases/spark/2.4.0/spark.module.js"
       }
     }
   </script>
@@ -46,7 +47,7 @@
       <div class="brand-titles">
         <div class="brand-row">
           <h1>AVA Architectural 3D Studio</h1>
-          <span class="phase-pill">Phase B · DD/CD</span>
+          <span class="phase-pill">Phase C · 3DGS</span>
         </div>
         <p class="brand-sub">Inspiration Courtyard (v13 PBR + Monroe &amp; McNair Facades) · Think! Design &amp; Planning</p>
       </div>
@@ -71,6 +72,12 @@
           <circle cx="12" cy="5" r="2" /><path d="M9 20l2-6 3 2v4M13 10l-2 4-3-1M14 10l3 2" />
         </svg>
         <span>Walk</span>
+      </button>
+      <button type="button" id="btnRealityMode" class="mode-btn reality-btn" aria-pressed="false" title="Toggle Photorealistic 3D Gaussian Splatting (RTX 3090 Reality Capture)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+        </svg>
+        <span>3DGS Reality</span>
       </button>
     </nav>
 
@@ -229,6 +236,24 @@
       <div class="drawer-body">
         <!-- TAB 1: ENVIRONMENT & LAYERS -->
         <div id="tab-env" class="tab-pane active" role="tabpanel">
+          <div class="panel-group reality-panel">
+            <div class="group-head">
+              <h3>3DGS Photorealistic Reality</h3>
+              <span id="splatStatusBadge" class="mini-badge gold">RTX 3090</span>
+            </div>
+            <p class="panel-note" id="splatInfoNote">Neural 3D Gaussian Splat trained from 87 overcast May 1 courtyard captures, locked to v13 CAD coordinates.</p>
+            <div class="preset-grid-3" role="group" aria-label="Reality display mode">
+              <button type="button" class="seg-btn active" data-splat-mode="cad">CAD Studio</button>
+              <button type="button" class="seg-btn" data-splat-mode="reality">3DGS Reality</button>
+              <button type="button" class="seg-btn" data-splat-mode="hybrid">Hybrid CAD</button>
+            </div>
+            <label class="slider-row" for="splatOpacitySlider">
+              <span>Reality Opacity</span>
+              <output id="splatOpacityOut">100%</output>
+            </label>
+            <input type="range" id="splatOpacitySlider" min="20" max="100" step="5" value="100" />
+          </div>
+
           <div class="panel-group">
             <div class="group-head">
               <h3>Greensboro Sun &amp; Atmosphere</h3>
@@ -659,6 +684,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=10"></script>
+  <script type="module" src="js/studio/studio-main.js?v=11"></script>
 </body>
 </html>

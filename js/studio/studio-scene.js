@@ -10,7 +10,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=9';
+import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=11';
 
 const GREENSBORO_LAT_RAD = THREE.MathUtils.degToRad(36.0723);
 
@@ -65,6 +65,7 @@ export class StudioScene {
     this.solarHour = 11.5;
     this.orthoHalfHeight = 28.0;
     this.aoEnabled = true;
+    this.bypassPostProcessing = false;
     this._aoExcludedGroups = [];
     this.keys = new Set();
     this._tween = null;
@@ -506,8 +507,8 @@ export class StudioScene {
   }
 
   _renderOnce() {
-    // Use GTAO composer in desktop 3D perspective; bypass in 2D Ortho Plan or WebXR stereo for max clarity & 90fps!
-    if (this.mode === 'perspective' && this.aoEnabled && this.composer && !this.renderer.xr.isPresenting) {
+    // Use GTAO composer in desktop 3D perspective CAD mode; bypass in 2D Ortho, WebXR stereo, or 3DGS SparkJS Reality Mode!
+    if (this.mode === 'perspective' && this.aoEnabled && this.composer && !this.bypassPostProcessing && !this.renderer.xr.isPresenting) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.activeCamera);
