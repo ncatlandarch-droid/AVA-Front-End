@@ -76,6 +76,12 @@
 
     <!-- Right Hero Actions -->
     <div class="header-actions">
+      <button type="button" id="btnEnterVR" class="ghost-btn" title="WebXR 1:1 VR Walkthrough (Meta Quest 3 / Vision Pro)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="2" y="7" width="20" height="10" rx="3" /><circle cx="8" cy="12" r="2" /><circle cx="16" cy="12" r="2" /><path d="M10 15c1-1.2 3-1.2 4 0" />
+        </svg>
+        <span>VR Ready</span>
+      </button>
       <button type="button" id="btnSnapshot" class="ghost-btn" title="Save clean PNG viewport snapshot">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
@@ -245,6 +251,38 @@
               <button type="button" class="seg-btn active" data-day="172">Jun Lush</button>
               <button type="button" class="seg-btn" data-day="299">Oct Fall</button>
             </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Living Campus · Weather · Water</h3>
+              <span class="mini-badge green">Live Sim</span>
+            </div>
+            <div class="sub-label">Weather &amp; Wet Paving</div>
+            <div class="preset-grid-4" role="group" aria-label="Weather modes">
+              <button type="button" class="seg-btn active" data-weather="clear">Clear</button>
+              <button type="button" class="seg-btn" data-weather="mist">Mist</button>
+              <button type="button" class="seg-btn" data-weather="rain">Rain</button>
+              <button type="button" class="seg-btn" data-weather="storm">Storm</button>
+            </div>
+            <label class="toggle-row">
+              <span>
+                <strong>Topographic Stormwater Flow</strong>
+                <small>Monroe downspouts (DS2-DS4) to storm drains</small>
+              </span>
+              <input type="checkbox" id="chkWaterFlow" />
+            </label>
+            <label class="slider-row" for="peopleSlider">
+              <span>Architectural People</span>
+              <output id="peopleOut">12 Active</output>
+            </label>
+            <input type="range" id="peopleSlider" min="0" max="24" step="2" value="12" />
+            <div class="preset-grid-3" role="group" aria-label="People silhouette style">
+              <button type="button" class="seg-btn active" data-pstyle="frosted">Frosted</button>
+              <button type="button" class="seg-btn" data-pstyle="slate">Dark Slate</button>
+              <button type="button" class="seg-btn" data-pstyle="campus">Aggie</button>
+            </div>
+            <button type="button" id="btnExportUSDZ" class="secondary-btn" style="width:100%;margin-top:2px;">Export Apple AR (.USDZ for iPhone / Vision Pro)</button>
           </div>
 
           <div class="panel-group">
@@ -511,6 +549,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=7"></script>
+  <script type="module" src="js/studio/studio-main.js?v=8"></script>
 </body>
 </html>

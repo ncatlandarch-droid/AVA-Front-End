@@ -10,7 +10,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=7';
+import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=8';
 
 const GREENSBORO_LAT_RAD = THREE.MathUtils.degToRad(36.0723);
 
@@ -108,6 +108,25 @@ export class StudioScene {
     this.sky = new Sky();
     this.sky.scale.setScalar(1200);
     this.scene.add(this.sky);
+
+    // Painterly Carolina Cumulus Cloud Dome (soft atmospheric sky depth; shifts darker in Rain/Storm!)
+    const cloudTex = new THREE.TextureLoader().load('data/models/studio/tex/sky_clouds.png?v=8');
+    cloudTex.colorSpace = THREE.SRGBColorSpace;
+    cloudTex.wrapS = THREE.RepeatWrapping;
+    const cloudGeo = new THREE.SphereGeometry(520, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.50);
+    this.cloudMat = new THREE.MeshBasicMaterial({
+      map: cloudTex,
+      side: THREE.BackSide,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      fog: false,
+      color: 0xffffff
+    });
+    this.cloudDome = new THREE.Mesh(cloudGeo, this.cloudMat);
+    this.cloudDome.position.set(-3, -12, -9);
+    this.scene.add(this.cloudDome);
+    this._cloudWeather = 'clear';
 
     this.sunLight = new THREE.DirectionalLight(0xfff5e4, 2.45);
     this.sunLight.castShadow = true;
@@ -332,12 +351,38 @@ export class StudioScene {
     }
 
     u['sunPosition'].value.copy(sunDir);
+    this._updateCloudAppearance();
     this._updateSkyEnvMap();
 
     return {
       altitudeDeg: Math.round(THREE.MathUtils.radToDeg(alt)),
       azimuthDeg: Math.round(THREE.MathUtils.radToDeg(az))
     };
+  }
+
+  setCloudWeather(weatherMode) {
+    this._cloudWeather = weatherMode || 'clear';
+    this._updateCloudAppearance();
+  }
+
+  _updateCloudAppearance() {
+    if (!this.cloudMat) return;
+    if (this._cloudWeather === 'storm') {
+      this.cloudMat.color.setHex(0x64748b);
+      this.cloudMat.opacity = 0.96;
+    } else if (this._cloudWeather === 'rain') {
+      this.cloudMat.color.setHex(0x8899ad);
+      this.cloudMat.opacity = 0.92;
+    } else if (this._cloudWeather === 'mist' || this.skyPreset === 'overcast') {
+      this.cloudMat.color.setHex(0xcbd5e1);
+      this.cloudMat.opacity = 0.85;
+    } else if (this.skyPreset === 'golden') {
+      this.cloudMat.color.setHex(0xffd2a1);
+      this.cloudMat.opacity = 0.74;
+    } else {
+      this.cloudMat.color.setHex(0xffffff);
+      this.cloudMat.opacity = 0.70;
+    }
   }
 
   _updateSkyEnvMap() {
@@ -377,6 +422,7 @@ export class StudioScene {
       this.orthoControls.enabled = true;
       this.activeCamera = this.orthoCam;
       this.sky.visible = false;
+      if (this.cloudDome) this.cloudDome.visible = false;
       this.scene.background = new THREE.Color(0xeef2f6);
       this.scene.fog.density = 0.0;
       this.orthoCam.position.set(-3.0, 95.0, -8.8);
@@ -389,6 +435,7 @@ export class StudioScene {
       this.controls.enabled = true;
       this.activeCamera = this.perspCam;
       this.sky.visible = true;
+      if (this.cloudDome) this.cloudDome.visible = true;
       this.setSkyAndSun(this.solarHour, this.dayOfYear, this.skyPreset);
       this.controls.update();
     }
@@ -488,8 +535,12 @@ export class StudioScene {
   start() {
     const tick = () => {
       this._rafId = requestAnimationFrame(tick);
+      if (this.renderer.xr.isPresenting) return;
       const dt = Math.min(0.05, this._clock.getDelta());
       const elapsed = this._clock.elapsedTime;
+      if (this.cloudDome && this.cloudDome.visible) {
+        this.cloudDome.rotation.y = elapsed * (this._cloudWeather === 'storm' ? 0.012 : 0.0035);
+      }
 
       this._fpsFrames++;
       this._fpsTimer += dt;

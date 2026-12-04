@@ -1,11 +1,13 @@
 // js/studio/studio-main.js
 // Entry orchestrator for AVA Phase A Standalone Three.js Architectural 3D Studio (Pass 1 Realism).
 
-import { StudioScene } from './studio-scene.js?v=7';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=7';
-import { dayOfYearToDateParts } from './studio-phenology.js?v=7';
-import { StudioInspector } from './studio-inspector.js?v=7';
-import { StudioAvaBridge } from './studio-ava-bridge.js?v=7';
+import { StudioScene } from './studio-scene.js?v=8';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=8';
+import { dayOfYearToDateParts } from './studio-phenology.js?v=8';
+import { StudioInspector } from './studio-inspector.js?v=8';
+import { StudioAvaBridge } from './studio-ava-bridge.js?v=8';
+import { StudioLiving } from './studio-living.js?v=8';
+import { StudioXR } from './studio-xr.js?v=8';
 
 function $(id) {
   return document.getElementById(id);
@@ -68,8 +70,10 @@ async function initStudio() {
 
   const inspector = new StudioInspector(studioScene, studioAssets, uiRefs);
   const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast);
+  const living = new StudioLiving(studioScene, studioAssets);
+  const xr = new StudioXR(studioScene, studioAssets, showToast);
 
-  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge };
+  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, xr };
   studioScene.start();
 
   const setProgress = (pct, msg) => {
@@ -83,6 +87,8 @@ async function initStudio() {
 
   try {
     await studioAssets.loadAll(setProgress);
+    living.init();
+    xr.init($('btnEnterVR'), $('btnExportUSDZ')).catch(() => {});
     inspector.renderDashboardMetrics();
 
     const overlay = $('loadingOverlay');
@@ -272,6 +278,40 @@ async function initStudio() {
   });
   $('chkAO')?.addEventListener('change', (e) => studioScene.setAmbientOcclusionEnabled(e.target.checked));
   $('chkShadows')?.addEventListener('change', (e) => studioScene.setShadowsEnabled(e.target.checked));
+
+  // ── Living Campus: Weather, Topographic Stormwater Flow & Architectural People ──
+  document.querySelectorAll('[data-weather]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-weather]').forEach((b) => b.classList.toggle('active', b === btn));
+      const mode = btn.dataset.weather;
+      living.setWeather(mode);
+      const labels = {
+        clear: 'Clear Carolina sky & dry paving',
+        mist: 'Overcast Piedmont mist',
+        rain: 'Light rain · glistening wet paving reflections',
+        storm: 'Piedmont 10-Yr Storm · heavy rain & wet reflective paving'
+      };
+      showToast(labels[mode] || mode);
+    });
+  });
+
+  $('chkWaterFlow')?.addEventListener('change', (e) => {
+    living.setWaterFlowVisible(e.target.checked);
+    showToast(e.target.checked ? 'Showing steepest-descent runoff from Monroe downspouts to storm drains' : 'Stormwater flow overlay hidden');
+  });
+
+  $('peopleSlider')?.addEventListener('input', (e) => {
+    const count = parseInt(e.target.value, 10);
+    living.setPeopleDensity(count);
+    if ($('peopleOut')) $('peopleOut').textContent = count === 0 ? 'Empty' : `${count} Active`;
+  });
+
+  document.querySelectorAll('[data-pstyle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-pstyle]').forEach((b) => b.classList.toggle('active', b === btn));
+      living.setPeopleStyle(btn.dataset.pstyle);
+    });
+  });
 
   // ── Tab 2: 8 NC Piedmont Tree Species, 4D Growth & Click-to-Plant ──
   $('growthSlider')?.addEventListener('input', (e) => {

@@ -53,6 +53,8 @@ const modules = [
   'js/studio/studio-assets.js',
   'js/studio/studio-inspector.js',
   'js/studio/studio-ava-bridge.js',
+  'js/studio/studio-living.js',
+  'js/studio/studio-xr.js',
   'js/studio/studio-main.js'
 ];
 for (const m of modules) {
@@ -82,6 +84,9 @@ const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
 assert.ok(meta.terrainApron && fs.existsSync(path.join(ROOT, meta.terrainApron.glbUrl)), 'Missing 3D terrain apron GLB');
 assert.ok(Number.isFinite(meta.terrainApron.outerY), 'terrainApron.outerY must be finite');
 assert.ok(meta.architecturalBeds && meta.architecturalBeds.shrub.length > 40, 'Expected Monroe/seat-wall shrub bed anchors');
+assert.ok(meta.walkPaths && meta.walkPaths.length >= 4, 'Expected >=4 sidewalk walk splines');
+assert.ok(meta.seatingAnchors && meta.seatingAnchors.length >= 10, 'Expected >=10 concrete seat-wall anchors');
+assert.ok(meta.waterFlow && meta.waterFlow.streamlines.length >= 8, 'Expected >=8 topographic stormwater streamlines');
 for (const [k, rel] of Object.entries(meta.pbrTextures || {})) {
   assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing PBR texture ${k}: ${rel}`);
 }
