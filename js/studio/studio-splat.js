@@ -102,10 +102,18 @@ export class StudioSplat {
       this.splatMesh.opacity = isHybrid ? Math.min(this.opacity, 0.86) : this.opacity;
     }
 
-    // In pure 3DGS Reality Mode: hide static CAD triangles & existing T1/T2 synthetic meshes so photography
-    // shines cleanly while preserving Click-to-Plant proposed trees, people, water flow, contours & raycast inspection!
+    // In pure 3DGS Reality Mode: hide static CAD courtyard triangles, existing T1/T2 meshes, AND Monroe South/West Link
+    // facades (already captured in crisp 3DGS photography!) to eliminate brick Z-fighting while keeping Click-to-Plant trees,
+    // architectural people, stormwater flow, 1-ft contours & raycast inspection live!
     this.assets.courtyardGroup.visible = !isReality;
     this.assets.bedsGroup.visible = !isReality && (document.getElementById('chkNativePlanting')?.checked ?? true);
+
+    for (const mesh of (this.assets.contextMeshes || [])) {
+      const bid = mesh.userData?.buildingInfo?.id;
+      if (bid === 'bldg_00' || bid === 'bldg_02') {
+        mesh.visible = !isReality;
+      }
+    }
 
     Object.values(this.assets.existingTrees || {}).forEach((rec) => {
       if (rec.group) rec.group.visible = !isReality;

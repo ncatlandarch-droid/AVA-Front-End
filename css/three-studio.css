@@ -82,8 +82,10 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 .studio-brand {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
+  flex: 1 1 200px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .brand-back {
@@ -156,23 +158,24 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 .mode-switcher {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   padding: 4px;
   border-radius: 11px;
   background: rgba(4, 10, 22, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.15);
+  flex-shrink: 0;
 }
 
 .mode-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: 5px;
+  padding: 6px 10px;
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
   color: #cbd5e1;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.16s ease;
@@ -194,7 +197,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  flex-shrink: 0;
 }
 
 .ghost-btn, .icon-btn {
@@ -203,13 +207,14 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
   justify-content: center;
   gap: 6px;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 11px;
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.2);
   color: #f8fafc;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.16s ease;
 }
@@ -1502,6 +1507,10 @@ input[type="range"] {
   font-size: 12.5px;
   font-weight: 600;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+
+@media (max-width: 1520px) {
+  .phase-pill { display: none; }
 }
 
 /* ── Responsive ── */

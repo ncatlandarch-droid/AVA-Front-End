@@ -11,7 +11,7 @@ import { StudioXR } from './studio-xr.js?v=11';
 import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=11';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=11';
 import { StudioSheets } from './studio-sheets.js?v=11';
-import { StudioSplat } from './studio-splat.js?v=11';
+import { StudioSplat } from './studio-splat.js?v=12';
 
 function $(id) {
   return document.getElementById(id);
