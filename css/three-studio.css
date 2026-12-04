@@ -1454,19 +1454,20 @@ input[type="range"] {
 }
 
 .sheet-preview-stage {
-  padding: 16px;
-  background: #111827;
+  padding: 14px 18px;
+  background: #0f172a;
   overflow: auto;
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
   flex: 1 1 auto;
 }
 
 .sheet-preview-stage svg {
-  width: 100%;
-  max-width: 1180px;
-  height: auto;
+  width: auto;
+  max-width: 100%;
+  height: min(74vh, calc(95vw * 2 / 3));
+  max-height: calc(95vh - 148px);
   aspect-ratio: 3 / 2;
   background: #ffffff;
   border-radius: 4px;

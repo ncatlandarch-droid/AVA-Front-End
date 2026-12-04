@@ -8,7 +8,7 @@ import { StudioInspector } from './studio-inspector.js?v=9';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=9';
 import { StudioLiving } from './studio-living.js?v=9';
 import { StudioXR } from './studio-xr.js?v=9';
-import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=9';
+import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=10';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=9';
 import { StudioSheets } from './studio-sheets.js?v=9';
 

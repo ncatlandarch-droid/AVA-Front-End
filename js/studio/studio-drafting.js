@@ -366,6 +366,8 @@ export class StudioDrafting {
     this._draftPts = [];
     this._cursorPt = null;
     this._rebuildDraftPreview();
+    this.activeTool = null;
+    this.onToolChanged?.(null);
     this.onChanged?.();
     return true;
   }
