@@ -53,8 +53,10 @@ const COMMUNITY = {
           console.log(`[AVA] Signed in as ${user.displayName}${role}`);
           showToast(`Welcome${this.isAdmin() ? ', Admin' : ''}, ${user.displayName}!`, 'success');
           if (typeof GALLERY !== 'undefined') GALLERY.render();
+          if (typeof MODERATION !== 'undefined') MODERATION.onAdminStateChanged(this.isAdmin());
         } else if (user && user.isAnonymous) {
           console.log('[AVA] Anonymous session active');
+          if (typeof MODERATION !== 'undefined') MODERATION.onAdminStateChanged(false);
         }
       });
 
@@ -245,6 +247,118 @@ const COMMUNITY = {
     return this.ADMIN_EMAILS.includes(email) && this.user.emailVerified === true;
   },
 
+  async archiveDesign(designId, category = 'archived_by_admin', notes = 'Moved to private cultural/sentiment research archive by Admin') {
+    if (!this.isAdmin()) { showToast('Admin access required', 'warn'); return false; }
+    if (!confirm('Move this design off the public gallery into your Private Cultural & Sentiment Archive? (All prompts & images remain preserved privately for research.)')) return false;
+    try {
+      const docRef = this.db.collection('designs').doc(designId);
+      const snap = await docRef.get();
+      if (!snap.exists) return false;
+      const data = snap.data();
+      await this.db.collection('design_archive').doc(designId).set({
+        ...data,
+        originalDesignId: designId,
+        archiveCategory: category,
+        archiveNotes: notes,
+        archivedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        archivedBy: this.user?.email || 'ncatlandarch@gmail.com'
+      });
+      await docRef.delete();
+      showToast('Moved to Private Research Archive (hidden from public)', 'success');
+      return true;
+    } catch (e) {
+      console.error('[AVA] Archive error:', e);
+      showToast('Failed to archive: ' + e.message, 'error');
+      return false;
+    }
+  },
+
+  async publishSubmission(subId) {
+    if (!this.isAdmin()) { showToast('Admin access required', 'warn'); return false; }
+    try {
+      const subRef = this.db.collection('design_submissions').doc(subId);
+      const snap = await subRef.get();
+      if (!snap.exists) return false;
+      const data = snap.data();
+      await this.db.collection('designs').doc(subId).set({
+        ...data,
+        moderationStatus: 'approved',
+        approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        approvedBy: this.user?.email || 'ncatlandarch@gmail.com'
+      });
+      await subRef.delete();
+      showToast('Published to public Community Gallery', 'success');
+      return true;
+    } catch (e) {
+      console.error('[AVA] Publish submission error:', e);
+      showToast('Failed to publish: ' + e.message, 'error');
+      return false;
+    }
+  },
+
+  async archiveSubmission(subId, category = null, notes = null) {
+    if (!this.isAdmin()) { showToast('Admin access required', 'warn'); return false; }
+    try {
+      const subRef = this.db.collection('design_submissions').doc(subId);
+      const snap = await subRef.get();
+      if (!snap.exists) return false;
+      const data = snap.data();
+      await this.db.collection('design_archive').doc(subId).set({
+        ...data,
+        originalSubmissionId: subId,
+        archiveCategory: category || data.aiCategory || 'archived_by_admin',
+        archiveNotes: notes || data.aiNotes || 'Kept in private cultural research archive',
+        archivedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        archivedBy: this.user?.email || 'ncatlandarch@gmail.com'
+      });
+      await subRef.delete();
+      showToast('Stored in Private Cultural Archive', 'info');
+      return true;
+    } catch (e) {
+      console.error('[AVA] Archive submission error:', e);
+      showToast('Failed to archive: ' + e.message, 'error');
+      return false;
+    }
+  },
+
+  async restoreFromArchive(archId) {
+    if (!this.isAdmin()) { showToast('Admin access required', 'warn'); return false; }
+    try {
+      const archRef = this.db.collection('design_archive').doc(archId);
+      const snap = await archRef.get();
+      if (!snap.exists) return false;
+      const data = snap.data();
+      await this.db.collection('designs').doc(archId).set({
+        ...data,
+        moderationStatus: 'approved',
+        restoredAt: firebase.firestore.FieldValue.serverTimestamp(),
+        approvedBy: this.user?.email || 'ncatlandarch@gmail.com'
+      });
+      await archRef.delete();
+      showToast('Restored to public Community Gallery', 'success');
+      return true;
+    } catch (e) {
+      console.error('[AVA] Restore archive error:', e);
+      showToast('Failed to restore: ' + e.message, 'error');
+      return false;
+    }
+  },
+
+  async _triageSubmission(siteId, promptText) {
+    try {
+      const resp = await fetch('/.netlify/functions/moderate-design', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ siteId, prompt: promptText || '' })
+      });
+      if (resp.ok) {
+        const j = await resp.json();
+        if (j && j.ok) return j;
+      }
+    } catch (_) {}
+    return { aiVerdict: 'needs_review', aiCategory: 'pending_manual', aiNotes: 'Queued for studio admin review.' };
+  },
+
   async deleteDesign(designId) {
     if (!this.isAdmin()) { showToast('Admin access required', 'warn'); return; }
     if (!confirm('Delete this design from the community gallery?')) return;
@@ -335,7 +449,16 @@ const COMMUNITY = {
       const grandTotal = est.grandTotal || 0;
       const config = (window.SITE_CONFIGS && SITE_CONFIGS[siteId]) ? SITE_CONFIGS[siteId] : null;
 
-      await this._retry(() => this.db.collection('designs').add({
+      const isAdminPublisher = this.isAdmin();
+      const targetCollection = isAdminPublisher ? 'designs' : 'design_submissions';
+      const promptCombined = (metadata.cumulativePrompts && metadata.cumulativePrompts.length)
+        ? metadata.cumulativePrompts.join('; ')
+        : (metadata.prompt || '');
+      const triage = isAdminPublisher
+        ? { aiVerdict: 'recommended_approve', aiCategory: 'landscape_design', aiNotes: 'Published directly by verified Admin.' }
+        : await this._triageSubmission(siteId, promptCombined);
+
+      await this._retry(() => this.db.collection(targetCollection).add({
         siteId,
         authorName,
         authorPhotoUrl: '',
@@ -354,6 +477,11 @@ const COMMUNITY = {
         constructionTotal: est.constructionTotal || 0,
         cost: grandTotal > 0 ? `$${Math.round(grandTotal).toLocaleString()}` : null,
         costItemCount: est.itemCount || 0,
+        // Moderation & Cultural Sentiment Research Metadata
+        moderationStatus: isAdminPublisher ? 'approved' : 'pending_review',
+        aiVerdict: triage.aiVerdict,
+        aiCategory: triage.aiCategory,
+        aiNotes: triage.aiNotes,
         // Privacy & Consent metadata (Inspiration Courtyard)
         consent_given: true,
         consent_at: new Date().toISOString(),
@@ -367,8 +495,12 @@ const COMMUNITY = {
 
       this._lastSavedSig = sig;
       await this._clearDraft();
-      showToast('Design saved to community gallery! 🎉', 'success', 5000);
-      console.log('[AVA] 💾 Design saved to Firestore with consent — grandTotal:', grandTotal);
+      if (isAdminPublisher) {
+        showToast('Design published to public community gallery!', 'success', 5000);
+      } else {
+        showToast('Design saved & submitted! Your design is in the studio review queue and will appear publicly once reviewed.', 'success', 7000);
+      }
+      console.log(`[AVA] Design saved to ${targetCollection} (${triage.aiVerdict}) — grandTotal:`, grandTotal);
       return true;
     } catch (e) {
       console.error('[AVA] Save error:', e.code, e.message);

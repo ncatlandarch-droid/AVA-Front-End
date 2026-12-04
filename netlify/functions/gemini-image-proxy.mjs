@@ -72,6 +72,17 @@ export default async (request) => {
     });
   }
 
+  // Budget & safety guardrail: refuse obvious graphic violence/gore/explicit abuse before burning Gemini API quota
+  const userTexts = (payload?.contents || [])
+    .flatMap((c) => (c?.parts || []).map((p) => (typeof p?.text === 'string' ? p.text : '')))
+    .join('\n');
+  if (/\b(pool of blood|fountain of blood|chunks of raw meat|gore|dismember|behead|swastika|pornograph|explicit nude)\b/i.test(userTexts)) {
+    return new Response(JSON.stringify({
+      ok: false,
+      error: 'AVA is a campus landscape architecture studio and cannot generate graphic, violent, or explicit imagery.'
+    }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+  }
+
   // Open ReadableStream immediately (<50ms TTFB) so Netlify keeps the connection open up to 60s.
   // Leading ASCII spaces are ignored by JSON.parse() on the client.
   const encoder = new TextEncoder();

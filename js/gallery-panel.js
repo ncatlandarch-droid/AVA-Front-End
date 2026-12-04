@@ -472,19 +472,24 @@ const GALLERY = {
 
   renderFilterBar() {
     const sites = Object.values(SITE_CONFIGS);
-    const syncBtn = (typeof COMMUNITY !== 'undefined' && COMMUNITY.isAdmin())
-      ? `<button class="gallery-sort-btn" onclick="COMMUNITY.batchUpdateAllCosts().then(()=>GALLERY.render())" title="Recalculate and update all stored community design costs in Firestore">🏷️ Sync Costs</button>`
+    const isAdmin = typeof COMMUNITY !== 'undefined' && COMMUNITY.isAdmin();
+    const syncBtn = isAdmin
+      ? `<button class="gallery-sort-btn" onclick="COMMUNITY.batchUpdateAllCosts().then(()=>GALLERY.render())" title="Recalculate and update all stored community design costs in Firestore"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:middle;">sell</span> Sync Costs</button>`
+      : '';
+    const modBtn = isAdmin
+      ? `<button class="gallery-sort-btn" id="btnOpenModeration" onclick="window.MODERATION && MODERATION.open()" title="Open Studio Review Queue &amp; Private Cultural Research Archive" style="background:rgba(0,70,132,0.85);color:#fef08a;border-color:rgba(253,185,39,0.7);font-weight:700;"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:middle;">shield_person</span> Review &amp; Archive <span id="avaModerationBadge" style="display:none;margin-left:4px;padding:1px 6px;border-radius:999px;background:#ef4444;color:#fff;font-size:11px;">0</span></button>`
       : '';
     return `<div class="gallery-toolbar">
       <div class="gallery-filters">
-        <button class="gallery-filter-btn active" data-site="all" onclick="GALLERY.setFilter('all')">All Sites</button>
-        ${sites.map(s => `<button class="gallery-filter-btn" data-site="${s.id}" onclick="GALLERY.setFilter('${s.id}')">${s.shortName}</button>`).join('')}
+        <button class="gallery-filter-btn ${this.currentFilter === 'all' ? 'active' : ''}" data-site="all" onclick="GALLERY.setFilter('all')">All Sites</button>
+        ${sites.map(s => `<button class="gallery-filter-btn ${this.currentFilter === s.id ? 'active' : ''}" data-site="${s.id}" onclick="GALLERY.setFilter('${s.id}')">${s.shortName}</button>`).join('')}
       </div>
       <div class="gallery-sorts">
-        <button class="gallery-sort-btn active" data-sort="newest" onclick="GALLERY.setSort('newest')">Newest</button>
-        <button class="gallery-sort-btn" data-sort="votes" onclick="GALLERY.setSort('votes')">Most Voted</button>
-        <button class="gallery-sort-btn" data-sort="score" onclick="GALLERY.setSort('score')">Highest Score</button>
-        <button class="gallery-sort-btn gallery-report-btn" onclick="GALLERY.downloadCommunityReport()" title="Download Community Synthesis Report with all descriptions, keywords, ideas, and images" style="background:rgba(253,185,39,0.18);color:#FDB927;border-color:rgba(253,185,39,0.5);font-weight:700;">📑 Report</button>
+        <button class="gallery-sort-btn ${this.currentSort === 'newest' ? 'active' : ''}" data-sort="newest" onclick="GALLERY.setSort('newest')">Newest</button>
+        <button class="gallery-sort-btn ${this.currentSort === 'votes' ? 'active' : ''}" data-sort="votes" onclick="GALLERY.setSort('votes')">Most Voted</button>
+        <button class="gallery-sort-btn ${this.currentSort === 'score' ? 'active' : ''}" data-sort="score" onclick="GALLERY.setSort('score')">Highest Score</button>
+        <button class="gallery-sort-btn gallery-report-btn" onclick="GALLERY.downloadCommunityReport()" title="Download Community Synthesis Report with all descriptions, keywords, ideas, and images" style="background:rgba(253,185,39,0.18);color:#FDB927;border-color:rgba(253,185,39,0.5);font-weight:700;"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:middle;">description</span> Report</button>
+        ${modBtn}
         ${syncBtn}
       </div>
     </div>`;
@@ -498,11 +503,14 @@ const GALLERY = {
     }
     const designsToRender = this.getFilteredDesigns();
     const voted = JSON.parse(localStorage.getItem('ava_voted') || '[]');
+    const isAdminNow = typeof COMMUNITY !== 'undefined' && COMMUNITY.isAdmin();
 
     const toolbar = document.getElementById('galleryToolbar');
-    if (toolbar && !toolbar.dataset.initialized) {
+    if (toolbar && (toolbar.dataset.adminRendered !== String(isAdminNow) || !toolbar.dataset.initialized)) {
       toolbar.innerHTML = this.renderFilterBar();
       toolbar.dataset.initialized = 'true';
+      toolbar.dataset.adminRendered = String(isAdminNow);
+      if (isAdminNow && window.MODERATION) window.MODERATION.refreshBadge();
     }
 
     if (!designsToRender.length) {
@@ -525,7 +533,10 @@ const GALLERY = {
       const hasVoted = voted.includes(d.id);
       const costDisplay = this.getCalculatedCostDisplay(d);
       const deleteBtn = isAdmin
-        ? `<button class="admin-delete-btn" onclick="event.stopPropagation();COMMUNITY.deleteDesign('${d.id}')" title="Delete design (Admin)"><span class="material-symbols-outlined">delete</span></button>`
+        ? `<div style="position:absolute;top:8px;right:8px;z-index:5;display:flex;gap:6px;">
+            <button class="admin-delete-btn" style="position:static;background:rgba(0,70,132,0.9);border:1px solid rgba(253,185,39,0.65);color:#fde68a;" onclick="event.stopPropagation();COMMUNITY.archiveDesign('${d.id}')" title="Hide from public gallery &amp; keep in Private Cultural Research Archive"><span class="material-symbols-outlined">inventory_2</span></button>
+            <button class="admin-delete-btn" style="position:static;" onclick="event.stopPropagation();COMMUNITY.deleteDesign('${d.id}')" title="Permanently delete design (Admin)"><span class="material-symbols-outlined">delete</span></button>
+          </div>`
         : '';
       return `<div class="community-card">
         ${deleteBtn}
