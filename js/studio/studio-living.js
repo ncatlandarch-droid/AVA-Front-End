@@ -9,12 +9,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-const WARDROBE_TINTS = [
-  0xdbeafe, 0xfef3c7, 0xe2e8f0, 0xfce7f3, 0xd1fae5, 0xfde68a, 0xcbd5e1, 0xe0e7ff
+const FEMALE_WARDROBE_TINTS = [
+  0x9baec4, 0xb8a99a, 0x8ea38c, 0xb8969a, 0x8d9db3, 0xc2b59b
 ];
 
-const SCULPT_COLORS = [
-  0x1e3a5f, 0x334155, 0x7c2d12, 0x1e40af, 0x3f6212, 0x475569
+const MALE_OUTFITS = [
+  { top: 0x1b365d, bottom: 0x263142, shoes: 0xd6d3ce, skinTint: 0x6b442b }, // Aggie Navy jacket, dark denim, deep brown skin
+  { top: 0x3b4d3e, bottom: 0x8c7d68, shoes: 0x272c35, skinTint: 0x8d5b3c }, // Forest olive, khaki chinos, warm brown skin
+  { top: 0x2f3746, bottom: 0x1e293b, shoes: 0xcbc7c0, skinTint: 0x5c3a24 }, // Charcoal hoodie, indigo jeans, rich brown skin
+  { top: 0x6b2d3c, bottom: 0x2d343e, shoes: 0x22262d, skinTint: 0xc79572 }, // Burgundy pullover, charcoal slacks, medium tan
+  { top: 0x455a70, bottom: 0x7a6c59, shoes: 0xd4d0c8, skinTint: 0x7a4e32 }, // Slate denim overshirt, warm stone pants
+  { top: 0xb6862c, bottom: 0x1f2a3c, shoes: 0x262b33, skinTint: 0xdab090 }  // Aggie Gold-ochre sweater, navy trousers
 ];
 
 function normBoneKey(name) {
@@ -240,11 +245,10 @@ export class StudioLiving {
     const actors = this.assets.meta?.actors3D;
     if (!actors) return;
 
-    const [animGltf, femaleGltf, maleGltf, sculptGltf] = await Promise.all([
+    const [animGltf, femaleGltf, maleGltf] = await Promise.all([
       this.loader.loadAsync(`${actors.anims}?v=14`),
       this.loader.loadAsync(`${actors.female}?v=14`),
-      this.loader.loadAsync(`${actors.male}?v=14`),
-      this.loader.loadAsync(`${actors.sculpt}?v=14`)
+      this.loader.loadAsync(`${actors.male}?v=14`)
     ]);
 
     const anims = animGltf.animations || [];
@@ -256,22 +260,13 @@ export class StudioLiving {
         scene: femaleGltf.scene,
         targetH: 1.66,
         armLiftDeg: 0,
-        isSculpt: false,
         walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, femaleGltf.scene, 0, 'walk_female')
       },
       male: {
         scene: maleGltf.scene,
         targetH: 1.78,
         armLiftDeg: 45,
-        isSculpt: false,
         walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, maleGltf.scene, 45, 'walk_male')
-      },
-      sculpt: {
-        scene: sculptGltf.scene,
-        targetH: 1.73,
-        armLiftDeg: 55,
-        isSculpt: true,
-        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, sculptGltf.scene, 55, 'walk_sculpt')
       }
     };
 
@@ -297,28 +292,61 @@ export class StudioLiving {
     model.position.y = -box.min.y * normScale;
     pivot.add(model);
 
-    // Clone materials per actor so we can give diverse tasteful wardrobe colors AND switch Alabaster / Bronze!
-    const tintHex = WARDROBE_TINTS[seedIdx % WARDROBE_TINTS.length];
-    const sculptHex = SCULPT_COLORS[seedIdx % SCULPT_COLORS.length];
+    // Clone materials per actor for authentic, cohesive NC A&T campus attire (zero cartoon hats or neon mannequins!)
+    const femaleTint = FEMALE_WARDROBE_TINTS[seedIdx % FEMALE_WARDROBE_TINTS.length];
+    const maleOutfit = MALE_OUTFITS[seedIdx % MALE_OUTFITS.length];
     model.traverse((obj) => {
       if (!obj.isMesh) return;
+      const objName = (obj.name || '').toLowerCase();
+      // Hide ReadyPlayerMe's cartoon steampunk top-hat so male campus actors look clean & realistic!
+      if (objName.includes('headwear')) {
+        obj.visible = false;
+        return;
+      }
       obj.castShadow = true;
       obj.receiveShadow = true;
       obj.frustumCulled = false; // Essential for SkinnedMesh animation stability!
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       const cloned = mats.map((m) => {
         const cm = m.clone();
-        if (tpl.isSculpt) {
-          cm.color.setHex(sculptHex);
-          cm.roughness = 0.62;
-          cm.metalness = 0.06;
-        } else if (cm.color) {
-          // Subtle natural clothing palette variation on female/male outfits
-          if (seedIdx % 3 !== 0 && !(cm.name || '').toLowerCase().includes('skin') && !(cm.name || '').toLowerCase().includes('eye')) {
-            cm.color.lerp(new THREE.Color(tintHex), 0.28);
+        const mName = (cm.name || '').toLowerCase();
+        if (kind === 'male') {
+          if (mName.includes('outfit_top')) {
+            cm.map = null;
+            cm.emissiveMap = null;
+            cm.color.setHex(maleOutfit.top);
+            cm.roughness = 0.82;
+            cm.metalness = 0.0;
+          } else if (mName.includes('outfit_bottom')) {
+            cm.map = null;
+            cm.emissiveMap = null;
+            cm.color.setHex(maleOutfit.bottom);
+            cm.roughness = 0.86;
+            cm.metalness = 0.0;
+          } else if (mName.includes('footwear')) {
+            cm.map = null;
+            cm.color.setHex(maleOutfit.shoes);
+            cm.roughness = 0.65;
+            cm.metalness = 0.0;
+          } else if (mName.includes('skin') || mName.includes('body')) {
+            // Diverse natural campus skin tones while preserving realistic facial texture detail
+            cm.color.lerp(new THREE.Color(maleOutfit.skinTint), 0.55);
+            cm.roughness = 0.68;
+          } else if (mName.includes('beard')) {
+            cm.color.setHex(0x231b16);
+            cm.roughness = 0.85;
           }
-          cm.roughness = Math.max(0.55, cm.roughness ?? 0.72);
-          cm.envMapIntensity = 0.45;
+          cm.envMapIntensity = 0.42;
+          cm.needsUpdate = true;
+        } else {
+          // Softly desaturate Michelle's athletic outfit into cohesive architectural warm neutrals
+          if (cm.color) {
+            cm.color.setHex(femaleTint);
+          }
+          cm.roughness = Math.max(0.62, cm.roughness ?? 0.74);
+          cm.metalness = 0.0;
+          cm.envMapIntensity = 0.42;
+          cm.needsUpdate = true;
         }
         return cm;
       });
@@ -347,9 +375,10 @@ export class StudioLiving {
       pivot.updateMatrixWorld(true);
       const hipsBone = sitRig.byKey.get('hips');
       const hipsY = hipsBone ? hipsBone.getWorldPosition(new THREE.Vector3()).y : tpl.targetH * 0.52;
-      // Drop pivot so bent seated thighs rest flush on top of the concrete seat wall ledge!
-      pivot.position.y = -(hipsY - 0.08);
-      pivot.position.z = 0.05;
+      // Drop pivot so bent seated thighs rest flush on top of the concrete seat wall front lip
+      // and calves/shoes dangle cleanly out in front of the limestone edge without clipping!
+      pivot.position.y = -(hipsY - 0.06);
+      pivot.position.z = 0.22;
       this._applySeatedBonePose(holder, 0, seedIdx);
     }
 
@@ -359,7 +388,7 @@ export class StudioLiving {
   _buildPeople() {
     const walkPaths = this.assets.meta?.walkPaths || [];
     const seatAnchors = this.assets.meta?.seatingAnchors || [];
-    const kindOrder = ['female', 'male', 'sculpt', 'female', 'male', 'female'];
+    const kindOrder = ['male', 'female', 'male', 'female', 'male', 'female'];
 
     const curves = walkPaths.map((p) => {
       const pts = p.points.map((v) => new THREE.Vector3(v[0], v[1], v[2]));
