@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/three-studio.css?v=25" />
+  <link rel="stylesheet" href="css/three-studio.css?v=26" />
 
   <script type="importmap">
     {
@@ -179,6 +179,15 @@
       <div id="kitModeBanner" class="plant-banner sculpt-banner hidden" role="status">
         <span id="kitBannerText">Click courtyard surface to place · Press R to rotate 15°</span>
         <button type="button" id="btnCancelKitMode" class="banner-cancel">Done (Esc)</button>
+      </div>
+
+      <!-- Wave 3 Spline Path / Botanical Brush Banner -->
+      <div id="pathPlantBanner" class="plant-banner sculpt-banner hidden" role="status">
+        <span id="pathPlantBannerText">Click points to draw 3D walkway · Double-click or Finish</span>
+        <div class="banner-actions">
+          <button type="button" id="btnBannerFinishPath" class="banner-finish hidden">Finish Path</button>
+          <button type="button" id="btnCancelPathPlant" class="banner-cancel">Done (Esc)</button>
+        </div>
       </div>
 
       <!-- Plant Mode Banner (shown only while planting) -->
@@ -486,12 +495,41 @@
           </div>
         </div>
 
-        <!-- TAB 2: INTERACTIVE 3D DESIGN & LIVE GRADING STUDIO (WAVE 1) -->
+        <!-- TAB 2: INTERACTIVE 3D DESIGN STUDIO (ALL 4 WAVES) -->
         <div id="tab-design" class="tab-pane" role="tabpanel">
+          <!-- WAVE 4: STUDIO MISSIONS & SCENARIO PIN-UP COMPARE -->
+          <div class="panel-group mission-panel">
+            <div class="group-head">
+              <h3>Studio Challenge &amp; Pin-Up Options</h3>
+              <span id="missionScoreBadge" class="mini-badge gold">0 / 4 Missions</span>
+            </div>
+            <div id="missionsList" class="missions-list" aria-live="polite"></div>
+
+            <button type="button" id="btnPlatinumDemo" class="ava-cta-btn full-width">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                <path d="M12 3l2.2 5.4L20 10.5l-4.5 3.9 1.4 5.6L12 17l-4.9 3 1.4-5.6L4 10.5l5.8-2.1L12 3z" />
+              </svg>
+              <span>Load Complete 4-Wave Living Lab (Option A)</span>
+            </button>
+
+            <div class="sub-label" style="margin-top:2px;">Flip &amp; Save Design Options</div>
+            <div class="preset-grid-3" role="group" aria-label="Switch saved design scenario">
+              <button type="button" class="seg-btn active" data-scenario-load="baseline">Existing</button>
+              <button type="button" class="seg-btn" data-scenario-load="optionA">Option A</button>
+              <button type="button" class="seg-btn" data-scenario-load="optionB">Option B</button>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="btnSaveOptA" class="secondary-btn">Save to A</button>
+              <button type="button" id="btnSaveOptB" class="secondary-btn">Save to B</button>
+            </div>
+            <div id="scenarioCompareStrip" class="scenario-compare-strip">Save Option A &amp; B to compare SITES score, canopy &amp; budget side-by-side.</div>
+          </div>
+
+          <!-- WAVE 1: LIVE 3D TERRAIN SCULPTING & CIVIL GRADING -->
           <div class="panel-group">
             <div class="group-head">
               <h3>Live 3D Terrain Sculpt &amp; Grading</h3>
-              <span class="mini-badge gold">Wave 1 Live</span>
+              <span class="mini-badge gold">Grading</span>
             </div>
             <p class="panel-note">
               Left-drag on any lawn to sculpt berms or excavate rain gardens. <strong>1-ft contours, stormwater runoff &amp; Cut/Fill CY recalculate live</strong> — curbs &amp; existing tree roots stay safely pinned.
@@ -644,6 +682,39 @@
               <button type="button" id="btnToggleDemolish" class="secondary-btn">Demolish Existing</button>
               <button type="button" id="btnRestoreDemo" class="secondary-btn" disabled>Restore All</button>
               <button type="button" id="btnClearKit" class="secondary-btn" disabled>Clear Kit</button>
+            </div>
+          </div>
+
+          <!-- WAVE 3: 3D SPLINE WALKWAYS & NATIVE BOTANICAL GUILD BRUSH -->
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>3D Walkways &amp; Native Planting Brush</h3>
+              <span id="pathsPlantBadge" class="mini-badge green">0 Walks · 0 Plants</span>
+            </div>
+            <div class="sub-label">Spline Walkway Surface (Live ADA &le;5% Check)</div>
+            <div class="preset-grid-4" role="group" aria-label="Spline walkway surface">
+              <button type="button" class="seg-btn active" data-path-mat="permeable_pavers">Permeable</button>
+              <button type="button" class="seg-btn" data-path-mat="broom_concrete">Concrete</button>
+              <button type="button" class="seg-btn" data-path-mat="brick_herringbone">Brick</button>
+              <button type="button" class="seg-btn" data-path-mat="cedar_boardwalk">Boardwalk</button>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="btnDrawSplinePath" class="primary-btn">Draw 3D Path</button>
+              <button type="button" id="btnDemoDL2Path" class="secondary-btn">Demo DL2 Walk</button>
+              <button type="button" id="btnUndoPath" class="secondary-btn" disabled>Undo</button>
+            </div>
+
+            <div class="sub-label" style="margin-top:6px;">Zone 7b NC Piedmont Native Guild Brush</div>
+            <div class="preset-grid-4" role="group" aria-label="Native Piedmont plant guild">
+              <button type="button" class="seg-btn" data-guild-key="rain_garden">Rain Sedges</button>
+              <button type="button" class="seg-btn active" data-guild-key="pollinator">Pollinators</button>
+              <button type="button" class="seg-btn" data-guild-key="muhly_grass">Muhly</button>
+              <button type="button" class="seg-btn" data-guild-key="evergreen_shrub">Shrubs</button>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="btnPaintGuild" class="primary-btn">Paint Native Bed</button>
+              <button type="button" id="btnDemoGuilds" class="secondary-btn">Demo Guilds</button>
+              <button type="button" id="btnClearGuilds" class="secondary-btn" disabled>Clear</button>
             </div>
           </div>
         </div>
@@ -952,6 +1023,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=25"></script>
+  <script type="module" src="js/studio/studio-main.js?v=26"></script>
 </body>
 </html>

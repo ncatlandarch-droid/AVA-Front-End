@@ -169,8 +169,7 @@ export class StudioGrading {
   }
 
   _buildTerrainGridAndCache() {
-    const sumH = new Float32Array(NX * NZ);
-    const cntH = new Uint16Array(NX * NZ);
+    const maxH = new Float32Array(NX * NZ).fill(-1e6);
     const walkMask = new Uint8Array(NX * NZ);
 
     const vA = new THREE.Vector3();
@@ -180,9 +179,9 @@ export class StudioGrading {
     const ac = new THREE.Vector3();
     const cr = new THREE.Vector3();
 
-    // 1. Exact 2D barycentric triangle rasterization across ALL upward-facing bare-landform triangles
-    //    (lawn + walks + covered) onto our 0.40 m civil grid — guarantees 100% watertight elevation,
-    //    crisp Slope/ADA Heatmap coverage, and smooth dynamic stormwater routing with ZERO holes!
+    // 1. Exact 2D barycentric triangle rasterization strictly on UPWARD-FACING TOP surfaces (cr.y > 0)
+    //    keeping the highest top elevation per cell (rejects downward slab undersides so the Slope/ADA
+    //    Heatmap sits cleanly ON TOP of the lawn & walks and baseline grade reads true civil %!).
     const meshes = this.assets.landformMeshes?.length ? this.assets.landformMeshes : this.assets.partMeshes;
     for (const mesh of meshes) {
       const cat = mesh.userData.partInfo?.category;
@@ -209,7 +208,8 @@ export class StudioGrading {
         cr.crossVectors(ab, ac);
         const area2 = cr.length();
         if (area2 < 1e-4) continue;
-        if (Math.abs(cr.y) / area2 < 0.50) continue; // Ignore vertical curb skirts
+        // Strictly upward-facing top surfaces only (ignore slab bottom faces & vertical curb skirts!)
+        if ((cr.y / area2) < 0.55) continue;
 
         const minX = Math.min(vA.x, vB.x, vC.x);
         const maxX = Math.max(vA.x, vB.x, vC.x);
@@ -238,8 +238,7 @@ export class StudioGrading {
 
             const py = w1 * vA.y + w2 * vB.y + w3 * vC.y;
             const k = r * NX + c;
-            sumH[k] += py;
-            cntH[k]++;
+            if (py > maxH[k]) maxH[k] = py;
             if (isLawn) this._lawnMask[k] = 1;
             else walkMask[k] = 1;
           }
@@ -248,8 +247,8 @@ export class StudioGrading {
     }
 
     for (let k = 0; k < NX * NZ; k++) {
-      if (cntH[k] > 0) {
-        this._baseH[k] = sumH[k] / cntH[k];
+      if (maxH[k] > -1e5) {
+        this._baseH[k] = maxH[k];
         this._validMask[k] = 1;
       }
     }
@@ -762,7 +761,7 @@ export class StudioGrading {
         }
 
         if (posAttr && colAttr) {
-          posAttr.array[k * 3 + 1] = this._baseH[k] + dh + 0.065;
+          posAttr.array[k * 3 + 1] = this._baseH[k] + dh + 0.085;
           slopePctToColor(slopePct, tmpCol);
           colAttr.array[k * 3] = tmpCol.r;
           colAttr.array[k * 3 + 1] = tmpCol.g;

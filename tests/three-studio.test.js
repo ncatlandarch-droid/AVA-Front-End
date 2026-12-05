@@ -60,6 +60,8 @@ const modules = [
   'js/studio/studio-drafting.js',
   'js/studio/studio-grading.js',
   'js/studio/studio-kit.js',
+  'js/studio/studio-paths-planting.js',
+  'js/studio/studio-missions.js',
   'js/studio/studio-dxf.js',
   'js/studio/studio-sheets.js',
   'js/studio/studio-splat.js',
@@ -82,7 +84,7 @@ assert.ok(html.includes('dayOfYearSlider'), 'studio.html must include 365-day Se
 assert.ok(html.includes('chkArchPbr'), 'studio.html must include Architectural PBR Finish toggle');
 assert.ok(html.includes('southern_magnolia') && html.includes('foster_holly'), 'studio.html must expose evergreen species');
 assert.ok(html.includes('tab-ddcd') && html.includes('btnExportDXF') && html.includes('sheetModal'), 'studio.html must expose Phase B DD/CD controls & Sheet Modal');
-assert.ok(html.includes('@sparkjsdev/spark') && html.includes('3d-tiles-renderer') && html.includes('data-campus-tiles') && html.includes('chkRenderAggieLife') && html.includes('tab-design') && html.includes('btnDemoSculptBasins') && html.includes('chkSlopeHeatmap') && html.includes('btnDemoFurnishKit') && html.includes('btnToggleDemolish') && html.includes('data-lawn-finish="matte"') && html.includes('splatOpacitySlider') && html.includes('data-pstyle="dressed"') && html.includes('chkGrass3D') && html.includes('grassHeightSlider') && html.includes('hydroLegend'), 'studio.html must expose animated 3D people, live campus 3D tiles, Wave 1 grading, Wave 2 3D Kit + Demolish, Aggie AI render toggle, smooth matte lawn & hydrology controls');
+assert.ok(html.includes('@sparkjsdev/spark') && html.includes('3d-tiles-renderer') && html.includes('data-campus-tiles') && html.includes('chkRenderAggieLife') && html.includes('tab-design') && html.includes('btnDemoSculptBasins') && html.includes('chkSlopeHeatmap') && html.includes('btnDemoFurnishKit') && html.includes('btnToggleDemolish') && html.includes('btnDrawSplinePath') && html.includes('btnPaintGuild') && html.includes('missionsList') && html.includes('btnPlatinumDemo') && html.includes('data-lawn-finish="matte"') && html.includes('splatOpacitySlider') && html.includes('data-pstyle="dressed"') && html.includes('chkGrass3D') && html.includes('grassHeightSlider') && html.includes('hydroLegend'), 'studio.html must expose all 4 interactive 3D design waves (grading, kit+demo, spline paths+native planting, missions+scenarios), live campus 3D tiles & Aggie AI render controls');
 assert.ok(css.includes('--aggie-blue') && css.includes('.sheet-preview-stage') && css.includes('.reality-panel'), 'three-studio.css must include AVA brand, sheet & 3DGS styles');
 assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(html), 'studio.html must contain zero generic emoji');
 console.log('PASS [2/6]: studio.html & css/three-studio.css pass Phase A+B+C UI, 8-species & zero-emoji checks');

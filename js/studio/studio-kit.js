@@ -600,14 +600,16 @@ export class StudioKit {
   applyOutdoorLivingLabPreset() {
     this.selectItem(null);
     const gy = (x, z) => this.grading?.getDynamicHeightAt(x, z, this.assets._sampleLandformY(x, z, 0.7)) ?? this.assets._sampleLandformY(x, z, 0.7);
-    const wallY = (x, z) => this.assets._sampleGroundY(x, z, 1.15);
+    const anchors = this.assets.meta?.seatingAnchors || [];
+    const a1 = anchors[0] || { xyz: [1.8, 1.15, -9.8], yawRad: 0.02 };
+    const a2 = anchors[2] || anchors[1] || { xyz: [-11.4, 1.15, -1.8], yawRad: Math.PI * 0.5 };
 
     const specs = [
       // Modern Steel & Cedar Shade Pergola framing the north-central plaza
       { kind: 'pergola', x: -5.2, z: -15.2, y: gy(-5.2, -15.2), yaw: 0.02 },
-      // Two warm cedar bench toppers snapped cleanly onto existing limestone seat walls!
-      { kind: 'wall_topper', x: 1.8, z: -9.8, y: wallY(1.8, -9.8), yaw: 0.02 },
-      { kind: 'wall_topper', x: -11.4, z: -1.8, y: wallY(-11.4, -1.8), yaw: Math.PI * 0.5 },
+      // Two warm cedar bench toppers snapped DEAD-FLUSH onto exact limestone seat-wall anchors!
+      { kind: 'wall_topper', x: a1.xyz[0], z: a1.xyz[2], y: a1.xyz[1] + 0.01, yaw: a1.yawRad },
+      { kind: 'wall_topper', x: a2.xyz[0], z: a2.xyz[2], y: a2.xyz[1] + 0.01, yaw: a2.yawRad },
       // Two ADA Solar Umbrella Study Tables in the central gathering courtyard
       { kind: 'study_table', x: -5.4, z: -15.0, y: gy(-5.4, -15.0), yaw: 0.0 },
       { kind: 'study_table', x: 7.4, z: -11.6, y: gy(7.4, -11.6), yaw: 0.35 },

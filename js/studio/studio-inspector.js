@@ -231,16 +231,18 @@ export class StudioInspector {
     const lawnCat = cats.find((c) => c.category === 'lawn');
     const lawnSF = lawnCat ? lawnCat.area_ft2 : 7459.1;
     const zoneSum = this.drafting?.getProposedZonesSummary ? this.drafting.getProposedZonesSummary() : { count: 0, addedCost: 0, rainGardenSF: 0, permeableSF: 0, sitesBonus: 0 };
-    const perviousPct = Math.min(95, Math.round(((lawnSF + zoneSum.rainGardenSF + zoneSum.permeableSF) / totalSF) * 100));
+    const ppSum = this.pathsPlanting?.getSummary ? this.pathsPlanting.getSummary() : { pathCount: 0, pathCost: 0, perviousPathFt2: 0, plantCount: 0, plantAreaFt2: 0, plantCost: 0, totalCost: 0, sitesBonus: 0 };
+    const perviousPct = Math.min(95, Math.round(((lawnSF + zoneSum.rainGardenSF + zoneSum.permeableSF + ppSum.perviousPathFt2) / totalSF) * 100));
     const hardscapePct = Math.max(0, 100 - perviousPct);
 
     const baseCost = cats.reduce((acc, c) => acc + (c.estCost || 0), 0);
     const understoryCost = canopy.understoryActive ? Math.round(lawnSF * 3.8) : 0;
     const gradingSum = this.grading?.getEarthworkSummary ? this.grading.getEarthworkSummary() : { cutCY: 0, fillCY: 0, earthworkCost: 0, sitesStormBonus: 0 };
     const kitSum = this.kit?.getKitSummary ? this.kit.getKitSummary() : { placedCount: 0, kitCost: 0, demoCount: 0, demoCost: 0, totalCost: 0, totalSeats: 0, shadeSF: 0, sitesBonus: 0 };
-    const grandTotal = baseCost + canopy.addedTreeCost + understoryCost + zoneSum.addedCost + (gradingSum.earthworkCost || 0) + (kitSum.totalCost || 0);
+    const addedImprovementsCost = canopy.addedTreeCost + understoryCost + zoneSum.addedCost + (gradingSum.earthworkCost || 0) + (kitSum.totalCost || 0) + (ppSum.totalCost || 0);
+    const grandTotal = baseCost + addedImprovementsCost;
 
-    // Live SITES v2 Projection (baseline 63 + canopy + native understory + native tree bonus + proposed zones + sculpted stormwater + 3D site kit/ADA)
+    // Live SITES v2 Projection (baseline 63 + canopy + native understory + native trees + zones + sculpted stormwater + 3D kit/ADA + paths/native beds)
     let sitesEst = 63;
     sitesEst += Math.min(18, Math.round(canopy.canopyPct * 0.65));
     sitesEst += canopy.understoryActive ? 14 : 0;
@@ -248,8 +250,10 @@ export class StudioInspector {
     sitesEst += zoneSum.sitesBonus || 0;
     sitesEst += gradingSum.sitesStormBonus || 0;
     sitesEst += kitSum.sitesBonus || 0;
+    sitesEst += ppSum.sitesBonus || 0;
     sitesEst = Math.min(190, sitesEst);
     const tier = sitesEst >= 135 ? 'Platinum' : sitesEst >= 100 ? 'Gold' : sitesEst >= 85 ? 'Silver' : sitesEst >= 70 ? 'Certified' : 'Baseline';
+    this._lastMetrics = { sitesEst, tier, addedImprovementsCost, grandTotal, perviousPct };
 
     if (this.ui.hudTotalSF) this.ui.hudTotalSF.textContent = `${Math.round(totalSF).toLocaleString()} ft²`;
     if (this.ui.hudCanopyPct) this.ui.hudCanopyPct.textContent = `${canopy.canopyPct}% (${canopy.treeCount} trees)`;
@@ -270,6 +274,28 @@ export class StudioInspector {
           </div>
         `;
       });
+      if ((ppSum.plantCount || 0) > 0) {
+        rows.unshift(`
+          <div class="cat-row">
+            <div class="cat-row-left">
+              <span class="cat-dot" style="background:#10b981"></span>
+              <span class="cat-row-name">Painted NC Native Guilds (${ppSum.plantAreaFt2} ft²)</span>
+            </div>
+            <span class="cat-row-val">${formatMoney(ppSum.plantCost)}</span>
+          </div>
+        `);
+      }
+      if ((ppSum.pathCount || 0) > 0) {
+        rows.unshift(`
+          <div class="cat-row">
+            <div class="cat-row-left">
+              <span class="cat-dot" style="background:#38bdf8"></span>
+              <span class="cat-row-name">3D Spline Walkways (${ppSum.pathCount})</span>
+            </div>
+            <span class="cat-row-val">${formatMoney(ppSum.pathCost)}</span>
+          </div>
+        `);
+      }
       if ((kitSum.demoCount || 0) > 0) {
         rows.unshift(`
           <div class="cat-row">
@@ -327,6 +353,11 @@ export class StudioInspector {
       }
       this.ui.catList.innerHTML = rows.join('');
     }
+    this.onMetricsUpdated?.(this._lastMetrics);
+  }
+
+  getLastMetrics() {
+    return this._lastMetrics || { sitesEst: 71, tier: 'Certified', addedImprovementsCost: 0, grandTotal: 244351, perviousPct: 50 };
   }
 
   exportTakeoffCSV() {

@@ -4,15 +4,17 @@
 import { StudioScene } from './studio-scene.js?v=22';
 import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=24';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
-import { StudioInspector } from './studio-inspector.js?v=25';
+import { StudioInspector } from './studio-inspector.js?v=26';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=22';
 import { StudioLiving } from './studio-living.js?v=24';
 import { StudioGrass } from './studio-grass.js?v=22';
 import { StudioCampusTiles } from './studio-campus-tiles.js?v=23';
 import { StudioXR } from './studio-xr.js?v=14';
 import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=24';
-import { StudioGrading } from './studio-grading.js?v=25';
-import { StudioKit, KIT_CATALOG } from './studio-kit.js?v=25';
+import { StudioGrading } from './studio-grading.js?v=26';
+import { StudioKit, KIT_CATALOG } from './studio-kit.js?v=26';
+import { StudioPathsPlanting, PATH_MATERIALS, PLANT_GUILDS } from './studio-paths-planting.js?v=26';
+import { StudioMissions } from './studio-missions.js?v=26';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=14';
 import { StudioSheets } from './studio-sheets.js?v=14';
 import { StudioSplat } from './studio-splat.js?v=14';
@@ -94,6 +96,8 @@ async function initStudio() {
   const drafting = new StudioDrafting(studioScene, studioAssets, showToast);
   const grading = new StudioGrading(studioScene, studioAssets, drafting, living, showToast);
   const kit = new StudioKit(studioScene, studioAssets, grading, showToast);
+  const pathsPlanting = new StudioPathsPlanting(studioScene, studioAssets, grading, showToast);
+  const missions = new StudioMissions({ assets: studioAssets, grading, kit, pathsPlanting, drafting, inspector }, showToast);
   const sheets = new StudioSheets(studioAssets, drafting, TREE_SPECIES_META, showToast);
   const splat = new StudioSplat(studioScene, studioAssets, showToast);
   const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast, {
@@ -103,14 +107,18 @@ async function initStudio() {
       const stats = studioAssets.getCanopyStats();
       const ew = grading.getEarthworkSummary();
       const ks = kit.getKitSummary();
+      const pp = pathsPlanting.getSummary();
       const gradeNote = (ew.cutCY > 0.5 || ew.fillCY > 0.5)
         ? `, sculpted earthwork (${ew.cutCY} CY cut rain-garden basins, ${ew.fillCY} CY fill berms)`
         : '';
       const kitNote = ks.placedCount > 0
         ? `, ${ks.placedCount} modeled 3D site furnishings/structures (render every modeled pergola, cedar seat-wall bench topper, study table, timber bench, LED bollard, bike rack & interpretive totem faithfully in place!)`
         : '';
-      const bedsText = studioAssets.bedsGroup.visible ? 'proposed foundation planting beds visible' : 'clean mowed fescue lawn (no added flower beds)';
-      return `${tStr}, ${dp.label}, sky=${studioScene.skyPreset}, weather=${living.weatherMode}, walkways=${activeWalkMaterialLabel}, ground=${bedsText}${gradeNote}${kitNote}, ${stats.treeCount} mature trees, ${living.peopleDensity} campus people (${living.peopleStyle}).`;
+      const ppNote = (pp.pathCount > 0 || pp.plantCount > 0)
+        ? `, ${pp.pathCount} proposed 3D walkways and ${pp.plantAreaFt2} ft² native Piedmont rain-garden/pollinator planting beds faithfully preserved`
+        : '';
+      const bedsText = (studioAssets.bedsGroup.visible || pp.plantCount > 0) ? 'native Piedmont rain-garden & pollinator planting beds visible' : 'clean mowed fescue lawn (no added flower beds)';
+      return `${tStr}, ${dp.label}, sky=${studioScene.skyPreset}, weather=${living.weatherMode}, walkways=${activeWalkMaterialLabel}, ground=${bedsText}${gradeNote}${kitNote}${ppNote}, ${stats.treeCount} mature trees, ${living.peopleDensity} campus people (${living.peopleStyle}).`;
     },
     hideAnalyticalOverlays: () => {
       const prev = {
@@ -118,13 +126,15 @@ async function initStudio() {
         water: living.waterFlowGroup.visible,
         circ: living.circulationGroup.visible,
         gradingOverlay: grading.overlayGroup.visible,
-        kitHelper: kit.helperGroup.visible
+        kitHelper: kit.helperGroup.visible,
+        ppHelper: pathsPlanting.helperGroup.visible
       };
       drafting.contoursGroup.visible = false;
       living.waterFlowGroup.visible = false;
       living.circulationGroup.visible = false;
       grading.overlayGroup.visible = false;
       kit.helperGroup.visible = false;
+      pathsPlanting.helperGroup.visible = false;
       return prev;
     },
     restoreAnalyticalOverlays: (prev) => {
@@ -134,16 +144,18 @@ async function initStudio() {
       living.circulationGroup.visible = prev.circ;
       grading.overlayGroup.visible = prev.gradingOverlay;
       kit.helperGroup.visible = prev.kitHelper;
+      pathsPlanting.helperGroup.visible = prev.ppHelper;
     }
   });
 
   inspector.drafting = drafting;
   inspector.grading = grading;
   inspector.kit = kit;
-  inspector.isInteractionBlocked = () => drafting.isActive() || grading.isActive() || kit.isActive();
-  kit.isExternalToolActive = () => drafting.isActive() || grading.isActive() || inspector.plantMode;
+  inspector.pathsPlanting = pathsPlanting;
+  inspector.isInteractionBlocked = () => drafting.isActive() || grading.isActive() || kit.isActive() || pathsPlanting.isActive();
+  kit.isExternalToolActive = () => drafting.isActive() || grading.isActive() || pathsPlanting.isActive() || inspector.plantMode;
 
-  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, campusTiles, xr, drafting, grading, kit, sheets, splat };
+  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, campusTiles, xr, drafting, grading, kit, pathsPlanting, missions, sheets, splat };
   studioScene.start();
 
   const setProgress = (pct, msg) => {
@@ -164,6 +176,7 @@ async function initStudio() {
     living.init();
     grading.init();
     kit.init();
+    pathsPlanting.init();
     campusTiles.init().catch((err) => console.warn('[StudioCampusTiles] init warning:', err.message));
     xr.init($('btnEnterVR'), $('btnExportUSDZ')).catch(() => {});
     inspector.renderDashboardMetrics();
@@ -636,6 +649,124 @@ async function initStudio() {
   $('btnKitDelete')?.addEventListener('click', () => kit.deleteSelected());
   syncKitUI();
 
+  // ── Wave 3 Design Tab: 3D Spline Walkways & Zone 7b Native Botanical Paintbrush ──
+  const syncPathsPlantUI = () => {
+    const pp = pathsPlanting.getSummary();
+    const mode = pathsPlanting.activeMode;
+    stage.classList.toggle('planting-cursor', Boolean(mode) || kit.isActive() || grading.isActive() || drafting.isActive() || inspector.plantMode);
+
+    if ($('pathsPlantBadge')) {
+      const bfTxt = pp.pollinatorCount > 0 ? ` · ${pp.pollinatorCount} Pollinators` : '';
+      $('pathsPlantBadge').textContent = `${pp.pathCount} Walk${pp.pathCount === 1 ? '' : 's'} · ${pp.plantCount} Plants${bfTxt}`;
+    }
+    $('btnDrawSplinePath')?.classList.toggle('active', mode === 'path');
+    if ($('btnDrawSplinePath')) $('btnDrawSplinePath').textContent = mode === 'path' ? 'Drawing Path...' : 'Draw 3D Path';
+    $('btnPaintGuild')?.classList.toggle('active', mode === 'plant_brush');
+    if ($('btnPaintGuild')) $('btnPaintGuild').textContent = mode === 'plant_brush' ? 'Painting Bed...' : 'Paint Native Bed';
+    if ($('btnUndoPath')) $('btnUndoPath').disabled = pp.pathCount === 0;
+    if ($('btnClearGuilds')) $('btnClearGuilds').disabled = pp.plantCount === 0;
+
+    const banner = $('pathPlantBanner');
+    if (banner) {
+      banner.classList.toggle('hidden', !mode);
+      $('btnBannerFinishPath')?.classList.toggle('hidden', !(mode === 'path' && pathsPlanting._draftPathPts.length >= 2));
+      if ($('pathPlantBannerText')) {
+        if (mode === 'path') {
+          $('pathPlantBannerText').textContent = `Draw ${PATH_MATERIALS[pathsPlanting.pathMaterialKey]?.label} (${pathsPlanting._draftPathPts.length} pts) · Double-click or Finish`;
+        } else if (mode === 'plant_brush') {
+          $('pathPlantBannerText').textContent = `Paint ${PLANT_GUILDS[pathsPlanting.activeGuildKey]?.label} · Left-drag on any lawn`;
+        }
+      }
+    }
+  };
+
+  pathsPlanting.onModeChanged = () => {
+    if (pathsPlanting.isActive()) {
+      if (grading.isActive()) grading.setTool(null);
+      if (kit.isActive()) kit.cancelModes();
+      if (drafting.isActive()) drafting.cancelDraft();
+      if (inspector.plantMode) { inspector.plantMode = false; syncPlantModeUI(); }
+    }
+    syncPathsPlantUI();
+  };
+  pathsPlanting.onChanged = () => {
+    syncPathsPlantUI();
+    inspector.renderDashboardMetrics();
+  };
+
+  document.querySelectorAll('[data-path-mat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-path-mat]').forEach((b) => b.classList.toggle('active', b === btn));
+      pathsPlanting.setPathMaterial(btn.dataset.pathMat);
+    });
+  });
+  document.querySelectorAll('[data-guild-key]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-guild-key]').forEach((b) => b.classList.toggle('active', b === btn));
+      pathsPlanting.setGuild(btn.dataset.guildKey);
+    });
+  });
+  $('btnDrawSplinePath')?.addEventListener('click', () => pathsPlanting.setMode('path'));
+  $('btnBannerFinishPath')?.addEventListener('click', () => pathsPlanting.finishCurrentPath());
+  $('btnCancelPathPlant')?.addEventListener('click', () => pathsPlanting.cancelMode());
+  $('btnUndoPath')?.addEventListener('click', () => pathsPlanting.undoLastPath());
+  $('btnDemoDL2Path')?.addEventListener('click', () => pathsPlanting.applyDemoDesireLinePath());
+  $('btnPaintGuild')?.addEventListener('click', () => pathsPlanting.setMode('plant_brush'));
+  $('btnDemoGuilds')?.addEventListener('click', () => pathsPlanting.applyDemoNativePlantingGuilds());
+  $('btnClearGuilds')?.addEventListener('click', () => {
+    pathsPlanting.clearPlantings();
+    showToast('Cleared painted native beds');
+  });
+  syncPathsPlantUI();
+
+  // ── Wave 4 Design Tab: Gamified Studio Missions & Option A/B Scenario Compare ──
+  const syncMissionsUI = () => {
+    const res = missions.evaluateMissions();
+    if ($('missionScoreBadge')) {
+      $('missionScoreBadge').textContent = `${res.completedCount} / ${res.totalCount} · ${res.rankLabel}`;
+      $('missionScoreBadge').classList.toggle('green', res.completedCount === res.totalCount);
+    }
+    const listEl = $('missionsList');
+    if (listEl) {
+      listEl.innerHTML = res.list.map((m) => `
+        <div class="mission-row ${m.done ? 'done' : ''}">
+          <div>
+            <strong>${m.title}</strong>
+            <small>${m.detail}</small>
+          </div>
+          <span class="mission-check" aria-label="${m.done ? 'Complete' : 'Pending'}">${m.done ? '✓' : '·'}</span>
+        </div>
+      `).join('');
+    }
+    document.querySelectorAll('[data-scenario-load]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.scenarioLoad === missions.activeScenario);
+    });
+    const strip = $('scenarioCompareStrip');
+    if (strip) {
+      const a = missions.scenarios.optionA?.summary;
+      const b = missions.scenarios.optionB?.summary;
+      if (!a && !b) {
+        strip.textContent = 'Save Option A & B to compare SITES score, canopy & budget side-by-side.';
+      } else {
+        const fmt = (lbl, s) => s ? `<strong>${lbl}:</strong> ${s.sitesEst} SITES · ${s.canopyPct}% canopy · ${s.runoffPct}% runoff · +$${Math.round(s.addedCost / 1000)}K` : `<strong>${lbl}:</strong> <em>empty</em>`;
+        strip.innerHTML = `${fmt('Option A', a)}<br/>${fmt('Option B', b)}`;
+      }
+    }
+  };
+  missions.onChanged = syncMissionsUI;
+  inspector.onMetricsUpdated = syncMissionsUI;
+
+  document.querySelectorAll('[data-scenario-load]').forEach((btn) => {
+    btn.addEventListener('click', () => missions.loadScenario(btn.dataset.scenarioLoad));
+  });
+  $('btnSaveOptA')?.addEventListener('click', () => missions.saveScenario('optionA'));
+  $('btnSaveOptB')?.addEventListener('click', () => missions.saveScenario('optionB'));
+  $('btnPlatinumDemo')?.addEventListener('click', async () => {
+    await missions.applyPlatinumStudioDemo();
+    syncPlantModeUI();
+  });
+  syncMissionsUI();
+
   $('grassHeightSlider')?.addEventListener('input', (e) => {
     const val = parseFloat(e.target.value);
     grass.setBladeHeightInches(val);
@@ -969,6 +1100,9 @@ async function initStudio() {
       }
       if (kit.isActive() || kit.selectedItem) {
         kit.cancelModes();
+      }
+      if (pathsPlanting.isActive()) {
+        pathsPlanting.cancelMode();
       }
       avaBridge.closeCompareModal();
       sheets.closeSheetPreviewModal();
