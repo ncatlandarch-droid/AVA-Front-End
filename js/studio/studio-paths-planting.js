@@ -459,11 +459,11 @@ export class StudioPathsPlanting {
 
       if (i < segs) {
         const a = i * 4, b = a + 4;
-        // Top surface
-        indices.push(a + 0, a + 1, b + 0,  a + 1, b + 1, b + 0);
-        // Left & right curb edges
-        indices.push(a + 2, a + 0, b + 2,  a + 0, b + 0, b + 2);
-        indices.push(a + 1, a + 3, b + 1,  a + 3, b + 3, b + 1);
+        // Counter-clockwise (+Y upward normal!) top surface so sunlight illuminates the paving cleanly
+        indices.push(a + 0, b + 0, a + 1,  a + 1, b + 0, b + 1);
+        // Outward-facing left & right architectural curb edges
+        indices.push(a + 0, a + 2, b + 0,  a + 2, b + 2, b + 0);
+        indices.push(a + 1, b + 1, a + 3,  a + 3, b + 1, b + 3);
       }
     }
 
@@ -489,7 +489,8 @@ export class StudioPathsPlanting {
       normalScale: new THREE.Vector2(0.7, 0.7),
       roughness: isBoardwalk ? 0.76 : 0.86,
       metalness: 0.0,
-      envMapIntensity: 0.42
+      envMapIntensity: 0.45,
+      side: THREE.DoubleSide
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true;
@@ -710,11 +711,13 @@ export class StudioPathsPlanting {
     this._paintAt(0.91, -22.7, 'rain_garden', 2.2);
     this._paintAt(7.91, -22.6, 'rain_garden', 2.2);
     this._paintAt(12.81, -22.4, 'rain_garden', 2.2);
-    // 2. Piedmont Pollinator Meadow & Pink Muhly drifts framing courtyard entries (spawns native butterflies!)
-    this._paintAt(11.4, 2.0, 'pollinator', 2.6);
-    this._paintAt(-14.2, -16.8, 'pollinator', 2.2);
-    this._paintAt(6.2, -16.5, 'muhly_grass', 2.2);
-    this._paintAt(-17.8, -11.5, 'evergreen_shrub', 2.0);
+    // 2. Piedmont Pollinator Meadow & Pink Muhly drifts framing courtyard entries (spawns native butterflies & exceeds 250 ft²!)
+    this._paintAt(11.4, 2.0, 'pollinator', 2.8);
+    this._paintAt(-14.2, -16.8, 'pollinator', 2.6);
+    this._paintAt(-5.8, 2.6, 'pollinator', 2.4);
+    this._paintAt(6.2, -16.5, 'muhly_grass', 2.5);
+    this._paintAt(14.0, -15.5, 'muhly_grass', 2.3);
+    this._paintAt(-17.8, -11.5, 'evergreen_shrub', 2.4);
     this._rebuildPlantingInstancedMeshes();
     this.onChanged?.();
     const s = this.getSummary();

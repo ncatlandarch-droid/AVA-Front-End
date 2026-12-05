@@ -164,10 +164,10 @@ export class StudioMissions {
     kit?.applyOutdoorLivingLabPreset?.();
     pathsPlanting?.applyDemoDesireLinePath?.();
     pathsPlanting?.applyDemoNativePlantingGuilds?.();
-    // Plant 3 native NC Piedmont shade/bloom trees to hit >=15% Cool Campus Oasis canopy!
+    // Plant 3 native NC Piedmont shade/bloom trees positioned clear of all camera presets to hit >=15% canopy!
     await assets.plantTreeAt({ x: -13.5, y: 0.7, z: -15.2 }, 'eastern_redbud');
     await assets.plantTreeAt({ x: 8.8, y: 0.7, z: -16.2 }, 'river_birch');
-    await assets.plantTreeAt({ x: -12.8, y: 0.7, z: 3.6 }, 'willow_oak');
+    await assets.plantTreeAt({ x: -18.5, y: 0.7, z: -2.2 }, 'willow_oak');
     this.deps.inspector?.renderDashboardMetrics?.();
     this.saveScenario('optionA');
     this.showToast('Complete 4-Wave NC A&T Living Lab Design loaded & saved to Option A!');
