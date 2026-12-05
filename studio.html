@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/three-studio.css?v=13" />
+  <link rel="stylesheet" href="css/three-studio.css?v=18" />
 
   <script type="importmap">
     {
@@ -141,6 +141,14 @@
           <span class="chip-label">Sun (Greensboro)</span>
           <strong id="hudSunTime">11:30 AM · Summer</strong>
         </div>
+      </div>
+
+      <!-- Top-Left Hydrologic Flow Legend (visible when Stormwater Flow is active) -->
+      <div id="hydroLegend" class="hydro-legend hidden" role="status" aria-label="Stormwater flow legend">
+        <span class="hydro-item"><i class="hydro-dot ds"></i>Downspout Runoff (DS2–DS4)</span>
+        <span class="hydro-item"><i class="hydro-dot sheet"></i>Overland Sheet Flow</span>
+        <span class="hydro-item"><i class="hydro-dot drain"></i>Drain Inlet Vortex (D1–D7)</span>
+        <span class="hydro-item"><i class="hydro-dot basin"></i>Infiltration Basin</span>
       </div>
 
       <!-- Plant Mode Banner (shown only while planting) -->
@@ -294,6 +302,46 @@
               <button type="button" class="seg-btn" data-pstyle="bronze">Bronze</button>
             </div>
             <button type="button" id="btnExportUSDZ" class="secondary-btn" style="width:100%;margin-top:2px;">Export Apple AR (.USDZ for iPhone / Vision Pro)</button>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>3D Lawn &amp; Material Studio</h3>
+              <span class="mini-badge green">2K PBR</span>
+            </div>
+            <label class="toggle-row">
+              <span>
+                <strong>3D Lumion Fescue Grass</strong>
+                <small>75,000+ swaying GPU blades with sun shadows</small>
+              </span>
+              <input type="checkbox" id="chkGrass3D" checked />
+            </label>
+            <label class="slider-row" for="grassHeightSlider">
+              <span>Mow Height</span>
+              <output id="grassHeightOut">3.5 in</output>
+            </label>
+            <input type="range" id="grassHeightSlider" min="1.5" max="6.5" step="0.5" value="3.5" />
+            <label class="slider-row" for="grassWildSlider">
+              <span>Wildness / Clumping</span>
+              <output id="grassWildOut">45%</output>
+            </label>
+            <input type="range" id="grassWildSlider" min="0" max="100" step="5" value="45" />
+            <div class="sub-label" style="margin-top:6px;">Walkway Surface (Anti-Tiling 2K PBR)</div>
+            <div class="preset-grid-4" role="group" aria-label="Walkway surface material presets">
+              <button type="button" class="seg-btn active" data-walk-mat="concrete">Concrete</button>
+              <button type="button" class="seg-btn" data-walk-mat="aggregate">Aggregate</button>
+              <button type="button" class="seg-btn" data-walk-mat="paver_brick">Brick</button>
+              <button type="button" class="seg-btn" data-walk-mat="bluestone">Bluestone</button>
+            </div>
+            <div class="custom-tex-row">
+              <select id="customTexTarget" class="studio-select" aria-label="Custom texture target surface">
+                <option value="walks">Walkways</option>
+                <option value="walls">Seat Walls</option>
+                <option value="lawn">Lawn Base</option>
+              </select>
+              <label for="customTexInput" class="secondary-btn custom-tex-btn">Load Texture</label>
+              <input type="file" id="customTexInput" accept="image/*" class="sr-only" />
+            </div>
           </div>
 
           <div class="panel-group">
@@ -678,6 +726,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=17"></script>
+  <script type="module" src="js/studio/studio-main.js?v=18"></script>
 </body>
 </html>

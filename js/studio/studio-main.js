@@ -2,11 +2,12 @@
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
 import { StudioScene } from './studio-scene.js?v=14';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=17';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=18';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
 import { StudioInspector } from './studio-inspector.js?v=14';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=14';
-import { StudioLiving } from './studio-living.js?v=17';
+import { StudioLiving } from './studio-living.js?v=18';
+import { StudioGrass } from './studio-grass.js?v=18';
 import { StudioXR } from './studio-xr.js?v=14';
 import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=14';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=14';
@@ -75,6 +76,7 @@ async function initStudio() {
   const inspector = new StudioInspector(studioScene, studioAssets, uiRefs);
   const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast);
   const living = new StudioLiving(studioScene, studioAssets);
+  const grass = new StudioGrass(studioScene, studioAssets);
   const xr = new StudioXR(studioScene, studioAssets, showToast);
   const drafting = new StudioDrafting(studioScene, studioAssets, showToast);
   const sheets = new StudioSheets(studioAssets, drafting, TREE_SPECIES_META, showToast);
@@ -83,7 +85,7 @@ async function initStudio() {
   inspector.drafting = drafting;
   inspector.isInteractionBlocked = () => drafting.isActive();
 
-  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, xr, drafting, sheets, splat };
+  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, xr, drafting, sheets, splat };
   studioScene.start();
 
   const setProgress = (pct, msg) => {
@@ -98,6 +100,9 @@ async function initStudio() {
   try {
     await studioAssets.loadAll(setProgress);
     await drafting.loadCadVectors();
+    grass.init();
+    studioAssets.onTurfPhenologyChange = (turfCol) => grass.setSeasonTint(turfCol);
+    studioAssets.setDayOfYear(studioAssets.dayOfYear);
     living.init();
     xr.init($('btnEnterVR'), $('btnExportUSDZ')).catch(() => {});
     inspector.renderDashboardMetrics();
@@ -333,6 +338,7 @@ async function initStudio() {
   $('chkOrthoApron')?.addEventListener('change', (e) => studioAssets.setOrthoApronVisible(e.target.checked));
   $('chkPlanOverlay')?.addEventListener('change', (e) => {
     studioAssets.setPlanLandcoverOverlay(e.target.checked);
+    grass.group.visible = !e.target.checked && grass.enabled;
     showToast(e.target.checked ? 'CAD Landcover Color Overlay ON' : 'Architectural Materials restored');
   });
   $('chkAO')?.addEventListener('change', (e) => studioScene.setAmbientOcclusionEnabled(e.target.checked));
@@ -344,6 +350,7 @@ async function initStudio() {
       document.querySelectorAll('[data-weather]').forEach((b) => b.classList.toggle('active', b === btn));
       const mode = btn.dataset.weather;
       living.setWeather(mode);
+      grass.setWeatherWind(mode);
       const labels = {
         clear: 'Clear Carolina sky & dry paving',
         mist: 'Overcast Piedmont mist',
@@ -355,8 +362,48 @@ async function initStudio() {
   });
 
   $('chkWaterFlow')?.addEventListener('change', (e) => {
-    living.setWaterFlowVisible(e.target.checked);
-    showToast(e.target.checked ? 'Showing steepest-descent runoff from Monroe downspouts to storm drains' : 'Stormwater flow overlay hidden');
+    const on = e.target.checked;
+    living.setWaterFlowVisible(on);
+    $('hydroLegend')?.classList.toggle('hidden', !on);
+    showToast(on ? 'Live Stormwater Flow: Monroe downspouts (DS2–DS4) to storm drains (D1–D7)' : 'Stormwater flow overlay hidden');
+  });
+
+  // ── 3D Lumion Fescue Grass & 2K Anti-Tiling Material Studio ──
+  $('chkGrass3D')?.addEventListener('change', (e) => {
+    grass.setEnabled(e.target.checked);
+    showToast(e.target.checked ? '3D Lumion Fescue Grass ON (75K GPU blades)' : '3D Grass hidden (flat turf base)');
+  });
+
+  $('grassHeightSlider')?.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    grass.setBladeHeightInches(val);
+    if ($('grassHeightOut')) $('grassHeightOut').textContent = `${val.toFixed(1)} in`;
+  });
+
+  $('grassWildSlider')?.addEventListener('input', (e) => {
+    const pct = parseInt(e.target.value, 10);
+    grass.setWildness(pct / 100);
+    if ($('grassWildOut')) $('grassWildOut').textContent = `${pct}%`;
+  });
+
+  document.querySelectorAll('[data-walk-mat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-walk-mat]').forEach((b) => b.classList.toggle('active', b === btn));
+      const label = studioAssets.setWalkwayMaterial(btn.dataset.walkMat);
+      if (label) showToast(`Walkway PBR Material: ${label}`);
+    });
+  });
+
+  $('customTexInput')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const target = $('customTexTarget')?.value || 'walks';
+    const objUrl = URL.createObjectURL(file);
+    if (studioAssets.applyCustomTexture(target, objUrl)) {
+      const names = { walks: 'Walkways', walls: 'Seat Walls', lawn: 'Lawn Base' };
+      showToast(`Applied custom texture "${file.name}" to ${names[target] || target}`);
+    }
+    e.target.value = '';
   });
 
   $('peopleSlider')?.addEventListener('input', (e) => {

@@ -82,8 +82,8 @@ export class StudioAssets {
   async loadAll(onProgress = () => {}) {
     onProgress(8, 'Loading v13 site manifest & Pass 1 terrain metadata...');
     const [metaRes, manRes] = await Promise.all([
-      fetch('data/models/studio/ic-studio-meta.json?v=17'),
-      fetch('data/models/ic-v13-manifest.json?v=17')
+      fetch('data/models/studio/ic-studio-meta.json?v=18'),
+      fetch('data/models/ic-v13-manifest.json?v=18')
     ]);
     this.meta = await metaRes.json();
     this.manifest = await manRes.json();
@@ -125,7 +125,7 @@ export class StudioAssets {
   }
 
   _loadRepeatingTex(url, isColor, repeatX = 1, repeatY = 1) {
-    const tex = this.texLoader.load(`${url}?v=14`);
+    const tex = this.texLoader.load(`${url}?v=18`);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
@@ -134,14 +134,28 @@ export class StudioAssets {
     return tex;
   }
 
-  _applyMacroGroundBreakup(mat, strength = 0.14) {
-    // Eliminates tiled-wallpaper artifacts on lawns & sidewalks via multi-frequency world-space mottling!
+  _applyMacroGroundBreakup(mat, strength = 0.14, dualScaleBlend = 0.34) {
+    // Lumion-style dual-scale anti-tiling shader + macro world-space weathering mottling!
+    // Samples the albedo map at a secondary rotated/scaled frequency to kill grid repetition cleanly.
     mat.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vAvaWorldPos;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvAvaWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vAvaWorldPos;')
+        .replace(
+          '#include <map_fragment>',
+          `#ifdef USE_MAP
+            vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+            // Secondary rotated & scaled lookup eliminates repeating concrete/stone/turf grid tiles!
+            mat2 avaRot = mat2(0.7986, -0.6018, 0.6018, 0.7986);
+            vec2 avaUv2 = avaRot * (vMapUv * 0.43) + vec2(0.37, 0.71);
+            vec4 sampledAlt = texture2D( map, avaUv2 );
+            float avaBlendW = ${dualScaleBlend.toFixed(3)} * (0.65 + 0.35 * sin(vAvaWorldPos.x * 0.33 + vAvaWorldPos.z * 0.29));
+            sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, sampledAlt.rgb, avaBlendW);
+            diffuseColor *= sampledDiffuseColor;
+          #endif`
+        )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
@@ -151,7 +165,7 @@ export class StudioAssets {
           diffuseColor.rgb *= vec3(avaTone, 1.0 + (avaTone - 1.0) * 0.85, 1.0 + (avaTone - 1.0) * 1.15);`
         );
     };
-    mat.customProgramCacheKey = () => `ava-macro-ground-${strength}`;
+    mat.customProgramCacheKey = () => `ava-antitile-ground-${strength}-${dualScaleBlend}`;
   }
 
   _applyLeafTranslucencyShader(mat, enableCrownAO = true) {
@@ -198,43 +212,55 @@ export class StudioAssets {
     this._turfMat = new THREE.MeshStandardMaterial({
       map: turfMap,
       normalMap: turfNorm,
-      normalScale: new THREE.Vector2(1.05, 1.05),
+      normalScale: new THREE.Vector2(1.15, 1.15),
       roughnessMap: turfRough,
-      roughness: turfRough ? 1.0 : 0.92,
+      roughness: turfRough ? 1.0 : 0.94,
       metalness: 0.0,
-      envMapIntensity: 0.35,
+      envMapIntensity: 0.30,
       side: THREE.DoubleSide
     });
-    this._applyMacroGroundBreakup(this._turfMat, 0.15);
+    this._applyMacroGroundBreakup(this._turfMat, 0.18, 0.40);
 
+    // 2K Broom-Finish Campus Concrete (default) + Lumion-style Anti-Tiling Shader
     const concMap = this._loadRepeatingTex(t.concreteAlbedo, true);
     const concNorm = this._loadRepeatingTex(t.concreteNormal, false);
     const concRough = t.concreteRough ? this._loadRepeatingTex(t.concreteRough, false) : null;
     this._concreteMat = new THREE.MeshStandardMaterial({
       map: concMap,
       normalMap: concNorm,
-      normalScale: new THREE.Vector2(0.75, 0.75),
+      normalScale: new THREE.Vector2(0.72, 0.72),
       roughnessMap: concRough,
-      roughness: concRough ? 0.95 : 0.80,
+      roughness: concRough ? 0.94 : 0.82,
       metalness: 0.0,
       envMapIntensity: 0.42,
       side: THREE.DoubleSide
     });
-    this._applyMacroGroundBreakup(this._concreteMat, 0.08);
+    this._applyMacroGroundBreakup(this._concreteMat, 0.10, 0.36);
 
+    // 2K Cast Architectural Concrete / Limestone for tiered seat walls
     const limeMap = this._loadRepeatingTex(t.limestoneAlbedo, true);
     const limeNorm = t.limestoneNormal ? this._loadRepeatingTex(t.limestoneNormal, false) : concNorm;
     const limeRough = t.limestoneRough ? this._loadRepeatingTex(t.limestoneRough, false) : null;
     this._limestoneMat = new THREE.MeshStandardMaterial({
       map: limeMap,
       normalMap: limeNorm,
-      normalScale: new THREE.Vector2(0.55, 0.55),
+      normalScale: new THREE.Vector2(0.62, 0.62),
       roughnessMap: limeRough,
-      roughness: limeRough ? 0.92 : 0.70,
+      roughness: limeRough ? 0.90 : 0.72,
       metalness: 0.02,
-      envMapIntensity: 0.48,
+      envMapIntensity: 0.46,
       side: THREE.DoubleSide
     });
+    this._applyMacroGroundBreakup(this._limestoneMat, 0.09, 0.32);
+
+    // Pre-cache swappable 1K/2K hardscape library texture descriptors
+    this._hardscapePresets = {
+      concrete:    { label: 'Broom Concrete',    albedo: t.concreteAlbedo,   normal: t.concreteNormal,   rough: t.concreteRough,   dualBlend: 0.36 },
+      aggregate:   { label: 'Exposed Aggregate', albedo: t.aggregateAlbedo,  normal: t.aggregateNormal,  rough: t.aggregateRough,  dualBlend: 0.30 },
+      paver_brick: { label: 'Herringbone Brick', albedo: t.paverBrickAlbedo, normal: t.paverBrickNormal, rough: t.paverBrickRough, dualBlend: 0.08 },
+      bluestone:   { label: 'Bluestone Pavers',  albedo: t.bluestoneAlbedo,  normal: t.bluestoneNormal,  rough: t.bluestoneRough,  dualBlend: 0.14 }
+    };
+    this._hardscapeTexCache = {};
 
     // Crisp institutional red brick & reflective architectural bronze-tinted glazing for Monroe & McNair Hall!
     if (t.brickAlbedo) {
@@ -673,10 +699,12 @@ export class StudioAssets {
     if (this.archPbrActive && !this.planOverlayActive) {
       for (const mesh of this.lawnMeshes) {
         if (mesh.material && mesh.material.color) {
-          mesh.material.color.copy(envPh.turfColor);
+          // Slightly richer dark-soil base under 3D grass blades so aerial & close-up depth look natural
+          mesh.material.color.copy(envPh.turfColor).multiplyScalar(0.84);
         }
       }
     }
+    this.onTurfPhenologyChange?.(envPh.turfColor);
     if (this._bedLayers.perennial) {
       this._bedLayers.perennial.mesh.visible = envPh.perennialVisible && this.bedsGroup.visible;
     }
@@ -837,6 +865,46 @@ export class StudioAssets {
         mesh.material = this._savedContextMats.get(mesh);
       }
     }
+  }
+
+  setWalkwayMaterial(presetKey) {
+    const spec = this._hardscapePresets?.[presetKey];
+    if (!spec || !this._concreteMat || !spec.albedo) return false;
+    if (!this._hardscapeTexCache[presetKey]) {
+      this._hardscapeTexCache[presetKey] = {
+        map: this._loadRepeatingTex(spec.albedo, true),
+        normalMap: spec.normal ? this._loadRepeatingTex(spec.normal, false) : null,
+        roughnessMap: spec.rough ? this._loadRepeatingTex(spec.rough, false) : null
+      };
+    }
+    const bundle = this._hardscapeTexCache[presetKey];
+    this._concreteMat.map = bundle.map;
+    this._concreteMat.normalMap = bundle.normalMap;
+    this._concreteMat.roughnessMap = bundle.roughnessMap;
+    this._concreteMat.color.setHex(0xffffff);
+    this._concreteMat.needsUpdate = true;
+    return spec.label;
+  }
+
+  applyCustomTexture(surfaceKey, objectUrl) {
+    const matMap = {
+      walks: this._concreteMat,
+      walls: this._limestoneMat,
+      lawn:  this._turfMat
+    };
+    const mat = matMap[surfaceKey];
+    if (!mat || !objectUrl) return false;
+    const tex = this.texLoader.load(objectUrl, () => {
+      mat.needsUpdate = true;
+    });
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    mat.map = tex;
+    mat.color.setHex(0xffffff);
+    mat.needsUpdate = true;
+    return true;
   }
 
   setContextVisible(visible) { this.contextGroup.visible = !!visible; }

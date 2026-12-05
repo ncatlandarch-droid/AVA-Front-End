@@ -223,6 +223,10 @@ export class StudioLiving {
     this._rippleRingPool = [];
     this._flowPulses = [];
     this._drainRings = [];
+    this._waterUniforms = {
+      uTime: { value: 0 },
+      uIntensity: { value: 1.0 }
+    };
     this._wetSavedMats = new WeakMap();
 
     this.waterFlowGroup.visible = false;
@@ -631,59 +635,243 @@ export class StudioLiving {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 3. TRUE TOPOGRAPHIC STORMWATER RUNOFF VISUALIZER (DOWNSPOUTS -> DRAINS)
+  // 3. STUDIO-GRADE HYDROLOGIC STORMWATER FLOW ENGINE (GLSL RIBBONS + VORTICES)
   // ═══════════════════════════════════════════════════════════════════════════
+  _buildTerrainRibbonGeometry(curve, halfWidth, segments = 48) {
+    const pts = curve.getSpacedPoints(segments);
+    const positions = new Float32Array((segments + 1) * 2 * 3);
+    const uvs = new Float32Array((segments + 1) * 2 * 2);
+    const indices = [];
+    const up = new THREE.Vector3(0, 1, 0);
+    const tan = new THREE.Vector3();
+    const side = new THREE.Vector3();
+    let accumLen = 0;
+
+    for (let i = 0; i <= segments; i++) {
+      const p = pts[i];
+      if (i > 0) accumLen += p.distanceTo(pts[i - 1]);
+      if (i < segments) tan.subVectors(pts[i + 1], p);
+      else tan.subVectors(p, pts[i - 1]);
+      tan.y = 0;
+      if (tan.lengthSq() < 1e-6) tan.set(1, 0, 0);
+      tan.normalize();
+      side.crossVectors(tan, up).normalize().multiplyScalar(halfWidth);
+
+      const v0 = i * 2;
+      const v1 = v0 + 1;
+      positions[v0 * 3]     = p.x - side.x;
+      positions[v0 * 3 + 1] = p.y;
+      positions[v0 * 3 + 2] = p.z - side.z;
+      positions[v1 * 3]     = p.x + side.x;
+      positions[v1 * 3 + 1] = p.y;
+      positions[v1 * 3 + 2] = p.z + side.z;
+
+      // U = cross-ribbon [0..1], V = real-world meters along flow path for consistent chevron spacing!
+      uvs[v0 * 2]     = 0.0;
+      uvs[v0 * 2 + 1] = accumLen;
+      uvs[v1 * 2]     = 1.0;
+      uvs[v1 * 2 + 1] = accumLen;
+
+      if (i < segments) {
+        const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    return { geo, totalLen: Math.max(1, accumLen) };
+  }
+
   _buildStormwaterFlow() {
     const wf = this.assets.meta?.waterFlow;
     if (!wf) return;
 
-    const dropletGeo = new THREE.ConeGeometry(0.14, 0.42, 8);
-    dropletGeo.rotateX(Math.PI * 0.5);
+    const u = this._waterUniforms;
+
+    // 1. Custom GLSL Flowing Water Ribbons with crisp downslope directional chevrons & caustic shimmer
+    const makeRibbonMat = (isDS, totalLen) => new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.NormalBlending,
+      uniforms: {
+        uTime: u.uTime,
+        uIntensity: u.uIntensity,
+        uLen: { value: totalLen },
+        uColorCore: { value: new THREE.Color(isDS ? 0x0284c7 : 0x0ea5e9) },
+        uColorFoam: { value: new THREE.Color(isDS ? 0xe0f2fe : 0xbae6fd) },
+        uSpeed: { value: isDS ? 2.15 : 1.45 },
+        uAlpha: { value: isDS ? 0.90 : 0.72 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uIntensity;
+        uniform float uLen;
+        uniform vec3 uColorCore;
+        uniform vec3 uColorFoam;
+        uniform float uSpeed;
+        uniform float uAlpha;
+        varying vec2 vUv;
+        void main() {
+          float edgeDist = abs(vUv.x - 0.5) * 2.0; // 0 at center, 1 at edges
+          float edgeMask = 1.0 - smoothstep(0.55, 1.0, edgeDist);
+          // Taper start and end of flow ribbon smoothly
+          float endFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(0.0, 0.45, uLen - vUv.y);
+
+          // Crisp downslope directional flow chevrons (pointing toward increasing vUv.y!)
+          float flowCoord = vUv.y * 1.15 - uTime * uSpeed * uIntensity;
+          float chevWave = fract(flowCoord + edgeDist * 0.42);
+          float chevron = smoothstep(0.76, 0.88, chevWave) * (1.0 - smoothstep(0.92, 0.99, chevWave));
+
+          // Secondary shimmering caustic wave
+          float caustic = 0.5 + 0.5 * sin(vUv.y * 4.5 - uTime * (uSpeed * 2.4) * uIntensity + sin(vUv.x * 9.0));
+          float coreGlow = (1.0 - edgeDist * 0.55) * (0.72 + caustic * 0.28);
+
+          vec3 col = mix(uColorCore, uColorFoam, clamp(chevron * 0.92 + caustic * 0.24, 0.0, 1.0));
+          float alpha = edgeMask * endFade * uAlpha * clamp(0.42 + coreGlow * 0.45 + chevron * 0.55, 0.0, 1.0);
+          if (alpha < 0.02) discard;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+
+    // Glowing droplet tracer pearls gliding cleanly down each flow centerline
+    const pearlGeo = new THREE.SphereGeometry(0.095, 10, 8);
+    pearlGeo.scale(0.85, 0.55, 2.2); // Hydrodynamic teardrop streak oriented along velocity!
 
     for (const s of (wf.streamlines || [])) {
       if (!s.points || s.points.length < 3) continue;
-      const pts = s.points.map((p) => new THREE.Vector3(p[0], p[1] + 0.04, p[2]));
-      const curve = new THREE.CatmullRomCurve3(pts, false);
       const isDS = s.kind === 'downspout';
+      // Lift cleanly above 3D grass tips so runoff path stays crystal clear across lawns & walks
+      const pts = s.points.map((p) => new THREE.Vector3(p[0], p[1] + (isDS ? 0.14 : 0.12), p[2]));
+      const curve = new THREE.CatmullRomCurve3(pts, false);
+      const { geo, totalLen } = this._buildTerrainRibbonGeometry(curve, isDS ? 0.26 : 0.16, Math.max(24, pts.length * 3));
+      const ribbon = new THREE.Mesh(geo, makeRibbonMat(isDS, totalLen));
+      ribbon.renderOrder = 3;
+      this.waterFlowGroup.add(ribbon);
 
-      const tubeGeo = new THREE.TubeGeometry(curve, Math.max(18, pts.length * 3), isDS ? 0.095 : 0.065, 6, false);
-      const tubeMat = new THREE.MeshBasicMaterial({
-        color: isDS ? 0x38bdf8 : 0x0ea5e9,
-        transparent: true,
-        opacity: isDS ? 0.85 : 0.62,
-        depthWrite: false
-      });
-      this.waterFlowGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
-
-      const nArrows = isDS ? 3 : 2;
-      for (let k = 0; k < nArrows; k++) {
-        const aMat = new THREE.MeshBasicMaterial({ color: isDS ? 0x7dd3fc : 0xe0f2fe });
-        const arrow = new THREE.Mesh(dropletGeo, aMat);
-        this.waterFlowGroup.add(arrow);
-        this._flowPulses.push({ mesh: arrow, curve, t: k / nArrows, speed: isDS ? 0.34 : 0.24 });
+      const nDroplets = isDS ? 4 : 2;
+      for (let k = 0; k < nDroplets; k++) {
+        const dMat = new THREE.MeshBasicMaterial({
+          color: isDS ? 0xf0f9ff : 0xbae6fd,
+          transparent: true,
+          opacity: 0.92
+        });
+        const drop = new THREE.Mesh(pearlGeo, dMat);
+        this.waterFlowGroup.add(drop);
+        this._flowPulses.push({ mesh: drop, curve, t: k / nDroplets, speed: isDS ? 0.30 : 0.20 });
       }
     }
 
-    const ringGeo = new THREE.RingGeometry(0.32, 0.48, 24);
-    ringGeo.rotateX(-Math.PI / 2);
+    // 2. Animated Storm Drain Intake Swirl Vortices (D1 - D7)
+    const vortexGeo = new THREE.PlaneGeometry(1.35, 1.35);
+    vortexGeo.rotateX(-Math.PI / 2);
+    const vortexMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: { uTime: u.uTime, uIntensity: u.uIntensity },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uIntensity;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+          float ang = atan(p.y, p.x);
+          // Inward-contracting concentric intake ripples + swirling arms
+          float ripple = smoothstep(0.65, 0.95, sin(r * 14.0 + uTime * 3.8 * uIntensity));
+          float spiral = 0.5 + 0.5 * sin(ang * 3.0 + r * 7.5 + uTime * 3.2 * uIntensity);
+          float outerRing = smoothstep(0.76, 0.88, r) * (1.0 - smoothstep(0.90, 1.0, r));
+          float centerDot = 1.0 - smoothstep(0.14, 0.28, r);
+          float alpha = clamp((ripple * spiral * (1.0 - r) * 0.75 + outerRing * 0.92 + centerDot * 0.85), 0.0, 0.95);
+          vec3 col = mix(vec3(0.02, 0.72, 0.85), vec3(0.88, 0.98, 1.0), clamp(outerRing + centerDot * 0.8 + ripple * 0.3, 0.0, 1.0));
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
     for (const d of (wf.drains || [])) {
-      const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
-      m.position.set(d.xyz[0], d.xyz[1] + 0.08, d.xyz[2]);
+      const m = new THREE.Mesh(vortexGeo, vortexMat);
+      m.position.set(d.xyz[0], d.xyz[1] + 0.13, d.xyz[2]);
+      m.renderOrder = 4;
       this.waterFlowGroup.add(m);
       this._drainRings.push(m);
     }
 
+    // 3. Animated Rain-Garden Retention Pools + Vertical Monroe Downspout Discharge Plumes (DS2-DS4)
+    const basinMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: { uTime: u.uTime, uIntensity: u.uIntensity },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uIntensity;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+          // Outward expanding splash ripples from roof-leader discharge center
+          float wave = smoothstep(0.72, 0.96, sin(r * 16.0 - uTime * 3.4 * uIntensity));
+          float rim = smoothstep(0.86, 0.93, r) * (1.0 - smoothstep(0.95, 1.0, r));
+          float pool = (1.0 - smoothstep(0.15, 0.96, r)) * 0.38;
+          vec3 col = mix(vec3(0.05, 0.68, 0.58), vec3(0.68, 0.98, 0.92), clamp(wave * 0.7 + rim, 0.0, 1.0));
+          float alpha = clamp(pool + wave * (1.0 - r * 0.7) * 0.48 + rim * 0.90, 0.0, 0.92);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+
+    const plumeGeo = new THREE.CylinderGeometry(0.09, 0.22, 4.4, 12, 1, true);
+    const plumeMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: { uTime: u.uTime, uIntensity: u.uIntensity },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uIntensity;
+        varying vec2 vUv;
+        void main() {
+          // Downward-rushing sparkling water streaks falling from Monroe Hall roof leader
+          float streaks = 0.5 + 0.5 * sin(vUv.x * 37.7 + sin(vUv.y * 8.0));
+          float fall = fract(vUv.y * 2.8 + uTime * 2.6 * uIntensity);
+          float pulse = smoothstep(0.35, 0.75, fall) * (1.0 - smoothstep(0.82, 0.98, fall));
+          float vFade = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.75, vUv.y);
+          float alpha = vFade * (0.28 + streaks * pulse * 0.62);
+          vec3 col = mix(vec3(0.18, 0.74, 0.96), vec3(0.92, 0.99, 1.0), pulse * streaks);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+
     for (const b of (wf.rainGardenBasins || [])) {
-      const r = b.radiusM || 1.8;
-      const diskGeo = new THREE.CircleGeometry(r, 32);
+      const r = b.radiusM || 1.85;
+      const diskGeo = new THREE.PlaneGeometry(r * 2.0, r * 2.0);
       diskGeo.rotateX(-Math.PI / 2);
-      const disk = new THREE.Mesh(diskGeo, new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.28, depthWrite: false }));
-      disk.position.set(b.xyz[0], b.xyz[1] + 0.05, b.xyz[2]);
-      const rimGeo = new THREE.RingGeometry(r - 0.12, r, 32);
-      rimGeo.rotateX(-Math.PI / 2);
-      const rim = new THREE.Mesh(rimGeo, new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false }));
-      rim.position.set(b.xyz[0], b.xyz[1] + 0.06, b.xyz[2]);
-      this.waterFlowGroup.add(disk, rim);
+      const disk = new THREE.Mesh(diskGeo, basinMat);
+      disk.position.set(b.xyz[0], b.xyz[1] + 0.11, b.xyz[2]);
+      disk.renderOrder = 3;
+
+      const plume = new THREE.Mesh(plumeGeo, plumeMat);
+      plume.position.set(b.xyz[0], b.xyz[1] + 2.25, b.xyz[2] - 0.15);
+      plume.renderOrder = 4;
+
+      this.waterFlowGroup.add(disk, plume);
     }
   }
 
@@ -755,11 +943,13 @@ export class StudioLiving {
       }
     }
 
-    // 3. Animate glowing stormwater runoff directional arrows downslope
+    // 3. Animate GLSL stormwater flow ribbons, downspout plumes, drain vortices & droplet tracers
     if (this.waterFlowVisible) {
       const p0 = new THREE.Vector3();
       const p1 = new THREE.Vector3();
-      const flowSpeedMult = this.weatherMode === 'storm' ? 1.85 : this.weatherMode === 'rain' ? 1.35 : 1.0;
+      const flowSpeedMult = this.weatherMode === 'storm' ? 2.15 : this.weatherMode === 'rain' ? 1.45 : 1.0;
+      this._waterUniforms.uTime.value = elapsed;
+      this._waterUniforms.uIntensity.value = flowSpeedMult;
       for (const f of this._flowPulses) {
         f.t = (f.t + f.speed * flowSpeedMult * dt) % 1.0;
         f.curve.getPointAt(f.t, p0);
@@ -767,8 +957,6 @@ export class StudioLiving {
         f.mesh.position.copy(p0);
         f.mesh.lookAt(p1);
       }
-      const pulse = 0.88 + Math.sin(elapsed * 3.4) * 0.16;
-      for (const dr of this._drainRings) dr.scale.setScalar(pulse);
     }
   }
 }
