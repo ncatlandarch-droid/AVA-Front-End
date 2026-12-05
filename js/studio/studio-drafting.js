@@ -158,7 +158,7 @@ export class StudioDrafting {
         if (poly.length < 2) continue;
         const pts3 = poly.map(([x, z]) => {
           const gy = this.assets._sampleGroundY(x, z, level.elevLocalM);
-          return new THREE.Vector3(x, Math.max(gy, level.elevLocalM) + 0.14, z);
+          return new THREE.Vector3(x, Math.max(gy, level.elevLocalM) + 0.18, z);
         });
         const curve = new THREE.CatmullRomCurve3(pts3, false);
         const segs = Math.max(12, Math.min(90, pts3.length * 2));

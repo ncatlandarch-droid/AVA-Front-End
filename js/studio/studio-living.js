@@ -9,18 +9,40 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-const FEMALE_WARDROBE_TINTS = [
-  0x9baec4, 0xb8a99a, 0x8ea38c, 0xb8969a, 0x8d9db3, 0xc2b59b
-];
-
-const MALE_OUTFITS = [
-  { top: 0x1b365d, bottom: 0x263142, shoes: 0xd6d3ce, skinTint: 0x6b442b }, // Aggie Navy jacket, dark denim, deep brown skin
-  { top: 0x3b4d3e, bottom: 0x8c7d68, shoes: 0x272c35, skinTint: 0x8d5b3c }, // Forest olive, khaki chinos, warm brown skin
-  { top: 0x2f3746, bottom: 0x1e293b, shoes: 0xcbc7c0, skinTint: 0x5c3a24 }, // Charcoal hoodie, indigo jeans, rich brown skin
-  { top: 0x6b2d3c, bottom: 0x2d343e, shoes: 0x22262d, skinTint: 0xc79572 }, // Burgundy pullover, charcoal slacks, medium tan
-  { top: 0x455a70, bottom: 0x7a6c59, shoes: 0xd4d0c8, skinTint: 0x7a4e32 }, // Slate denim overshirt, warm stone pants
-  { top: 0xb6862c, bottom: 0x1f2a3c, shoes: 0x262b33, skinTint: 0xdab090 }  // Aggie Gold-ochre sweater, navy trousers
-];
+// Authentic North Carolina A&T State University campus community personas
+// (predominantly Black / African American students, faculty & staff in Aggie Blue, Gold, & academic attire)
+const NCAT_PERSONAS = {
+  avaturn: {
+    role: 'Engineering Student',
+    skinHex: 0x5c3823, hairHex: 0x16110e,
+    topHex: 0x004684, bottomHex: 0x1f2937, shoeHex: 0xe5e7eb // NC A&T Aggie Blue top, charcoal jeans
+  },
+  brunette: {
+    role: 'Landscape Arch Student',
+    skinHex: 0x6e442b, hairHex: 0x18120e,
+    topHex: 0xd99b1e, bottomHex: 0x17253a, shoeHex: 0x1e242c // Aggie Gold sweater, navy trousers
+  },
+  avatarsdk: {
+    role: 'Campus Staff / Advisor',
+    skinHex: 0x4f301e, hairHex: 0x14100d,
+    topHex: 0x0c3466, bottomHex: 0x8a7d68, shoeHex: 0x22262e // Aggie Navy polo, stone khakis
+  },
+  rpm2: {
+    role: 'Student Studying (Plaza)',
+    skinHex: 0x653d26, hairHex: 0x17120f,
+    topHex: 0x004684, bottomHex: 0x303846, shoeHex: 0xe2e4e8 // Aggie Blue shirt, slate pants
+  },
+  male: {
+    role: 'Faculty Professor (Shaded)',
+    skinHex: 0x5a3621, hairHex: 0x181310,
+    topHex: 0x263244, bottomHex: 0x1e2530, shoeHex: 0x1c1e22 // Crisp Charcoal Faculty Blazer & slacks
+  },
+  female: {
+    role: 'Student (Braids)',
+    skinHex: 0x7d5840, hairHex: 0x16110e,
+    tintHex: 0x8ea2ba // Muted Aggie Slate-Gold athletic student set
+  }
+};
 
 function normBoneKey(name) {
   return String(name || '').replace(/^mixamorig:?/i, '').toLowerCase();
@@ -198,18 +220,22 @@ export class StudioLiving {
     this.peopleGroup = new THREE.Group();
     this.weatherGroup = new THREE.Group();
     this.waterFlowGroup = new THREE.Group();
+    this.circulationGroup = new THREE.Group();
     this.scene.add(this.peopleGroup);
     this.scene.add(this.weatherGroup);
     this.scene.add(this.waterFlowGroup);
+    this.scene.add(this.circulationGroup);
 
     // Exclude thin particles & flow ribbons from GTAO; real 3D skeletal people KEEP real contact AO shadows!
     this.studio.excludeFromAmbientOcclusion?.(this.weatherGroup);
     this.studio.excludeFromAmbientOcclusion?.(this.waterFlowGroup);
+    this.studio.excludeFromAmbientOcclusion?.(this.circulationGroup);
 
     this.peopleDensity = 6;
     this.peopleStyle = 'dressed'; // 'dressed' | 'alabaster' | 'bronze'
     this.weatherMode = 'clear';   // 'clear' | 'mist' | 'rain' | 'storm'
     this.waterFlowVisible = false;
+    this.circulationVisible = false;
 
     this._walkers = [];
     this._sitters = [];
@@ -231,11 +257,14 @@ export class StudioLiving {
 
     this.waterFlowGroup.visible = false;
     this.weatherGroup.visible = false;
+    this.circulationGroup.visible = false;
+    this._pinchRings = [];
   }
 
   init() {
     this._buildRainSystem();
     this._buildStormwaterFlow();
+    this._buildCirculationOverlay();
     this._loadAndBuildRiggedPeople().catch((err) => {
       console.warn('[StudioLiving] 3D actors load warning:', err.message);
     });
@@ -330,10 +359,9 @@ export class StudioLiving {
     model.position.y = -box.min.y * normScale;
     pivot.add(model);
 
-    // Preserve photorealistic baked clothing/hair/skin on unique scanned models;
-    // refine rpm.glb (hide cartoon top-hat + Aggie Navy attire) and softly mute Michelle's neon yellow.
-    const femaleTint = FEMALE_WARDROBE_TINTS[seedIdx % FEMALE_WARDROBE_TINTS.length];
-    const maleOutfit = MALE_OUTFITS[0]; // Crisp Aggie Navy jacket, dark denim, sneakers
+    // Style each unique rigged individual as an authentic NC A&T State University student, faculty, or staff member
+    // (predominantly Black / African American campus community wearing Aggie Blue, Gold, & crisp academic attire)
+    const persona = NCAT_PERSONAS[kind] || NCAT_PERSONAS.brunette;
     model.traverse((obj) => {
       if (!obj.isMesh) return;
       const objName = (obj.name || '').toLowerCase();
@@ -348,45 +376,42 @@ export class StudioLiving {
       const cloned = mats.map((m) => {
         const cm = m.clone();
         const mName = (cm.name || '').toLowerCase();
-        if (tpl.keepOriginalLook) {
-          // Keep genuine scanned hair, clothing & skin textures with natural daylight roughness
-          cm.roughness = Math.max(0.58, cm.roughness ?? 0.72);
-          cm.envMapIntensity = 0.44;
-          cm.needsUpdate = true;
-        } else if (kind === 'male') {
-          if (mName.includes('outfit_top')) {
-            cm.map = null;
-            cm.emissiveMap = null;
-            cm.color.setHex(maleOutfit.top);
-            cm.roughness = 0.82;
-            cm.metalness = 0.0;
-          } else if (mName.includes('outfit_bottom')) {
-            cm.map = null;
-            cm.emissiveMap = null;
-            cm.color.setHex(maleOutfit.bottom);
-            cm.roughness = 0.86;
-            cm.metalness = 0.0;
-          } else if (mName.includes('footwear')) {
-            cm.map = null;
-            cm.color.setHex(maleOutfit.shoes);
-            cm.roughness = 0.65;
-            cm.metalness = 0.0;
-          } else if (mName.includes('skin') || mName.includes('body')) {
-            cm.color.lerp(new THREE.Color(maleOutfit.skinTint), 0.55);
-            cm.roughness = 0.68;
-          } else if (mName.includes('beard')) {
-            cm.color.setHex(0x231b16);
-            cm.roughness = 0.85;
-          }
-          cm.envMapIntensity = 0.42;
-          cm.needsUpdate = true;
-        } else {
-          if (cm.color) cm.color.setHex(femaleTint);
+        const fullKey = `${objName} ${mName}`;
+        if (kind === 'female') {
+          if (cm.color) cm.color.setHex(persona.tintHex);
           cm.roughness = Math.max(0.62, cm.roughness ?? 0.74);
           cm.metalness = 0.0;
-          cm.envMapIntensity = 0.42;
-          cm.needsUpdate = true;
+        } else if (fullKey.includes('eye') || fullKey.includes('teeth') || fullKey.includes('tongue') || fullKey.includes('glass')) {
+          cm.roughness = Math.max(0.25, cm.roughness ?? 0.35);
+        } else if (fullKey.includes('hair') || fullKey.includes('beard') || fullKey.includes('lash')) {
+          cm.color.setHex(persona.hairHex);
+          cm.roughness = 0.86;
+          cm.metalness = 0.0;
+        } else if (fullKey.includes('skin') || fullKey.includes('head') || fullKey.includes('body')) {
+          // Rich natural melanin skin-tone calibration preserving facial features & daylight shading
+          cm.color.setHex(persona.skinHex).lerp(new THREE.Color(0xffffff), 0.14);
+          cm.roughness = 0.66;
+          cm.metalness = 0.0;
+        } else if (fullKey.includes('top') || fullKey.includes('look_0')) {
+          cm.map = null;
+          cm.emissiveMap = null;
+          cm.color.setHex(persona.topHex);
+          cm.roughness = 0.82;
+          cm.metalness = 0.0;
+        } else if (fullKey.includes('bottom')) {
+          cm.map = null;
+          cm.emissiveMap = null;
+          cm.color.setHex(persona.bottomHex);
+          cm.roughness = 0.86;
+          cm.metalness = 0.0;
+        } else if (fullKey.includes('foot') || fullKey.includes('shoe')) {
+          cm.map = null;
+          cm.color.setHex(persona.shoeHex);
+          cm.roughness = 0.65;
+          cm.metalness = 0.0;
         }
+        cm.envMapIntensity = 0.42;
+        cm.needsUpdate = true;
         return cm;
       });
       obj.material = Array.isArray(obj.material) ? cloned : cloned[0];
@@ -881,6 +906,82 @@ export class StudioLiving {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
+  // 4. EVIDENCE-BASED S23 PEDESTRIAN CIRCULATION, DESIRE LINES (DL1-DL4) & ADA PINCHES
+  //    Source: LDAR 447 Inspiration Courtyard Field Tally (S23: 10 Entry / 7 Cut-Through / 2 Plaza / 1 Shade)
+  // ═══════════════════════════════════════════════════════════════════════════
+  _buildCirculationOverlay() {
+    const walkPaths = this.assets.meta?.walkPaths || [];
+    // 1. Busy Perimeter Corridors (85% of S23 field tally: 10 building-entry + 7 outer-edge cut-through)
+    const perimMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.44,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    walkPaths.forEach((p, idx) => {
+      if (!p.points || p.points.length < 3) return;
+      const pts = p.points.map((v) => new THREE.Vector3(v[0], v[1] + 0.14, v[2]));
+      const curve = new THREE.CatmullRomCurve3(pts, false);
+      const halfW = idx <= 2 ? 0.52 : 0.36; // Heavier weight on Monroe & East/West perimeter loops
+      const { geo } = this._buildTerrainRibbonGeometry(curve, halfW, Math.max(20, pts.length * 2));
+      const m = new THREE.Mesh(geo, perimMat);
+      m.renderOrder = 5;
+      this.circulationGroup.add(m);
+    });
+
+    // 2. Candidate Desire Lines (DL1 - DL4) from Studio Boards (tables.json AS10 / S15)
+    const desireLines = [
+      { id: 'DL1', a: [-17.2, -17.5], b: [-10.2, 5.2] }, // NW passage -> South wall (37m, 23% off paving)
+      { id: 'DL2', a: [ 16.5, -18.0], b: [ -6.5, 5.2] }, // NE corner -> South wall (40m, 68% off paving past T1)
+      { id: 'DL3', a: [ 16.5, -18.0], b: [-17.5, -5.5] }, // NE corner -> West entrance (49m, Graham-to-parking ask)
+      { id: 'DL4', a: [-17.5,  -5.5], b: [-10.2, 5.2] }  // West entrance -> South wall (24m, 13% off paving)
+    ];
+    const dashGeo = new THREE.BoxGeometry(0.18, 0.05, 0.65);
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 });
+    for (const dl of desireLines) {
+      const dx = dl.b[0] - dl.a[0];
+      const dz = dl.b[1] - dl.a[1];
+      const len = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, dz);
+      const steps = Math.max(8, Math.floor(len / 1.35));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = dl.a[0] + dx * t;
+        const z = dl.a[1] + dz * t;
+        const y = this.assets._sampleGroundY(x, z, 0.8) + 0.19;
+        const seg = new THREE.Mesh(dashGeo, dashMat);
+        seg.position.set(x, y, z);
+        seg.rotation.y = yaw;
+        seg.renderOrder = 6;
+        this.circulationGroup.add(seg);
+      }
+    }
+
+    // 3. Modeled ADA Pinch Points (<1.5m two-wheelchair passing width: P1=1.2m, P2=1.4m)
+    const pinches = [
+      { id: 'P1 (1.2m)', xz: [-2.4, -5.8] },
+      { id: 'P2 (1.4m)', xz: [-8.2,  4.4] }
+    ];
+    const pinchGeo = new THREE.RingGeometry(0.42, 0.66, 24);
+    pinchGeo.rotateX(-Math.PI / 2);
+    const pinchMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+    for (const p of pinches) {
+      const y = this.assets._sampleGroundY(p.xz[0], p.xz[1], 0.8) + 0.21;
+      const ring = new THREE.Mesh(pinchGeo, pinchMat);
+      ring.position.set(p.xz[0], y, p.xz[1]);
+      ring.renderOrder = 7;
+      this.circulationGroup.add(ring);
+      this._pinchRings.push(ring);
+    }
+  }
+
+  setCirculationVisible(visible) {
+    this.circulationVisible = !!visible;
+    this.circulationGroup.visible = this.circulationVisible;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
   // PER-FRAME ANIMATION LOOP
   // ═══════════════════════════════════════════════════════════════════════════
   _update(dt, elapsed) {
@@ -957,6 +1058,12 @@ export class StudioLiving {
         f.mesh.position.copy(p0);
         f.mesh.lookAt(p1);
       }
+    }
+
+    // 4. Subtle pulse on ADA pinch-point markers when S23 Circulation Overlay is active
+    if (this.circulationVisible && this._pinchRings.length) {
+      const sc = 0.92 + Math.sin(elapsed * 3.8) * 0.14;
+      for (const r of this._pinchRings) r.scale.setScalar(sc);
     }
   }
 }

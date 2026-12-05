@@ -266,16 +266,16 @@ def build_stormwater_flow(buckets):
                     break
             # Steepest descent vector (-dH/dx, -dH/dz)
             vx, vz = -gx_v, -gz_v
-            # Gentle local inlet draw within 5.0m of a real drain grate (micro-grading swale)
+            # Gentle local inlet draw within 9.5m of a real drain grate (micro-grading swale / sheet flow)
             if len(drain_xz):
                 d_to_drains = np.hypot(drain_xz[:, 0] - x, drain_xz[:, 1] - z)
                 ni = int(np.argmin(d_to_drains))
-                if d_to_drains[ni] < 5.5:
-                    pull = 0.035 * (1.0 - d_to_drains[ni] / 5.5)
+                if d_to_drains[ni] < 9.5:
+                    pull = 0.042 * (1.0 - d_to_drains[ni] / 9.5)
                     vx += ((drain_xz[ni, 0] - x) / max(0.3, d_to_drains[ni])) * pull
                     vz += ((drain_xz[ni, 1] - z) / max(0.3, d_to_drains[ni])) * pull
             mag = math.hypot(vx, vz)
-            if mag < 0.0025:
+            if mag < 0.0008:
                 break
             step_m = 0.72
             x += (vx / mag) * step_m
@@ -285,21 +285,33 @@ def build_stormwater_flow(buckets):
         return pts
 
     streamlines = []
-    # 1. Start right at all 3 Monroe Hall Roof Downspouts (DS2, DS3, DS4)!
+    # 1. Start right at all Monroe Hall Roof Downspouts (DS2, DS3, DS4)!
     for ds in downspouts:
         pts = trace_streamline(ds["xyz"][0], ds["xyz"][2] + 0.9, kind="downspout")
         if len(pts) >= 4:
             streamlines.append({"kind": "downspout", "label": ds["name"], "points": pts})
 
-    # 2. High-elevation East Entry, Southeast Stair & South Plaza overland runoff seeds
+    # 2. Full-courtyard drainage grid covering EVERY zone (East Berm, Central Sculpture Plaza,
+    #    Monroe North Strip, West Lawn, West Covered Arcade, and South McNair Stairs/Entry — zero dead zones!)
     seeds = [
-        (17.5,  5.5), (17.5,  1.0), (17.5, -4.0), (17.5, -9.5), (17.5, -15.5),
-        (13.0,  5.8), ( 7.0,  5.5), ( 1.0,  5.5), (-5.5,  5.2), (-12.5,  5.2),
-        ( 9.5, -2.5), ( 3.0, -5.5), (-4.0, -10.5), (-11.0, -4.0), ( 4.5, -18.5)
+        # East Berm & Parking Curb Ridge
+        (17.5,  5.5), (17.5,  1.2), (17.5, -3.5), (17.5, -8.5), (17.5, -14.0), (17.5, -19.0),
+        (13.2,  5.5), (13.0,  0.5), (13.0, -5.5), (13.0, -12.5), (13.0, -18.5),
+        # Central Lawn, Tiered Seat Walls & Sculpture Plaza
+        ( 7.5,  5.2), ( 7.5, -0.5), ( 7.5, -6.5), ( 7.5, -13.5), ( 7.5, -19.5),
+        ( 1.5,  5.2), ( 1.5, -1.0), ( 1.5, -7.5), ( 1.5, -14.5), ( 1.5, -20.0),
+        (-4.5,  5.0), (-4.5, -1.5), (-4.5, -8.5), (-4.5, -15.5), (-4.5, -20.5),
+        # West Lawn, West Arcade & South McNair Walk
+        (-10.5,  4.8), (-10.5, -2.0), (-10.5, -9.0), (-10.5, -16.5),
+        (-16.0,  3.5), (-16.0, -3.0), (-16.0, -10.5), (-16.0, -17.5),
+        (-19.5, -6.5), (-19.5, -14.5)
     ]
     for sx, sz in seeds:
+        _, _, _, ok = sample_h(sx, sz)
+        if not ok:
+            continue
         pts = trace_streamline(sx, sz, kind="overland")
-        if len(pts) >= 5:
+        if len(pts) >= 4:
             streamlines.append({"kind": "overland", "label": "Overland Runoff", "points": pts})
 
     # Identify 3 lowest-elevation courtyard collection / rain-garden opportunity basins

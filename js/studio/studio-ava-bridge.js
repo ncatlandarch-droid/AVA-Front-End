@@ -9,11 +9,12 @@ const IMAGE_MODELS = [
 ];
 
 export class StudioAvaBridge {
-  constructor(studioScene, studioInspector, uiRefs, showToast) {
+  constructor(studioScene, studioInspector, uiRefs, showToast, hooks = {}) {
     this.studio = studioScene;
     this.inspector = studioInspector;
     this.ui = uiRefs;
     this.showToast = showToast;
+    this.hooks = hooks; // { getSceneSummary(), hideAnalyticalOverlays(), restoreAnalyticalOverlays() }
     this.lastBeforeUrl = null;
     this.lastAfterUrl = null;
     this.isRendering = false;
@@ -44,44 +45,71 @@ export class StudioAvaBridge {
     this.ui.btnOpenCompare?.addEventListener('click', () => this.openCompareModal());
   }
 
-  _buildPrompt(userPrompt, isOrtho) {
+  _buildPrompt(userPrompt, isOrtho, sceneSummary = '') {
+    const trimmed = (userPrompt || '').trim();
+    const isFaithfulOnly = !trimmed;
+    const contextLine = sceneSummary ? `\nLIVE MODELED SCENE STATE: ${sceneSummary}` : '';
+
     if (isOrtho) {
+      if (isFaithfulOnly) {
+        return `You are AVA (Adaptive Visualization Assistant) by Think! Design and Planning, LLC.
+TASK: Photorealistically clean up and render this exact true-scale top-down ORTHOGRAPHIC 3D model of Inspiration Courtyard at NC A&T State University into a crisp, museum-grade aerial architectural plan photograph.${contextLine}
+STRICT 1:1 FIDELITY LOCK (DO NOT CHANGE ANYTHING):
+- Preserve the EXACT orthographic top-down projection, true-north alignment, building roof footprints, walkway shapes, paving material shown, lawn vs. planting beds shown, exact tree locations & canopy sizes, concrete seat walls, and sculpture.
+- Do NOT invent, add, remove, or relocate ANY trees, shrubs, benches, pergolas, fountains, pools, or paths that are not already visibly modeled in the input image.
+- Upgrade ONLY texture realism, natural botanical foliage/turf clarity, soft realistic sun shadows, and crisp architectural edge quality. Zero text labels or callouts.`;
+      }
       return `You are AVA (Adaptive Visualization Assistant), a senior landscape architect by Think! Design and Planning, LLC.
-TASK: Transform this exact true-scale top-down ORTHOGRAPHIC 3D CAD plan of Inspiration Courtyard at NC A&T State University into a museum-grade landscape architecture Master Plan rendering.
-CRITICAL GEOMETRY LOCK: Preserve the EXACT orthographic top-down projection, true-north alignment, building roof footprints (Monroe Hall to the north, McNair Hall to the south, West Academic Wing to the west), primary walk geometry, and scale. Do NOT tilt the camera into perspective.
-STORMWATER RULES: NO reflecting pools, NO fountains, NO open water channels. Show lush vegetated rain gardens at downspout discharge points and permeable unit paving only.
-GRAPHIC QUALITY: Crisp architectural presentation plan with realistic layered Piedmont NC native tree canopies casting clean soft directional shadows, vibrant native pollinator beds, finely textured permeable plazas, and clean border edge fidelity. No floating text labels or callout boxes.
-USER DESIGN DIRECTION: ${userPrompt}`;
+TASK: Transform this exact true-scale top-down ORTHOGRAPHIC 3D CAD plan of Inspiration Courtyard at NC A&T State University into a museum-grade landscape architecture Master Plan rendering.${contextLine}
+CRITICAL GEOMETRY LOCK: Preserve the EXACT orthographic top-down projection, true-north alignment, building roof footprints (Monroe Hall to the north, McNair Hall to the south, West Academic Wing to the west), primary walk geometry, and scale. Do NOT tilt the camera into perspective. Change ONLY what the user explicitly requests below.
+STORMWATER RULES: NO reflecting pools, NO fountains, NO open water channels unless explicitly requested.
+PURE PLAN RULE: Zero floating text labels or callout boxes.
+USER REQUESTED EDITS: ${trimmed}`;
+    }
+
+    if (isFaithfulOnly) {
+      return `You are AVA (Adaptive Visualization Assistant), an architectural visualization photography engine by Think! Design and Planning, LLC.
+TASK: Render this exact 3D model viewport of Inspiration Courtyard at North Carolina A&T State University (Greensboro, NC) into a crystal-clear, magazine-grade architectural photograph (Lumion / Twinmotion / DSLR quality) — faithfully rendering ONLY what is modeled in front of you.${contextLine}
+STRICT 1:1 GEOMETRY & DESIGN LOCK (CRITICAL — CHANGE NOTHING):
+- Do NOT add, remove, move, or redesign ANY elements. Keep the EXACT camera framing, focal length, eye height, building facades (Monroe Hall north red-brick wing, McNair Hall south brick/concrete wing, West glazed connector), exact walkway layout & paving material shown, exact tiered concrete seat walls, exact bronze steel sculpture, exact light poles, and exact blue awnings.
+- Keep the EXACT vegetation modeled: preserve the exact tree positions, trunks, canopy silhouettes, and seasonal foliage color shown. If the courtyard shows clean mowed fescue lawn, keep it clean mowed fescue lawn — do NOT invent unmodeled flower beds, shrubs, benches, pergolas, fountains, or water features!
+- PEOPLE FIDELITY: Refine ONLY the people already visible in the exact locations and poses shown into candid, natural, photorealistic NC A&T State University students, faculty, and staff (predominantly African American campus community in natural everyday campus attire). Do NOT add extra crowds or change their poses.
+- PHOTOREAL UPGRADE ONLY: Replace CG shading with authentic real-world global illumination, natural sunlight bounce off red brick, crisp sky reflections in dark architectural glass, realistic fine-grained concrete/brick/asphalt surfaces, plush individual fescue grass blades, detailed tree bark and translucent leaves, and crisp natural DSLR depth & clarity.
+- PURE PHOTOGRAPH RULE: Zero text overlays, zero watermarks, zero floating labels or diagrams.`;
     }
 
     return `You are AVA (Adaptive Visualization Assistant), an award-winning landscape architect by Think! Design and Planning, LLC.
-TASK: Render this exact 3D architectural model viewport of Inspiration Courtyard at NC A&T State University (Greensboro, NC — USDA Zone 7b Piedmont) into a breathtaking, hyperrealistic architectural photograph.
-CAMERA & ARCHITECTURE LOCK (CRITICAL): Maintain the EXACT camera angle, focal length, eye height, and building geometry of Monroe Hall (red-brown brick north wing), McNair Hall (brick/concrete south tower), and the West glazed connector. Upgrade the 3D CAD materials into authentic real-world photography: natural weathered brick masonry, clear reflective glass windows, real concrete textures, authentic botanical trees with individual sunlit leaves, and natural dappled sunlight matching the scene's shadow direction.
-PEOPLE & LIFE: Include 4-6 candid, natural-looking NC A&T State University students (predominantly African American college students in casual campus blue/gold attire) studying, conversing on seat walls, and walking naturally through the courtyard. Crisp, natural photographic faces.
-STORMWATER RULES (STRICT): NO decorative fountains, NO reflecting pools, NO open standing water. Show functional vegetated Piedmont rain gardens (sedges, rushes, river stone inlets) and permeable pavers only.
+TASK: Render this exact 3D architectural model viewport of Inspiration Courtyard at NC A&T State University (Greensboro, NC — USDA Zone 7b Piedmont) into a breathtaking, hyperrealistic architectural photograph, applying ONLY the user's explicit design edits below while keeping all other modeled geometry locked.${contextLine}
+CAMERA & ARCHITECTURE LOCK (CRITICAL): Maintain the EXACT camera angle, focal length, eye height, and building geometry of Monroe Hall (red-brown brick north wing), McNair Hall (brick/concrete south tower), and the West glazed connector. Do NOT alter unmentioned trees, walls, or lawns.
+PEOPLE & LIFE: Refine modeled people (and any people requested) into candid, natural-looking NC A&T State University students, faculty, and staff (predominantly African American campus community in natural campus attire).
+STORMWATER RULES (STRICT): NO decorative fountains, NO reflecting pools, NO open standing water unless explicitly requested.
 PURE PHOTOGRAPH RULE: Output a clean, unannotated architectural photograph ONLY — zero text overlays, zero callouts, zero arrows.
-USER DESIGN DIRECTION: ${userPrompt}`;
+USER REQUESTED EDITS: ${trimmed}`;
   }
 
   async renderCurrentViewport(userPrompt) {
     if (this.isRendering) return;
-    const cleanPrompt = (userPrompt || '').trim() ||
-      'Transform into a vibrant NC A&T student innovation plaza with native Piedmont rain gardens, warm timber seat-wall toppers, shaded gathering nodes, and dappled sunlight.';
+    const cleanPrompt = (userPrompt || '').trim();
+    const isFaithful = !cleanPrompt;
 
     this.isRendering = true;
-    this._setStatus(true, 'Capturing clean Three.js frame...');
+    this._setStatus(true, isFaithful ? 'Capturing clean 3D frame (Faithful 1:1 Polish)...' : 'Capturing clean 3D frame (Guided Edit)...');
     if (this.ui.btnRunAvaRender) this.ui.btnRunAvaRender.disabled = true;
 
     try {
-      // Clear hover/select emissive highlights for an unblemished architectural capture
+      // Clear hover/select highlights AND temporarily hide analytical CAD overlays (contours/water/desire lines)
+      // so Gemini receives a pure, unblemished architectural 3D viewport!
       this.inspector.clearVisualHighlights();
+      const overlayState = this.hooks.hideAnalyticalOverlays?.();
       const snap = this.studio.captureCleanFrame(1280);
+      this.hooks.restoreAnalyticalOverlays?.(overlayState);
       this.inspector.restoreVisualHighlights();
 
       this.lastBeforeUrl = snap.dataUrl;
       const base64Jpeg = snap.dataUrl.split(',')[1];
       const isOrtho = this.studio.mode === 'ortho';
-      const fullPrompt = this._buildPrompt(cleanPrompt, isOrtho);
+      const sceneSummary = this.hooks.getSceneSummary?.() || '';
+      const fullPrompt = this._buildPrompt(cleanPrompt, isOrtho, sceneSummary);
 
       const payload = {
         contents: [{

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/three-studio.css?v=18" />
+  <link rel="stylesheet" href="css/three-studio.css?v=21" />
 
   <script type="importmap">
     {
@@ -146,9 +146,16 @@
       <!-- Top-Left Hydrologic Flow Legend (visible when Stormwater Flow is active) -->
       <div id="hydroLegend" class="hydro-legend hidden" role="status" aria-label="Stormwater flow legend">
         <span class="hydro-item"><i class="hydro-dot ds"></i>Downspout Runoff (DS2–DS4)</span>
-        <span class="hydro-item"><i class="hydro-dot sheet"></i>Overland Sheet Flow</span>
+        <span class="hydro-item"><i class="hydro-dot sheet"></i>Overland Sheet Flow (32 paths)</span>
         <span class="hydro-item"><i class="hydro-dot drain"></i>Drain Inlet Vortex (D1–D7)</span>
         <span class="hydro-item"><i class="hydro-dot basin"></i>Infiltration Basin</span>
+      </div>
+
+      <!-- Top-Left Student Field Circulation Tally Legend (visible when S23 Circulation is active) -->
+      <div id="circLegend" class="hydro-legend circ-legend hidden" role="status" aria-label="S23 pedestrian tally legend">
+        <span class="hydro-item"><i class="hydro-dot perim"></i>S23 Tally (Undated): 10 Entry · 7 Cut-Through (85% Perimeter)</span>
+        <span class="hydro-item"><i class="hydro-dot desire"></i>Candidate Desire Lines (DL1–DL4)</span>
+        <span class="hydro-item"><i class="hydro-dot pinch"></i>ADA Pinch (&lt;1.5m: P1, P2)</span>
       </div>
 
       <!-- Plant Mode Banner (shown only while planting) -->
@@ -287,12 +294,26 @@
             <label class="toggle-row">
               <span>
                 <strong>Topographic Stormwater Flow</strong>
-                <small>Monroe downspouts (DS2-DS4) to storm drains</small>
+                <small>Full-site 32-path runoff, downspouts (DS2–DS4) &amp; drains</small>
               </span>
               <input type="checkbox" id="chkWaterFlow" />
             </label>
+            <label class="toggle-row">
+              <span>
+                <strong>1-ft Topographic Contours (3D)</strong>
+                <small>674'–678' grade lines &amp; spot elevations in 3D space</small>
+              </span>
+              <input type="checkbox" id="chkContoursScene" />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>Circulation &amp; Desire Lines (S23)</strong>
+                <small>Student tally (10/7/2/1), DL1–DL4 shortcuts &amp; ADA pinches</small>
+              </span>
+              <input type="checkbox" id="chkCirculation" />
+            </label>
             <label class="slider-row" for="peopleSlider">
-              <span>Animated 3D Campus People</span>
+              <span>NC A&amp;T Campus People</span>
               <output id="peopleOut">6 Unique</output>
             </label>
             <input type="range" id="peopleSlider" min="0" max="6" step="1" value="6" />
@@ -372,10 +393,10 @@
             </label>
             <label class="toggle-row">
               <span>
-                <strong>3D Terrain-Matched Pix4D Apron</strong>
-                <small>Bare-earth DSM grade flush to east curb</small>
+                <strong>Historical Pix4D Ortho Apron (May 30)</strong>
+                <small>Off by default · clean 3D parking &amp; campus surround active</small>
               </span>
-              <input type="checkbox" id="chkOrthoApron" checked />
+              <input type="checkbox" id="chkOrthoApron" />
             </label>
             <label class="toggle-row">
               <span>
@@ -618,27 +639,27 @@
               <span class="mini-badge green">Secure Proxy</span>
             </div>
             <p class="panel-note">
-              Captures your exact Three.js camera framing (3D Perspective <em>or</em> 2D Orthographic Master Plan) and renders photorealistic landscape architecture via AVA's server-side Gemini engine.
+              <strong>Faithful 1:1 Default:</strong> Leave the prompt blank to render the exact 3D model in front of you into a clean, Lumion-grade photograph <em>without inventing unmodeled changes</em>. Type edits below only when you want AVA to redesign elements.
             </p>
 
             <div class="sub-label">Quick Architectural Style Presets</div>
             <div class="chip-stack" id="renderPresets">
-              <button type="button" class="prompt-chip" data-prompt="Transform into a vibrant NC A&T engineering student innovation plaza with native Piedmont rain gardens, permeable paver seating terraces, shaded wood-and-steel pergola benches, ornamental grasses, and diverse students collaborating under dappled sunlight">Student Plaza &amp; Rain Gardens</button>
-              <button type="button" class="prompt-chip" data-prompt="Keep exact architecture of Monroe Hall and McNair Hall, upgrade courtyard beds with lush NC native pollinator perennials, bioswale river-stone channels connected to downspouts, warm cedar bench toppers on concrete seat walls, and golden afternoon sunlight">Bioswale &amp; Native Pollinator Core</button>
-              <button type="button" class="prompt-chip" data-prompt="Photorealistic architectural twilight photography of the redesigned courtyard with warm dark-sky LED bollard lighting, glowing windows in Monroe Hall and McNair Hall, outdoor study tables, and lush native woodland understory">Golden Hour Twilight Activation</button>
-              <button type="button" class="prompt-chip" data-prompt="Crisp architectural landscape master plan rendering in professional marker and watercolor style with clear canopy shadows, labeled rain garden bioswales, permeable plaza bands, and vibrant native planting beds, preserving exact building outlines">Watercolor Master Plan (Best in 2D Ortho)</button>
+              <button type="button" class="prompt-chip" data-prompt="">Faithful 1:1 Photoreal Polish (Change Nothing)</button>
+              <button type="button" class="prompt-chip" data-prompt="Keep all modeled architecture and trees locked; add native Piedmont rain gardens along Monroe Hall downspouts and warm cedar bench toppers on the concrete seat walls">Add Rain Gardens &amp; Timber Bench Toppers</button>
+              <button type="button" class="prompt-chip" data-prompt="Keep all modeled geometry locked; shift to golden hour architectural twilight photography with warm dark-sky LED bollard lighting and warmly glowing interior windows in Monroe Hall and McNair Hall">Golden Hour Twilight Activation</button>
+              <button type="button" class="prompt-chip" data-prompt="Render this exact orthographic plan in crisp hand-drawn architectural marker and watercolor master plan style, preserving every building outline, walkway, and tree canopy faithfully">Watercolor Master Plan (Best in 2D Ortho)</button>
             </div>
 
             <div class="field-block">
-              <label for="avaRenderPrompt">Design Direction Prompt</label>
-              <textarea id="avaRenderPrompt" rows="4" class="studio-textarea" placeholder="Describe planting, paving materials, seating, rain gardens, lighting, or architectural rendering style..."></textarea>
+              <label for="avaRenderPrompt">Optional Design Edit Prompt (leave blank for exact 1:1 render)</label>
+              <textarea id="avaRenderPrompt" rows="4" class="studio-textarea" placeholder="Leave blank to faithfully photograph your exact 3D model with zero invented changes — or type specific edits to apply..."></textarea>
             </div>
 
             <button type="button" id="btnRunAvaRender" class="ava-cta-btn full-width">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                 <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
               </svg>
-              <span>Generate Architectural Render</span>
+              <span>Render Exact Model in AVA</span>
             </button>
 
             <div id="renderStatusBox" class="render-status hidden" role="status" aria-live="polite">
@@ -726,6 +747,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=20"></script>
+  <script type="module" src="js/studio/studio-main.js?v=21"></script>
 </body>
 </html>

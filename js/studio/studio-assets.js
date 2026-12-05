@@ -82,8 +82,8 @@ export class StudioAssets {
   async loadAll(onProgress = () => {}) {
     onProgress(8, 'Loading v13 site manifest & Pass 1 terrain metadata...');
     const [metaRes, manRes] = await Promise.all([
-      fetch('data/models/studio/ic-studio-meta.json?v=18'),
-      fetch('data/models/ic-v13-manifest.json?v=18')
+      fetch('data/models/studio/ic-studio-meta.json?v=21'),
+      fetch('data/models/ic-v13-manifest.json?v=21')
     ]);
     this.meta = await metaRes.json();
     this.manifest = await manRes.json();
@@ -303,37 +303,108 @@ export class StudioAssets {
     const horizonGeo = new THREE.CircleGeometry(460, 64);
     horizonGeo.rotateX(-Math.PI / 2);
     const horizonMat = new THREE.MeshStandardMaterial({
-      color: 0x5c645a,
+      color: 0x627058,
       roughness: 0.96,
       metalness: 0.0
     });
     const horizonMesh = new THREE.Mesh(horizonGeo, horizonMat);
-    horizonMesh.position.set(-3, Math.min(0.3, outerY - 1.2), -9);
+    horizonMesh.position.set(-3, Math.min(0.25, outerY - 1.15), -9);
     horizonMesh.receiveShadow = true;
     this.apronGroup.add(horizonMesh);
 
-    // 2. Drape May 30 2026 Pix4D 2-cm orthomosaic + feathered alpha onto the 3D bare-earth DSM mesh!
+    // 2. Clean Unified 3D Architectural Context Material (DEFAULT — zero blurry multi-era drone imagery!)
+    // Renders crisp weathered asphalt East Parking Lot with painted stalls & ADA bays + 6" concrete curb
+    // + clean manicured campus surround directly on the exact bare-earth DSM mesh!
+    const cleanApronMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.92,
+      metalness: 0.0,
+      envMapIntensity: 0.30,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2
+    });
+    cleanApronMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vCtxPos;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCtxPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vCtxPos;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          vec2 wp = vCtxPos.xz;
+          // Fine procedural aggregate grain (zero tiling!)
+          float g1 = fract(sin(dot(floor(wp * 14.0), vec2(127.1, 311.7))) * 43758.5453);
+          float g2 = sin(wp.x * 0.22 + cos(wp.y * 0.19)) * 0.5 + 0.5;
+          float distR = length(wp - vec2(-2.0, -9.0));
+
+          // Clean surrounding campus turf & concrete collar
+          vec3 col = mix(vec3(0.35, 0.44, 0.27), vec3(0.41, 0.48, 0.33), g2);
+          col *= (0.94 + g1 * 0.10);
+
+          // Clean perimeter concrete skirt around building footprints (no photo bleed)
+          float bldgPad = smoothstep(28.0, 22.0, abs(wp.x + 2.0)) * smoothstep(30.0, 24.0, abs(wp.y + 9.0));
+          col = mix(col, vec3(0.56, 0.57, 0.55) * (0.94 + g1 * 0.08), bldgPad * 0.45);
+
+          // East Parking Lot (clean dark weathered asphalt, X > 19.35)
+          float inLot = smoothstep(19.28, 19.42, wp.x) * smoothstep(50.0, 44.0, wp.x)
+                      * smoothstep(-32.0, -28.0, wp.y) * smoothstep(20.0, 16.0, wp.y);
+          vec3 asphalt = vec3(0.21, 0.225, 0.245) * (0.90 + g1 * 0.14 + g2 * 0.08);
+          // Painted white 90-deg parking stall stripes (X = 19.65..24.9, 2.75m spacing in Z)
+          if (wp.x > 19.65 && wp.x < 24.95 && wp.y > -22.0 && wp.y < 10.5) {
+            float stallMod = abs(fract((wp.y + 22.0) / 2.75) - 0.5) * 2.75;
+            float stripe = 1.0 - smoothstep(0.04, 0.075, stallMod);
+            // ADA Accessible Blue Bay markings near SE entry (Z = 2.75..8.25, matching studio inventory I23)
+            bool isAda = (wp.y > 2.75 && wp.y < 8.25);
+            vec3 stripeCol = isAda ? vec3(0.18, 0.52, 0.90) : vec3(0.86, 0.88, 0.90);
+            asphalt = mix(asphalt, stripeCol, stripe * 0.82);
+            if (isAda && wp.x > 21.4 && wp.x < 23.0 && abs(wp.y - 5.5) < 0.72) {
+              asphalt = mix(asphalt, vec3(0.14, 0.46, 0.86), 0.78);
+            }
+          }
+          col = mix(col, asphalt, inLot);
+
+          // Crisp 6-inch architectural concrete curb along East sidewalk edge (X = 19.05..19.36)
+          float inCurb = smoothstep(18.98, 19.06, wp.x) * (1.0 - smoothstep(19.32, 19.40, wp.x))
+                       * smoothstep(-27.0, -25.0, wp.y) * smoothstep(13.0, 11.0, wp.y);
+          col = mix(col, vec3(0.76, 0.76, 0.73) * (0.95 + g1 * 0.07), inCurb);
+
+          // Soft distant horizon integration
+          col = mix(col, vec3(0.39, 0.44, 0.36), smoothstep(42.0, 95.0, distR));
+          diffuseColor.rgb *= col;`
+        );
+    };
+    cleanApronMat.customProgramCacheKey = () => 'ava-clean-arch-context-v1';
+
+    // 3. Optional Historical May 30 Pix4D Ortho Photo material (OFF by default — clean twin first!)
     const colorTex = this.texLoader.load(o.jpgUrl);
     colorTex.colorSpace = THREE.SRGBColorSpace;
     colorTex.anisotropy = 8;
     const alphaTex = this.texLoader.load(o.alphaUrl);
+    const photoApronMat = new THREE.MeshStandardMaterial({
+      map: colorTex,
+      alphaMap: alphaTex,
+      transparent: true,
+      roughness: 0.90,
+      metalness: 0.0,
+      envMapIntensity: 0.28,
+      depthWrite: true,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2
+    });
+
+    this._cleanApronMat = cleanApronMat;
+    this._photoApronMat = photoApronMat;
+    this._apronMeshes = [];
 
     apronRoot.traverse((obj) => {
       if (!obj.isMesh) return;
       obj.receiveShadow = true;
       obj.castShadow = false;
-      obj.material = new THREE.MeshStandardMaterial({
-        map: colorTex,
-        alphaMap: alphaTex,
-        transparent: true,
-        roughness: 0.90,
-        metalness: 0.0,
-        envMapIntensity: 0.28,
-        depthWrite: true,
-        polygonOffset: true,
-        polygonOffsetFactor: 2,
-        polygonOffsetUnits: 2
-      });
+      obj.material = cleanApronMat; // Clean architectural surround by default!
+      this._apronMeshes.push(obj);
     });
     this.apronGroup.add(apronRoot);
   }
@@ -932,7 +1003,16 @@ export class StudioAssets {
   }
 
   setContextVisible(visible) { this.contextGroup.visible = !!visible; }
-  setOrthoApronVisible(visible) { this.apronGroup.visible = !!visible; }
+  setOrthoApronVisible(showPhotoOrtho) {
+    // Toggle between Clean Unified 3D Context (default) and Historical May 30 Pix4D Ortho Photo!
+    const mat = showPhotoOrtho ? this._photoApronMat : this._cleanApronMat;
+    if (mat && this._apronMeshes) {
+      for (const m of this._apronMeshes) {
+        m.material = mat;
+        m.material.needsUpdate = true;
+      }
+    }
+  }
   setBedsVisible(visible) {
     this.bedsGroup.visible = !!visible;
     this._applyTurfPhenology();

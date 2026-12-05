@@ -2,14 +2,14 @@
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
 import { StudioScene } from './studio-scene.js?v=14';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=20';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=21';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
 import { StudioInspector } from './studio-inspector.js?v=14';
-import { StudioAvaBridge } from './studio-ava-bridge.js?v=14';
-import { StudioLiving } from './studio-living.js?v=18';
+import { StudioAvaBridge } from './studio-ava-bridge.js?v=21';
+import { StudioLiving } from './studio-living.js?v=21';
 import { StudioGrass } from './studio-grass.js?v=19';
 import { StudioXR } from './studio-xr.js?v=14';
-import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=14';
+import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=21';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=14';
 import { StudioSheets } from './studio-sheets.js?v=14';
 import { StudioSplat } from './studio-splat.js?v=14';
@@ -73,14 +73,40 @@ async function initStudio() {
     btnModalDownload: $('btnModalDownload')
   };
 
+  let activeWalkMaterialLabel = 'Broom Concrete';
   const inspector = new StudioInspector(studioScene, studioAssets, uiRefs);
-  const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast);
   const living = new StudioLiving(studioScene, studioAssets);
   const grass = new StudioGrass(studioScene, studioAssets);
   const xr = new StudioXR(studioScene, studioAssets, showToast);
   const drafting = new StudioDrafting(studioScene, studioAssets, showToast);
   const sheets = new StudioSheets(studioAssets, drafting, TREE_SPECIES_META, showToast);
   const splat = new StudioSplat(studioScene, studioAssets, showToast);
+  const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast, {
+    getSceneSummary: () => {
+      const dp = dayOfYearToDateParts(studioAssets.dayOfYear);
+      const tStr = formatSolarTime(studioScene.solarHour);
+      const stats = studioAssets.getCanopyStats();
+      const bedsText = studioAssets.bedsGroup.visible ? 'proposed foundation planting beds visible' : 'clean mowed fescue lawn (no added flower beds)';
+      return `${tStr}, ${dp.label}, sky=${studioScene.skyPreset}, weather=${living.weatherMode}, walkways=${activeWalkMaterialLabel}, ground=${bedsText}, ${stats.treeCount} mature trees, ${living.peopleDensity} campus people (${living.peopleStyle}).`;
+    },
+    hideAnalyticalOverlays: () => {
+      const prev = {
+        contours: drafting.contoursGroup.visible,
+        water: living.waterFlowGroup.visible,
+        circ: living.circulationGroup.visible
+      };
+      drafting.contoursGroup.visible = false;
+      living.waterFlowGroup.visible = false;
+      living.circulationGroup.visible = false;
+      return prev;
+    },
+    restoreAnalyticalOverlays: (prev) => {
+      if (!prev) return;
+      drafting.contoursGroup.visible = prev.contours;
+      living.waterFlowGroup.visible = prev.water;
+      living.circulationGroup.visible = prev.circ;
+    }
+  });
 
   inspector.drafting = drafting;
   inspector.isInteractionBlocked = () => drafting.isActive();
@@ -365,13 +391,28 @@ async function initStudio() {
     const on = e.target.checked;
     living.setWaterFlowVisible(on);
     $('hydroLegend')?.classList.toggle('hidden', !on);
-    showToast(on ? 'Live Stormwater Flow: Monroe downspouts (DS2–DS4) to storm drains (D1–D7)' : 'Stormwater flow overlay hidden');
+    showToast(on ? 'Full-Site 32-Path Stormwater Flow: Monroe downspouts (DS2–DS4) to drains (D1–D7)' : 'Stormwater flow overlay hidden');
+  });
+
+  const syncContoursToggle = (on) => {
+    drafting.setContoursVisible(on);
+    if ($('chkContours')) $('chkContours').checked = on;
+    if ($('chkContoursScene')) $('chkContoursScene').checked = on;
+    showToast(on ? "1-ft Topographic Contours (674'–678' NAVD88) ON in 3D" : '1-ft Contours hidden');
+  };
+  $('chkContoursScene')?.addEventListener('change', (e) => syncContoursToggle(e.target.checked));
+
+  $('chkCirculation')?.addEventListener('change', (e) => {
+    const on = e.target.checked;
+    living.setCirculationVisible(on);
+    $('circLegend')?.classList.toggle('hidden', !on);
+    showToast(on ? 'S23 Student Circulation Tally (10/7/2/1), DL1–DL4 Desire Lines & ADA Pinches ON' : 'Circulation overlay hidden');
   });
 
   // ── 3D Lumion Fescue Grass & 2K Anti-Tiling Material Studio ──
   $('chkGrass3D')?.addEventListener('change', (e) => {
     grass.setEnabled(e.target.checked);
-    showToast(e.target.checked ? '3D Lumion Fescue Grass ON (75K GPU blades)' : '3D Grass hidden (flat turf base)');
+    showToast(e.target.checked ? '3D Lumion Fescue Grass ON (165K GPU blades)' : '3D Grass hidden (flat turf base)');
   });
 
   $('grassHeightSlider')?.addEventListener('input', (e) => {
@@ -390,7 +431,10 @@ async function initStudio() {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-walk-mat]').forEach((b) => b.classList.toggle('active', b === btn));
       const label = studioAssets.setWalkwayMaterial(btn.dataset.walkMat);
-      if (label) showToast(`Walkway PBR Material: ${label}`);
+      if (label) {
+        activeWalkMaterialLabel = label;
+        showToast(`Walkway PBR Material: ${label}`);
+      }
     });
   });
 
@@ -562,10 +606,7 @@ async function initStudio() {
     syncDraftUI();
   };
 
-  $('chkContours')?.addEventListener('change', (e) => {
-    drafting.setContoursVisible(e.target.checked);
-    showToast(e.target.checked ? "1-ft Topographic Contours (674'–678' NAVD88) ON" : 'Contours hidden');
-  });
+  $('chkContours')?.addEventListener('change', (e) => syncContoursToggle(e.target.checked));
 
   $('btnJumpOrthoDD')?.addEventListener('click', () => {
     studioScene.setProjectionMode('ortho');

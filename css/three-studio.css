@@ -1567,6 +1567,10 @@ input[type="range"] {
 .hydro-dot.sheet { background: #7dd3fc; }
 .hydro-dot.drain { background: #06b6d4; border: 1.5px solid #e0f2fe; }
 .hydro-dot.basin { background: #10b981; box-shadow: 0 0 8px #34d399; }
+.circ-legend { top: 118px; border-color: rgba(245, 158, 11, 0.45); }
+.hydro-dot.perim { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+.hydro-dot.desire { background: #fef08a; border: 1px dashed #eab308; }
+.hydro-dot.pinch { background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
 
 /* ── Custom Texture Upload Row ── */
 .custom-tex-row {
