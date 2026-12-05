@@ -16,10 +16,19 @@ const WGS84_A = 6378137.0;
 const WGS84_F = 1.0 / 298.257223563;
 const WGS84_E2 = 2.0 * WGS84_F - WGS84_F * WGS84_F;
 
-// Exact world-space cutout rectangles (in local glTF ENU meters) so streaming campus 3D tiles
-// NEVER bleed into our crisp modeled Monroe Hall, McNair Hall, West Wing, or Inspiration Courtyard!
-const CUTOUT_PHOTOREAL = { minX: -49.5, maxX: 45.5, minZ: -55.5, maxZ: 31.5 }; // Includes clean East Parking Lot
-const CUTOUT_OSM_BLDGS = { minX: -49.5, maxX: 20.5, minZ: -55.5, maxZ: 31.5 }; // Removes OSM Monroe/McNair/West Wing only
+// Tailored 4-zone architectural cutout (exact silhouette of Monroe Hall, McNair Hall,
+// West Academic Wing, Inspiration Courtyard & Clean Asphalt East Parking Lot — zero empty corners!).
+// Mode 1 (Photoreal 3D): includes East Parking Lot so our crisp painted asphalt lot replaces melted cars.
+// Mode 2 (OSM Massing): excludes only the 3 modeled building zones so surrounding OSM buildings frame the lot.
+const CUTOUT_GLSL_FN = `
+bool avaInCourtyardCutout(vec2 wp, float includeEastLot) {
+  bool inMain        = (wp.x > -49.0 && wp.x < 20.2 && wp.y > -34.5 && wp.y < 14.5);
+  bool inMonroeNorth = (wp.x > -17.0 && wp.x < 19.0 && wp.y > -55.2 && wp.y <= -34.0);
+  bool inMcNairSouth = (wp.x > -19.2 && wp.x < 10.0 && wp.y >= 14.0 && wp.y < 30.8);
+  bool inEastLot     = (includeEastLot > 0.5) && (wp.x >= 19.0 && wp.x < 45.0 && wp.y > -27.5 && wp.y < 15.5);
+  return inMain || inMonroeNorth || inMcNairSouth || inEastLot;
+}
+`;
 
 function buildEcefToGltfEnuMatrix(latDeg, lngDeg, heightM) {
   const lat = THREE.MathUtils.degToRad(latDeg);
@@ -71,10 +80,9 @@ export class StudioCampusTiles {
     this._switching = false;
     this._tilesLoadedCount = 0;
 
-    // Shared GPU cutout uniforms updated automatically when switching between Photoreal & OSM modes
+    // Shared GPU cutout uniform updated automatically when switching between Photoreal & OSM modes
     this._cutoutUniforms = {
-      uCutMinXZ: { value: new THREE.Vector2(CUTOUT_PHOTOREAL.minX, CUTOUT_PHOTOREAL.minZ) },
-      uCutMaxXZ: { value: new THREE.Vector2(CUTOUT_PHOTOREAL.maxX, CUTOUT_PHOTOREAL.maxZ) }
+      uIncludeEastLot: { value: 1.0 }
     };
 
     // Architectural warm-stone material for OSM 3D Campus Massing mode
@@ -84,7 +92,7 @@ export class StudioCampusTiles {
       metalness: 0.02,
       envMapIntensity: 0.35
     });
-    this._injectCutoutShader(this._osmWallMat, 'ava-campus-osm-cutout-v1');
+    this._injectCutoutShader(this._osmWallMat, 'ava-campus-osm-cutout-v2');
   }
 
   async init() {
@@ -148,8 +156,7 @@ export class StudioCampusTiles {
     const prevCompile = mat.onBeforeCompile;
     mat.onBeforeCompile = (shader, renderer) => {
       if (typeof prevCompile === 'function') prevCompile(shader, renderer);
-      shader.uniforms.uCutMinXZ = u.uCutMinXZ;
-      shader.uniforms.uCutMaxXZ = u.uCutMaxXZ;
+      shader.uniforms.uIncludeEastLot = u.uIncludeEastLot;
 
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vAvaTileWorld;')
@@ -161,13 +168,12 @@ export class StudioCampusTiles {
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform vec2 uCutMinXZ;\nuniform vec2 uCutMaxXZ;\nvarying vec3 vAvaTileWorld;'
+          `#include <common>\nuniform float uIncludeEastLot;\nvarying vec3 vAvaTileWorld;\n${CUTOUT_GLSL_FN}`
         )
         .replace(
           '#include <clipping_planes_fragment>',
           `#include <clipping_planes_fragment>
-          if (vAvaTileWorld.x > uCutMinXZ.x && vAvaTileWorld.x < uCutMaxXZ.x &&
-              vAvaTileWorld.z > uCutMinXZ.y && vAvaTileWorld.z < uCutMaxXZ.y) {
+          if (avaInCourtyardCutout(vAvaTileWorld.xz, uIncludeEastLot)) {
             discard;
           }`
         );
@@ -206,12 +212,10 @@ export class StudioCampusTiles {
       }
 
       const isPhotoreal = mode === 'photoreal';
-      const cut = isPhotoreal ? CUTOUT_PHOTOREAL : CUTOUT_OSM_BLDGS;
-      this._cutoutUniforms.uCutMinXZ.value.set(cut.minX, cut.minZ);
-      this._cutoutUniforms.uCutMaxXZ.value.set(cut.maxX, cut.maxZ);
+      this._cutoutUniforms.uIncludeEastLot.value = isPhotoreal ? 1.0 : 0.0;
 
-      // Clip the studio ground apron strictly inside our courtyard + parking block when streaming
-      // full Photorealistic Google 3D Tiles so surrounding NC A&T grounds/roads/buildings show seamlessly!
+      // Clip the studio ground apron strictly inside our tailored courtyard + parking silhouette when
+      // streaming full Photorealistic Google 3D Tiles so NC A&T campus grounds/buildings meet seamlessly!
       this.assets.setApronCutoutMode?.(isPhotoreal);
       this.group.visible = true;
 
@@ -232,16 +236,19 @@ export class StudioCampusTiles {
         apiToken: this._cesiumToken,
         assetId,
         autoRefreshToken: true,
-        useRecommendedSettings: true
+        useRecommendedSettings: false
       }));
 
-      // Balance sharp nearby NC A&T campus detail (Graham, Fort IRC, Gibbs, Student Center) with fast 30-60 FPS
-      tiles.errorTarget = isPhotoreal ? 14 : 10;
-      tiles.maxDepth = 16;
-      tiles.lruCache.minSize = 180;
-      tiles.lruCache.maxSize = 420;
-      tiles.downloadQueue.maxJobs = 8;
-      tiles.parseQueue.maxJobs = 4;
+      // CRITICAL: Google Photorealistic 3D Tiles octree refines to depth 22-25 for crisp campus buildings!
+      // Leaving maxDepth = Infinity (never capping at 16!) lets Graham, Fort IRC, Gibbs, Hines & Student Center
+      // stream at full photorealistic resolution all around our Inspiration Courtyard cutout!
+      tiles.errorTarget = isPhotoreal ? 10 : 8;
+      tiles.maxDepth = Infinity;
+      tiles.loadSiblings = true;
+      tiles.lruCache.minSize = 300;
+      tiles.lruCache.maxSize = 750;
+      tiles.downloadQueue.maxJobs = 14;
+      tiles.parseQueue.maxJobs = 6;
 
       tiles.addEventListener('load-model', ({ scene }) => {
         this._tilesLoadedCount++;
@@ -255,7 +262,7 @@ export class StudioCampusTiles {
               if (!m) continue;
               if (m.map) m.map.anisotropy = 4;
               // Keep photogrammetry daylight crisp & natural with our courtyard cutout shader
-              this._injectCutoutShader(m, `ava-google3d-cutout-${m.type}-v1`);
+              this._injectCutoutShader(m, `ava-google3d-cutout-${m.type}-v2`);
             }
           } else {
             obj.castShadow = true;

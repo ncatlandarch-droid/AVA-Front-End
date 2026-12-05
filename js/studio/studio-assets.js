@@ -169,24 +169,24 @@ export class StudioAssets {
           float mowCoord = (vTurfWorldPos.x * 0.78 + vTurfWorldPos.z * 0.62) / 2.2;
           float mowBand = smoothstep(-0.35, 0.35, sin(mowCoord * 3.14159265));
           float stripeGain = mix(0.955, 1.045, mowBand);
-          // Gentle natural Piedmont lawn tone undulation (no harsh blotches)
+          // Gentle natural Piedmont lawn tone undulation (deep lush campus tall fescue — never chartreuse!)
           float lawnM1 = sin(vTurfWorldPos.x * 0.24 + cos(vTurfWorldPos.z * 0.21)) * cos(vTurfWorldPos.z * 0.27);
           float lawnM2 = sin(vTurfWorldPos.x * 0.72 - vTurfWorldPos.z * 0.58) * 0.5;
           float organic = 1.0 + (lawnM1 * 0.6 + lawnM2 * 0.4) * 0.095;
-          diffuseColor.rgb *= vec3(organic * stripeGain * 0.98, organic * stripeGain * 1.02, organic * stripeGain * 0.94);`
+          diffuseColor.rgb *= vec3(organic * stripeGain * 0.82, organic * stripeGain * 0.89, organic * stripeGain * 0.76);`
         )
         .replace(
           '#include <lights_fragment_end>',
           `#include <lights_fragment_end>
           // Velvety grazing-angle sunlit fescue sheen (soft microfiber fuzz look without spiky polygons!)
           vec3 tView = normalize(vViewPosition);
-          float tGrazing = pow(1.0 - clamp(dot(geometryNormal, tView), 0.0, 1.0), 2.6);
+          float tGrazing = pow(1.0 - clamp(dot(geometryNormal, tView), 0.0, 1.0), 2.8);
           vec3 tSunV = normalize((viewMatrix * vec4(uTurfSunDir, 0.0)).xyz);
           float tSunLit = clamp(dot(geometryNormal, tSunV) * 0.7 + 0.3, 0.0, 1.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.98, 1.12, 0.58) * (tGrazing * tSunLit * 0.22);`
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.88, 1.04, 0.54) * (tGrazing * tSunLit * 0.16);`
         );
     };
-    mat.customProgramCacheKey = () => 'ava-velvety-mowed-turf-v22';
+    mat.customProgramCacheKey = () => 'ava-velvety-mowed-turf-v23';
   }
 
   _applyMacroGroundBreakup(mat, strength = 0.14, dualScaleBlend = 0.34) {
@@ -267,11 +267,11 @@ export class StudioAssets {
     this._turfMat = new THREE.MeshStandardMaterial({
       map: turfMap,
       normalMap: turfNorm,
-      normalScale: new THREE.Vector2(0.88, 0.88),
+      normalScale: new THREE.Vector2(1.12, 1.12),
       roughnessMap: turfRough,
       roughness: turfRough ? 0.96 : 0.92,
       metalness: 0.0,
-      envMapIntensity: 0.34,
+      envMapIntensity: 0.32,
       side: THREE.DoubleSide
     });
     this._applyVelvetyMowedTurfShader(this._turfMat);
@@ -395,7 +395,11 @@ export class StudioAssets {
           '#include <clipping_planes_fragment>',
           `#include <clipping_planes_fragment>
           if (uApronClipEnabled > 0.5) {
-            if (vCtxPos.x < -50.2 || vCtxPos.x > 46.2 || vCtxPos.z < -56.2 || vCtxPos.z > 32.2) {
+            bool keepMain   = (vCtxPos.x > -49.5 && vCtxPos.x < 20.6 && vCtxPos.z > -35.0 && vCtxPos.z < 15.0);
+            bool keepMonroe = (vCtxPos.x > -17.5 && vCtxPos.x < 19.5 && vCtxPos.z > -55.7 && vCtxPos.z <= -33.8);
+            bool keepMcNair = (vCtxPos.x > -19.7 && vCtxPos.x < 10.5 && vCtxPos.z >= 13.8 && vCtxPos.z < 31.3);
+            bool keepLot    = (vCtxPos.x >= 18.8 && vCtxPos.x < 45.6 && vCtxPos.z > -28.0 && vCtxPos.z < 16.0);
+            if (!(keepMain || keepMonroe || keepMcNair || keepLot)) {
               discard;
             }
           }`
@@ -445,7 +449,7 @@ export class StudioAssets {
           diffuseColor.rgb *= col;`
         );
     };
-    cleanApronMat.customProgramCacheKey = () => 'ava-clean-arch-context-v2';
+    cleanApronMat.customProgramCacheKey = () => 'ava-clean-arch-context-v3';
 
     // 3. Optional Historical May 30 Pix4D Ortho Photo material (OFF by default — clean twin first!)
     const colorTex = this.texLoader.load(o.jpgUrl);
