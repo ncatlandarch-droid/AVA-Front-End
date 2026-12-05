@@ -21,7 +21,7 @@ import math
 import numpy as np
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
-from shapely.geometry import Polygon, MultiPolygon, MultiPoint, box
+from shapely.geometry import Polygon, MultiPolygon, MultiPoint, LineString, box
 from shapely.ops import unary_union
 import trimesh
 
@@ -179,7 +179,7 @@ def main():
 
     cat_xy = {
         "walks": [], "covered": [], "lawn": [], "seating": [],
-        "stairs": [], "awnings": [], "sculpture": [], "lights": {}
+        "stairs": [], "awnings": [], "sculpture": [], "equipment": [], "lights": {}
     }
     ground_pts_3d = []
 
@@ -210,6 +210,8 @@ def main():
             cat_xy["lights"].setdefault(base_id, {"name": pinfo["name"], "pts": []})["pts"].append(v[:, [0, 2]])
         elif cat == "sculpture":
             cat_xy["sculpture"].append(v[:, [0, 2]])
+        elif cat == "equipment":
+            cat_xy["equipment"].append(v[:, [0, 2]])
 
     # 1. Extract 2D CAD polygons for each courtyard layer
     layers = {}
@@ -289,7 +291,53 @@ def main():
     min_ft = int(math.ceil(float(H_ft[valid_mask].min())))
     max_ft = int(math.floor(float(H_ft[valid_mask].max())))
     levels = list(range(min_ft, max_ft + 1))
-    contours = marching_squares_contours(H_ft, xs, zs, valid_mask, levels)
+    raw_contours = marching_squares_contours(H_ft, xs, zs, valid_mask, levels)
+
+    # 3b. Architectural Grading-Plan Clipping: break 1-ft contours cleanly at the faces of
+    #     seat walls, stairs, sculpture plinth, HVAC pads, and building footprints so contours
+    #     NEVER roll across or climb over architectural elements — strictly bare landform!
+    obstacle_shapes = []
+    for ring in layers.get("L-SITE-WALL", []):
+        if len(ring) >= 3:
+            obstacle_shapes.append(Polygon(ring).buffer(0.32, join_style=2))
+    for ring in layers.get("L-SITE-SCUL", []):
+        if len(ring) >= 3:
+            obstacle_shapes.append(Polygon(ring).buffer(0.42, join_style=2))
+    if cat_xy["equipment"]:
+        eq_polys = raster_footprint_polygons(np.vstack(cat_xy["equipment"]), cell=0.25, simplify_tol=0.12, min_area=0.15)
+        for ring in eq_polys:
+            if len(ring) >= 3:
+                obstacle_shapes.append(Polygon(ring).buffer(0.42, join_style=2))
+    for b in layers.get("A-BLDG-OUTL", []):
+        if len(b.get("ring", [])) >= 3:
+            obstacle_shapes.append(Polygon(b["ring"]).buffer(0.35, join_style=2))
+
+    arch_obstacles = unary_union(obstacle_shapes) if obstacle_shapes else None
+
+    contours = []
+    for lvl_obj in raw_contours:
+        clipped_polys = []
+        for poly in lvl_obj.get("polylines", []):
+            if len(poly) < 2:
+                continue
+            ls = LineString(poly)
+            geom = ls.difference(arch_obstacles) if arch_obstacles is not None else ls
+            if geom.is_empty:
+                continue
+            pieces = list(geom.geoms) if hasattr(geom, "geoms") else [geom]
+            for piece in pieces:
+                if piece.geom_type != "LineString" or piece.length < 0.90:
+                    continue
+                coords = [[round(float(x), 3), round(float(z), 3)] for x, z in piece.coords]
+                if len(coords) >= 2:
+                    clipped_polys.append(coords)
+        if clipped_polys:
+            contours.append({
+                "elevFt": lvl_obj["elevFt"],
+                "elevLocalM": lvl_obj["elevLocalM"],
+                "major": lvl_obj["major"],
+                "polylines": clipped_polys
+            })
 
     # Sample 12 clean spot elevations across plaza, corners & drains for Sheet L-101 & DXF
     spot_queries = [
@@ -314,7 +362,7 @@ def main():
         })
 
     cad_data = {
-        "version": "phase-b-cad-v1",
+        "version": "phase-b-cad-v2-landform-clipped",
         "units": "meters_enu_gltf",
         "feetFactor": M_TO_FT,
         "datumElevM": UTM_ORIGIN_Z_M,

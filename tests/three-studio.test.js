@@ -55,6 +55,7 @@ const modules = [
   'js/studio/studio-ava-bridge.js',
   'js/studio/studio-living.js',
   'js/studio/studio-grass.js',
+  'js/studio/studio-campus-tiles.js',
   'js/studio/studio-xr.js',
   'js/studio/studio-drafting.js',
   'js/studio/studio-dxf.js',
@@ -79,7 +80,7 @@ assert.ok(html.includes('dayOfYearSlider'), 'studio.html must include 365-day Se
 assert.ok(html.includes('chkArchPbr'), 'studio.html must include Architectural PBR Finish toggle');
 assert.ok(html.includes('southern_magnolia') && html.includes('foster_holly'), 'studio.html must expose evergreen species');
 assert.ok(html.includes('tab-ddcd') && html.includes('btnExportDXF') && html.includes('sheetModal'), 'studio.html must expose Phase B DD/CD controls & Sheet Modal');
-assert.ok(html.includes('@sparkjsdev/spark') && html.includes('splatOpacitySlider') && html.includes('data-pstyle="dressed"') && html.includes('chkGrass3D') && html.includes('grassHeightSlider') && html.includes('hydroLegend'), 'studio.html must expose animated 3D people, Lumion 3D grass, hydrology legend & optional 3DGS controls');
+assert.ok(html.includes('@sparkjsdev/spark') && html.includes('3d-tiles-renderer') && html.includes('data-campus-tiles') && html.includes('chkRenderAggieLife') && html.includes('splatOpacitySlider') && html.includes('data-pstyle="dressed"') && html.includes('chkGrass3D') && html.includes('grassHeightSlider') && html.includes('hydroLegend'), 'studio.html must expose animated 3D people, live campus 3D tiles, Aggie AI render toggle, 2K lawn/grass, hydrology legend & optional 3DGS controls');
 assert.ok(css.includes('--aggie-blue') && css.includes('.sheet-preview-stage') && css.includes('.reality-panel'), 'three-studio.css must include AVA brand, sheet & 3DGS styles');
 assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(html), 'studio.html must contain zero generic emoji');
 console.log('PASS [2/6]: studio.html & css/three-studio.css pass Phase A+B+C UI, 8-species & zero-emoji checks');

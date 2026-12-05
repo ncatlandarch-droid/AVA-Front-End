@@ -949,7 +949,7 @@ export class StudioLiving {
         const t = i / steps;
         const x = dl.a[0] + dx * t;
         const z = dl.a[1] + dz * t;
-        const y = this.assets._sampleGroundY(x, z, 0.8) + 0.19;
+        const y = this.assets._sampleLandformY(x, z, 0.8) + 0.09;
         const seg = new THREE.Mesh(dashGeo, dashMat);
         seg.position.set(x, y, z);
         seg.rotation.y = yaw;
@@ -967,7 +967,7 @@ export class StudioLiving {
     pinchGeo.rotateX(-Math.PI / 2);
     const pinchMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
     for (const p of pinches) {
-      const y = this.assets._sampleGroundY(p.xz[0], p.xz[1], 0.8) + 0.21;
+      const y = this.assets._sampleLandformY(p.xz[0], p.xz[1], 0.8) + 0.10;
       const ring = new THREE.Mesh(pinchGeo, pinchMat);
       ring.position.set(p.xz[0], y, p.xz[1]);
       ring.renderOrder = 7;
@@ -1036,7 +1036,7 @@ export class StudioLiving {
           r.age = 0;
           const rx = -18 + Math.random() * 34;
           const rz = -20 + Math.random() * 24;
-          const ry = this.assets._sampleGroundY(rx, rz, 0.5) + 0.04;
+          const ry = this.assets._sampleLandformY(rx, rz, 0.5) + 0.04;
           r.mesh.position.set(rx, ry, rz);
         }
         r.mesh.scale.setScalar(0.5 + r.age * 2.8);

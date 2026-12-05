@@ -126,7 +126,7 @@ export class StudioDrafting {
 
   async loadCadVectors() {
     try {
-      const res = await fetch('data/models/studio/ic-cad-vectors.json?v=9');
+      const res = await fetch('data/models/studio/ic-cad-vectors.json?v=22');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       this.cadData = await res.json();
       this._buildContoursGeometry();
@@ -146,54 +146,58 @@ export class StudioDrafting {
     for (const level of this.cadData.contours) {
       const isMajor = !!level.major;
       const col = isMajor ? 0xf59e0b : 0xfde68a;
-      const radius = isMajor ? 0.062 : 0.036;
+      const radius = isMajor ? 0.048 : 0.028;
       const mat = new THREE.MeshBasicMaterial({
         color: col,
         transparent: true,
-        opacity: isMajor ? 0.94 : 0.74,
+        opacity: isMajor ? 0.94 : 0.78,
         depthWrite: false
       });
 
       for (const poly of (level.polylines || [])) {
         if (poly.length < 2) continue;
         const pts3 = poly.map(([x, z]) => {
-          const gy = this.assets._sampleGroundY(x, z, level.elevLocalM);
-          return new THREE.Vector3(x, Math.max(gy, level.elevLocalM) + 0.18, z);
+          // Raycast strictly bare landform (lawn + walks + covered) — NEVER climbs seat walls, stairs, or awnings!
+          const rawY = this.assets._sampleLandformY(x, z, level.elevLocalM);
+          const safeY = Math.abs(rawY - level.elevLocalM) > 0.75 ? level.elevLocalM : rawY;
+          return new THREE.Vector3(x, safeY + 0.06, z);
         });
         const curve = new THREE.CatmullRomCurve3(pts3, false);
-        const segs = Math.max(12, Math.min(90, pts3.length * 2));
+        const segs = Math.max(8, Math.min(90, pts3.length * 3));
         const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, radius, 5, false), mat);
         tube.renderOrder = 10;
         this.contoursGroup.add(tube);
 
-        if (pts3.length >= 6) {
+        if (pts3.length >= 5) {
           const mid = pts3[Math.floor(pts3.length * 0.5)];
           const sp = makeLabelSprite(
             `${level.elevFt}'`,
             isMajor ? 'rgba(120,53,15,0.92)' : 'rgba(15,23,42,0.82)',
             isMajor ? '#fef08a' : '#e2e8f0',
             isMajor ? '#f59e0b' : '#94a3b8',
-            isMajor ? 2.1 : 1.75
+            isMajor ? 2.0 : 1.65
           );
-          sp.position.set(mid.x, mid.y + 0.55, mid.z);
+          sp.position.set(mid.x, mid.y + 0.42, mid.z);
           this.contoursGroup.add(sp);
         }
       }
     }
 
-    // Spot elevation markers (+) across key courtyard benchmarks
+    // Spot elevation markers (+) across key courtyard benchmarks (strictly on landform grade)
     const crossMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     const barGeo = new THREE.BoxGeometry(0.42, 0.04, 0.07);
     for (const s of (this.cadData.spotElevations || [])) {
       const [sx, sz] = s.xz;
-      const sy = Math.max(this.assets._sampleGroundY(sx, sz, s.elevLocalM), s.elevLocalM) + 0.18;
+      const rawY = this.assets._sampleLandformY(sx, sz, s.elevLocalM);
+      const safeY = Math.abs(rawY - s.elevLocalM) > 0.75 ? s.elevLocalM : rawY;
+      const sy = safeY + 0.06;
       const b1 = new THREE.Mesh(barGeo, crossMat);
       const b2 = new THREE.Mesh(barGeo, crossMat);
       b2.rotation.y = Math.PI / 2;
       b1.position.set(sx, sy, sz);
       b2.position.set(sx, sy, sz);
-      const sp = makeLabelSprite(`+${s.elevFt.toFixed(1)}'`, 'rgba(0,46,93,0.90)', '#bae6fd', '#38bdf8', 2.45);
-      sp.position.set(sx, sy + 0.65, sz);
+      const sp = makeLabelSprite(`+${s.elevFt.toFixed(1)}'`, 'rgba(0,46,93,0.90)', '#bae6fd', '#38bdf8', 2.35);
+      sp.position.set(sx, sy + 0.52, sz);
       this.contoursGroup.add(b1, b2, sp);
     }
   }

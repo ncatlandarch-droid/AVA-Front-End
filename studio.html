@@ -9,13 +9,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/three-studio.css?v=21" />
+  <link rel="stylesheet" href="css/three-studio.css?v=22" />
 
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+        "3d-tiles-renderer": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.js",
+        "3d-tiles-renderer/plugins": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.plugins.js",
         "@sparkjsdev/spark": "https://sparkjs.dev/releases/spark/2.4.0/spark.module.js"
       }
     }
@@ -332,10 +334,10 @@
             </div>
             <label class="toggle-row">
               <span>
-                <strong>3D Lumion Fescue Grass</strong>
-                <small>165,000+ swaying GPU blades with sun shadows</small>
+                <strong>Optional 3D Meadow Grass Blades</strong>
+                <small>Off by default · velvety 2K mowed fescue turf active</small>
               </span>
-              <input type="checkbox" id="chkGrass3D" checked />
+              <input type="checkbox" id="chkGrass3D" />
             </label>
             <label class="slider-row" for="grassHeightSlider">
               <span>Mow Height</span>
@@ -368,12 +370,18 @@
           <div class="panel-group">
             <div class="group-head">
               <h3>Architectural Layers</h3>
-              <span class="mini-badge">v13 Unified</span>
+              <span id="campusTilesBadge" class="mini-badge green">Google 3D Campus</span>
             </div>
-            <label class="toggle-row">
+            <div class="sub-label">Surrounding NC A&amp;T Campus (Live 3D Tiles)</div>
+            <div class="preset-grid-3" role="group" aria-label="Surrounding campus 3D tiles mode">
+              <button type="button" class="seg-btn active" data-campus-tiles="photoreal">Photoreal 3D</button>
+              <button type="button" class="seg-btn" data-campus-tiles="osm">OSM Massing</button>
+              <button type="button" class="seg-btn" data-campus-tiles="off">Off</button>
+            </div>
+            <label class="toggle-row" style="margin-top:4px;">
               <span>
                 <strong>Architectural PBR Finish</strong>
-                <small>Mowed fescue turf, broom concrete &amp; limestone</small>
+                <small>Velvety 2K mowed turf, broom concrete &amp; limestone</small>
               </span>
               <input type="checkbox" id="chkArchPbr" checked />
             </label>
@@ -639,8 +647,15 @@
               <span class="mini-badge green">Secure Proxy</span>
             </div>
             <p class="panel-note">
-              <strong>Faithful 1:1 Default:</strong> Leave the prompt blank to render the exact 3D model in front of you into a clean, Lumion-grade photograph <em>without inventing unmodeled changes</em>. Type edits below only when you want AVA to redesign elements.
+              <strong>Architecture Locked 1:1 + Aggie Campus Life:</strong> Leave the prompt blank to photograph your exact 3D model &amp; surrounding NC A&amp;T skyline with zero architectural changes while bringing candid Aggie students to life.
             </p>
+            <label class="toggle-row" style="margin-bottom:6px;">
+              <span>
+                <strong>Include Photoreal NC A&amp;T Students &amp; Faculty</strong>
+                <small>Candid Aggie campus life on walks &amp; seat walls (buildings stay locked 1:1)</small>
+              </span>
+              <input type="checkbox" id="chkRenderAggieLife" checked />
+            </label>
 
             <div class="sub-label">Quick Architectural Style Presets</div>
             <div class="chip-stack" id="renderPresets">
@@ -747,6 +762,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=21"></script>
+  <script type="module" src="js/studio/studio-main.js?v=22"></script>
 </body>
 </html>

@@ -59,6 +59,7 @@ export class StudioAssets {
     this.studio.excludeFromAmbientOcclusion?.(this.bedsGroup);
 
     this.partMeshes = [];
+    this.landformMeshes = []; // Strictly bare landform surfaces: lawn, walks, covered (NEVER walls, stairs, awnings!)
     this.lawnMeshes = [];
     this.contextMeshes = [];
     this.treeTemplates = {};
@@ -69,6 +70,7 @@ export class StudioAssets {
     this.dayOfYear = 172; // June 21
     this.archPbrActive = true;
     this.planOverlayActive = false;
+    this.grass3dActive = false;
 
     this._rawCourtyardMats = new Map();
     this._archCourtyardMats = new Map();
@@ -125,13 +127,66 @@ export class StudioAssets {
   }
 
   _loadRepeatingTex(url, isColor, repeatX = 1, repeatY = 1) {
-    const tex = this.texLoader.load(`${url}?v=19`);
+    const tex = this.texLoader.load(`${url}?v=22`);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
     tex.anisotropy = 8;
     if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
+  }
+
+  _applyVelvetyMowedTurfShader(mat) {
+    // Crisp Lumion-grade manicured fescue turf shader:
+    //  - Dual-scale rotated anti-tiling (zero grid repetition across large lawns!)
+    //  - Subtle diagonal NC A&T campus mower stripes (2.2 m swath width, gentle sheen shift)
+    //  - Soft organic micro-tone variation + velvety grazing-angle sunlit fescue scatter
+    const studioRef = this.studio;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTurfSunDir = { value: studioRef.sunDir };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTurfWorldPos;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTurfWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uTurfSunDir;\nvarying vec3 vTurfWorldPos;')
+        .replace(
+          '#include <map_fragment>',
+          `#ifdef USE_MAP
+            vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+            // Dual-scale rotated sample eliminates any visible repeat seam across open lawn panels
+            mat2 tRot = mat2(0.7986, -0.6018, 0.6018, 0.7986);
+            vec2 tUv2 = tRot * (vMapUv * 0.41) + vec2(0.31, 0.67);
+            vec4 sampledAlt = texture2D( map, tUv2 );
+            float tBlend = 0.38 * (0.62 + 0.38 * sin(vTurfWorldPos.x * 0.29 + vTurfWorldPos.z * 0.24));
+            sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, sampledAlt.rgb, tBlend);
+            diffuseColor *= sampledDiffuseColor;
+          #endif`
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          // Subtle diagonal NC A&T grounds-crew mower stripes (~2.2 m swath)
+          float mowCoord = (vTurfWorldPos.x * 0.78 + vTurfWorldPos.z * 0.62) / 2.2;
+          float mowBand = smoothstep(-0.35, 0.35, sin(mowCoord * 3.14159265));
+          float stripeGain = mix(0.955, 1.045, mowBand);
+          // Gentle natural Piedmont lawn tone undulation (no harsh blotches)
+          float lawnM1 = sin(vTurfWorldPos.x * 0.24 + cos(vTurfWorldPos.z * 0.21)) * cos(vTurfWorldPos.z * 0.27);
+          float lawnM2 = sin(vTurfWorldPos.x * 0.72 - vTurfWorldPos.z * 0.58) * 0.5;
+          float organic = 1.0 + (lawnM1 * 0.6 + lawnM2 * 0.4) * 0.095;
+          diffuseColor.rgb *= vec3(organic * stripeGain * 0.98, organic * stripeGain * 1.02, organic * stripeGain * 0.94);`
+        )
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
+          // Velvety grazing-angle sunlit fescue sheen (soft microfiber fuzz look without spiky polygons!)
+          vec3 tView = normalize(vViewPosition);
+          float tGrazing = pow(1.0 - clamp(dot(geometryNormal, tView), 0.0, 1.0), 2.6);
+          vec3 tSunV = normalize((viewMatrix * vec4(uTurfSunDir, 0.0)).xyz);
+          float tSunLit = clamp(dot(geometryNormal, tSunV) * 0.7 + 0.3, 0.0, 1.0);
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.98, 1.12, 0.58) * (tGrazing * tSunLit * 0.22);`
+        );
+    };
+    mat.customProgramCacheKey = () => 'ava-velvety-mowed-turf-v22';
   }
 
   _applyMacroGroundBreakup(mat, strength = 0.14, dualScaleBlend = 0.34) {
@@ -212,14 +267,14 @@ export class StudioAssets {
     this._turfMat = new THREE.MeshStandardMaterial({
       map: turfMap,
       normalMap: turfNorm,
-      normalScale: new THREE.Vector2(1.15, 1.15),
+      normalScale: new THREE.Vector2(0.88, 0.88),
       roughnessMap: turfRough,
-      roughness: turfRough ? 1.0 : 0.94,
+      roughness: turfRough ? 0.96 : 0.92,
       metalness: 0.0,
-      envMapIntensity: 0.30,
+      envMapIntensity: 0.34,
       side: THREE.DoubleSide
     });
-    this._applyMacroGroundBreakup(this._turfMat, 0.18, 0.40);
+    this._applyVelvetyMowedTurfShader(this._turfMat);
 
     // 2K Broom-Finish Campus Concrete (default) + Lumion-style Anti-Tiling Shader
     const concMap = this._loadRepeatingTex(t.concreteAlbedo, true);
@@ -310,11 +365,16 @@ export class StudioAssets {
     const horizonMesh = new THREE.Mesh(horizonGeo, horizonMat);
     horizonMesh.position.set(-3, Math.min(0.25, outerY - 1.15), -9);
     horizonMesh.receiveShadow = true;
+    this._horizonMesh = horizonMesh;
     this.apronGroup.add(horizonMesh);
 
     // 2. Clean Unified 3D Architectural Context Material (DEFAULT — zero blurry multi-era drone imagery!)
     // Renders crisp weathered asphalt East Parking Lot with painted stalls & ADA bays + 6" concrete curb
     // + clean manicured campus surround directly on the exact bare-earth DSM mesh!
+    // When live Google Photorealistic 3D Tiles surround is active, uApronClipEnabled cleanly trims
+    // the apron right along the courtyard + East Parking Lot perimeter so zero ground overlaps Google 3D!
+    this._apronClipUniform = { value: 0.0 };
+    const apronClipU = this._apronClipUniform;
     const cleanApronMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.92,
@@ -325,11 +385,21 @@ export class StudioAssets {
       polygonOffsetUnits: 2
     });
     cleanApronMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uApronClipEnabled = apronClipU;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vCtxPos;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCtxPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vCtxPos;')
+        .replace('#include <common>', '#include <common>\nuniform float uApronClipEnabled;\nvarying vec3 vCtxPos;')
+        .replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
+          if (uApronClipEnabled > 0.5) {
+            if (vCtxPos.x < -50.2 || vCtxPos.x > 46.2 || vCtxPos.z < -56.2 || vCtxPos.z > 32.2) {
+              discard;
+            }
+          }`
+        )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
@@ -375,7 +445,7 @@ export class StudioAssets {
           diffuseColor.rgb *= col;`
         );
     };
-    cleanApronMat.customProgramCacheKey = () => 'ava-clean-arch-context-v1';
+    cleanApronMat.customProgramCacheKey = () => 'ava-clean-arch-context-v2';
 
     // 3. Optional Historical May 30 Pix4D Ortho Photo material (OFF by default — clean twin first!)
     const colorTex = this.texLoader.load(o.jpgUrl);
@@ -450,6 +520,9 @@ export class StudioAssets {
         obj.userData.partInfo = partInfo;
         this.partMeshes.push(obj);
         if (partInfo.category === 'lawn') this.lawnMeshes.push(obj);
+        if (partInfo.category === 'lawn' || partInfo.category === 'walks' || partInfo.category === 'covered') {
+          this.landformMeshes.push(obj);
+        }
       }
 
       const origMat = obj.material;
@@ -467,7 +540,7 @@ export class StudioAssets {
       // Prepare crisp Architectural PBR alternative for lawn, walks, covered paving, seating & stairs!
       const cat = partInfo?.category;
       if (cat === 'lawn') {
-        obj.userData.metricUvAttr = this._computeWorldMetricUVs(obj.geometry, 4.5);
+        obj.userData.metricUvAttr = this._computeWorldMetricUVs(obj.geometry, 3.2);
         this._archCourtyardMats.set(obj, this._turfMat.clone());
       } else if (cat === 'walks' || cat === 'covered') {
         obj.userData.metricUvAttr = this._computeWorldMetricUVs(obj.geometry, 3.05); // 5-ft concrete joint rhythm!
@@ -610,6 +683,14 @@ export class StudioAssets {
   _sampleGroundY(x, z, fallbackY = 0.4) {
     this._raycaster.set(new THREE.Vector3(x, 40, z), new THREE.Vector3(0, -1, 0));
     const hits = this._raycaster.intersectObjects(this.partMeshes, false);
+    return hits.length > 0 ? hits[0].point.y : fallbackY;
+  }
+
+  // Strictly samples bare landform grade (lawn, walks, covered paving ONLY — NEVER climbs walls, stairs, awnings, or sculpture!)
+  _sampleLandformY(x, z, fallbackY = 0.4) {
+    this._raycaster.set(new THREE.Vector3(x, 40, z), new THREE.Vector3(0, -1, 0));
+    const targets = this.landformMeshes.length ? this.landformMeshes : this.partMeshes;
+    const hits = this._raycaster.intersectObjects(targets, false);
     return hits.length > 0 ? hits[0].point.y : fallbackY;
   }
 
@@ -765,13 +846,18 @@ export class StudioAssets {
     this.plantedTrees.forEach((r) => this._applyGrowthAndPhenologyToTree(r));
   }
 
+  setGrass3dActive(flag) {
+    this.grass3dActive = !!flag;
+    this._applyTurfPhenology();
+  }
+
   _applyTurfPhenology() {
     const envPh = evaluateTurfAndBedPhenology(this.dayOfYear);
     if (this.archPbrActive && !this.planOverlayActive) {
+      const gain = this.grass3dActive ? 0.84 : 1.02;
       for (const mesh of this.lawnMeshes) {
         if (mesh.material && mesh.material.color) {
-          // Slightly richer dark-soil base under 3D grass blades so aerial & close-up depth look natural
-          mesh.material.color.copy(envPh.turfColor).multiplyScalar(0.84);
+          mesh.material.color.copy(envPh.turfColor).multiplyScalar(gain);
         }
       }
     }
@@ -1003,6 +1089,13 @@ export class StudioAssets {
   }
 
   setContextVisible(visible) { this.contextGroup.visible = !!visible; }
+  setApronCutoutMode(photorealActive) {
+    // When full Google Photorealistic 3D Tiles surround is streaming, trim the flat apron
+    // strictly inside our modeled courtyard + East Parking Lot block and hide the flat green horizon disk
+    // so live 3D NC A&T campus grounds, roads, trees & buildings meet our site seamlessly!
+    if (this._apronClipUniform) this._apronClipUniform.value = photorealActive ? 1.0 : 0.0;
+    if (this._horizonMesh) this._horizonMesh.visible = !photorealActive;
+  }
   setOrthoApronVisible(showPhotoOrtho) {
     // Toggle between Clean Unified 3D Context (default) and Historical May 30 Pix4D Ortho Photo!
     const mat = showPhotoOrtho ? this._photoApronMat : this._cleanApronMat;

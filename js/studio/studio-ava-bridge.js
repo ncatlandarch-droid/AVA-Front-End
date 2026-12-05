@@ -18,6 +18,7 @@ export class StudioAvaBridge {
     this.lastBeforeUrl = null;
     this.lastAfterUrl = null;
     this.isRendering = false;
+    this.includeAggieStudents = true; // Mandatory candid NC A&T Aggie students & faculty while locking architecture 1:1!
 
     this._bindModalEvents();
   }
@@ -67,21 +68,31 @@ PURE PLAN RULE: Zero floating text labels or callout boxes.
 USER REQUESTED EDITS: ${trimmed}`;
     }
 
+    const peopleBlock = this.includeAggieStudents
+      ? `PEOPLE (MANDATORY — AUTHENTIC NC A&T AGGIE CAMPUS LIFE):
+- Refine any 3D figures already visible in the frame AND naturally populate the courtyard with 4–7 hyperrealistic, candid North Carolina A&T State University students, faculty, and staff at MAXIMUM CLARITY.
+- The majority MUST be African American college-age students (with natural HBCU campus diversity) wearing authentic everyday campus attire including subtle NC A&T Aggie Blue (#004684) and Aggie Gold (#FDB927) hoodies, tees, backpacks, laptops, and smart-casual faculty attire.
+- Place students ONLY naturally on the ALREADY-MODELED surfaces: walking/conversing along the modeled concrete walkways, sitting/studying on the existing tiered concrete seat walls, or relaxing in the shade of the existing trees. NEVER invent unmodeled benches, tables, chairs, or structures for them, and NEVER block key building facades.
+- FACES & REALISM: Crystal-clear, portrait-sharp natural faces with visible skin texture, authentic candid expressions, natural fabric detail, and crisp grounded contact shadows under every shoe — indistinguishable from a real DSLR campus photograph.`
+      : `PEOPLE FIDELITY: Refine ONLY the people already visible in the exact locations and poses shown into candid, photorealistic NC A&T State University students, faculty, and staff (predominantly African American campus community). Do NOT add extra people or change their poses.`;
+
     if (isFaithfulOnly) {
       return `You are AVA (Adaptive Visualization Assistant), an architectural visualization photography engine by Think! Design and Planning, LLC.
-TASK: Render this exact 3D model viewport of Inspiration Courtyard at North Carolina A&T State University (Greensboro, NC) into a crystal-clear, magazine-grade architectural photograph (Lumion / Twinmotion / DSLR quality) — faithfully rendering ONLY what is modeled in front of you.${contextLine}
-STRICT 1:1 GEOMETRY & DESIGN LOCK (CRITICAL — CHANGE NOTHING):
-- Do NOT add, remove, move, or redesign ANY elements. Keep the EXACT camera framing, focal length, eye height, building facades (Monroe Hall north red-brick wing, McNair Hall south brick/concrete wing, West glazed connector), exact walkway layout & paving material shown, exact tiered concrete seat walls, exact bronze steel sculpture, exact light poles, and exact blue awnings.
-- Keep the EXACT vegetation modeled: preserve the exact tree positions, trunks, canopy silhouettes, and seasonal foliage color shown. If the courtyard shows clean mowed fescue lawn, keep it clean mowed fescue lawn — do NOT invent unmodeled flower beds, shrubs, benches, pergolas, fountains, or water features!
-- PEOPLE FIDELITY: Refine ONLY the people already visible in the exact locations and poses shown into candid, natural, photorealistic NC A&T State University students, faculty, and staff (predominantly African American campus community in natural everyday campus attire). Do NOT add extra crowds or change their poses.
-- PHOTOREAL UPGRADE ONLY: Replace CG shading with authentic real-world global illumination, natural sunlight bounce off red brick, crisp sky reflections in dark architectural glass, realistic fine-grained concrete/brick/asphalt surfaces, plush individual fescue grass blades, detailed tree bark and translucent leaves, and crisp natural DSLR depth & clarity.
+TASK: Render this exact 3D model viewport of Inspiration Courtyard at North Carolina A&T State University (Greensboro, NC) into a crystal-clear, magazine-grade architectural photograph (Lumion / DSLR Canon EOS R5 quality) — keeping EVERY architectural, landscape, and background building element 100% faithfully locked to what is modeled in front of you.${contextLine}
+STRICT 1:1 ARCHITECTURE & BACKGROUND LOCK (CRITICAL — DO NOT CHANGE ANY BUILDINGS OR SITE ELEMENTS):
+- Keep the EXACT camera framing, focal length, eye height, and horizon line.
+- FOREGROUND & COURTYARD ARCHITECTURE LOCKED 1:1: Preserve the exact building facades, rooflines, window counts, window mullions, brick color, and massing of Monroe Hall (red-brick north wing), McNair Hall (brick/concrete south tower & lower wing), and the West glazed connector. Preserve the exact walkway layout & paving material shown, exact tiered concrete seat walls, exact bronze steel sculpture, exact light poles, exact blue metal awnings, and exact HVAC units.
+- BACKGROUND CAMPUS SKYLINE LOCKED 1:1: Preserve the exact positions, heights, silhouettes, and layout of all surrounding NC A&T campus buildings and distant tree canopy visible behind and around Monroe & McNair Hall. Polish their photographic texture/lighting realism ONLY — NEVER invent new background towers, NEVER alter or relocate existing background buildings, and NEVER replace campus skyline with generic imaginary buildings!
+- VEGETATION LOCKED 1:1: Preserve the exact tree positions, trunks, canopy silhouettes, and seasonal foliage color shown. If the courtyard shows clean mowed fescue lawn, keep it clean mowed fescue lawn — do NOT invent unmodeled flower beds, shrubs, benches, pergolas, fountains, or water features!
+${peopleBlock}
+- PHOTOREAL UPGRADE ONLY: Replace CG shading with authentic real-world global illumination, natural sunlight bounce off red brick, crisp sky reflections in dark architectural glass, realistic fine-grained concrete/brick/asphalt surfaces, plush manicured fescue turf texture, detailed tree bark and translucent leaves, and crisp natural DSLR depth & clarity.
 - PURE PHOTOGRAPH RULE: Zero text overlays, zero watermarks, zero floating labels or diagrams.`;
     }
 
     return `You are AVA (Adaptive Visualization Assistant), an award-winning landscape architect by Think! Design and Planning, LLC.
-TASK: Render this exact 3D architectural model viewport of Inspiration Courtyard at NC A&T State University (Greensboro, NC — USDA Zone 7b Piedmont) into a breathtaking, hyperrealistic architectural photograph, applying ONLY the user's explicit design edits below while keeping all other modeled geometry locked.${contextLine}
-CAMERA & ARCHITECTURE LOCK (CRITICAL): Maintain the EXACT camera angle, focal length, eye height, and building geometry of Monroe Hall (red-brown brick north wing), McNair Hall (brick/concrete south tower), and the West glazed connector. Do NOT alter unmentioned trees, walls, or lawns.
-PEOPLE & LIFE: Refine modeled people (and any people requested) into candid, natural-looking NC A&T State University students, faculty, and staff (predominantly African American campus community in natural campus attire).
+TASK: Render this exact 3D architectural model viewport of Inspiration Courtyard at NC A&T State University (Greensboro, NC — USDA Zone 7b Piedmont) into a breathtaking, hyperrealistic architectural photograph, applying ONLY the user's explicit design edits below while keeping ALL architecture, buildings, and background campus context strictly locked.${contextLine}
+CAMERA, ARCHITECTURE & BACKGROUND LOCK (CRITICAL): Maintain the EXACT camera angle, focal length, eye height, building facades/windows of Monroe Hall, McNair Hall, West glazed connector, AND all surrounding background NC A&T campus buildings visible beyond the courtyard. NEVER reshape, invent, or relocate background buildings. Do NOT alter unmentioned trees, walls, or lawns.
+${peopleBlock}
 STORMWATER RULES (STRICT): NO decorative fountains, NO reflecting pools, NO open standing water unless explicitly requested.
 PURE PHOTOGRAPH RULE: Output a clean, unannotated architectural photograph ONLY — zero text overlays, zero callouts, zero arrows.
 USER REQUESTED EDITS: ${trimmed}`;

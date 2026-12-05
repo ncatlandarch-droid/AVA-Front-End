@@ -79,7 +79,9 @@ export class StudioGrass {
     // Exclude thin blades from GTAO post-pass to avoid screen-space halos while keeping real shadows!
     this.studio.excludeFromAmbientOcclusion?.(this.group);
 
-    this.enabled = true;
+    this.enabled = false;
+    this.group.visible = false;
+    this._built = false;
     this.bladeHeightInches = 3.5; // Lumion-style Mow Height (1.5" .. 6.5")
     this.wildness = 0.45;         // Lumion-style Wildness / Clumping (0.0 .. 1.0)
     this.windStrength = 1.0;
@@ -99,7 +101,8 @@ export class StudioGrass {
   }
 
   init() {
-    this._buildInstancedLawn();
+    // Lazy build: velvety 2K mowed fescue turf is the clean high-FPS default;
+    // build optional 3D meadow blades on demand only if the user enables #chkGrass3D!
     this.setBladeHeightInches(this.bladeHeightInches);
     this.setWildness(this.wildness);
     this.studio.onFrame((dt, elapsed) => this._update(dt, elapsed));
@@ -353,10 +356,14 @@ export class StudioGrass {
     this._mesh.receiveShadow = true;  // Receives REAL crisp shadows from Monroe, McNair, trees, walls & walkers!
     this._mesh.frustumCulled = false;
     this.group.add(this._mesh);
+    this._built = true;
   }
 
   setEnabled(flag) {
     this.enabled = !!flag;
+    if (this.enabled && !this._built) {
+      this._buildInstancedLawn();
+    }
     this.group.visible = this.enabled;
   }
 

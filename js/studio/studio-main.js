@@ -1,15 +1,16 @@
 // js/studio/studio-main.js
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
-import { StudioScene } from './studio-scene.js?v=14';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=21';
+import { StudioScene } from './studio-scene.js?v=22';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=22';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
 import { StudioInspector } from './studio-inspector.js?v=14';
-import { StudioAvaBridge } from './studio-ava-bridge.js?v=21';
-import { StudioLiving } from './studio-living.js?v=21';
-import { StudioGrass } from './studio-grass.js?v=19';
+import { StudioAvaBridge } from './studio-ava-bridge.js?v=22';
+import { StudioLiving } from './studio-living.js?v=22';
+import { StudioGrass } from './studio-grass.js?v=22';
+import { StudioCampusTiles } from './studio-campus-tiles.js?v=22';
 import { StudioXR } from './studio-xr.js?v=14';
-import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=21';
+import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=22';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=14';
 import { StudioSheets } from './studio-sheets.js?v=14';
 import { StudioSplat } from './studio-splat.js?v=14';
@@ -77,6 +78,16 @@ async function initStudio() {
   const inspector = new StudioInspector(studioScene, studioAssets, uiRefs);
   const living = new StudioLiving(studioScene, studioAssets);
   const grass = new StudioGrass(studioScene, studioAssets);
+  const campusTiles = new StudioCampusTiles(studioScene, studioAssets, ({ mode, label }) => {
+    const badge = $('campusTilesBadge');
+    if (badge) {
+      badge.textContent = label || 'Campus 3D';
+      badge.classList.toggle('green', mode === 'photoreal');
+    }
+    document.querySelectorAll('[data-campus-tiles]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.campusTiles === mode);
+    });
+  });
   const xr = new StudioXR(studioScene, studioAssets, showToast);
   const drafting = new StudioDrafting(studioScene, studioAssets, showToast);
   const sheets = new StudioSheets(studioAssets, drafting, TREE_SPECIES_META, showToast);
@@ -111,7 +122,7 @@ async function initStudio() {
   inspector.drafting = drafting;
   inspector.isInteractionBlocked = () => drafting.isActive();
 
-  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, xr, drafting, sheets, splat };
+  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, campusTiles, xr, drafting, sheets, splat };
   studioScene.start();
 
   const setProgress = (pct, msg) => {
@@ -130,6 +141,7 @@ async function initStudio() {
     studioAssets.onTurfPhenologyChange = (turfCol) => grass.setSeasonTint(turfCol);
     studioAssets.setDayOfYear(studioAssets.dayOfYear);
     living.init();
+    campusTiles.init().catch((err) => console.warn('[StudioCampusTiles] init warning:', err.message));
     xr.init($('btnEnterVR'), $('btnExportUSDZ')).catch(() => {});
     inspector.renderDashboardMetrics();
 
@@ -352,6 +364,19 @@ async function initStudio() {
     });
   });
 
+  document.querySelectorAll('[data-campus-tiles]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.campusTiles;
+      campusTiles.setMode(mode);
+      const msgs = {
+        photoreal: 'Streaming Google Photorealistic 3D NC A&T Campus surround',
+        osm: 'Streaming Cesium OSM 3D Campus architectural massing',
+        off: 'Surrounding campus 3D tiles hidden'
+      };
+      showToast(msgs[mode] || mode);
+    });
+  });
+
   $('chkArchPbr')?.addEventListener('change', (e) => {
     studioAssets.setArchitecturalPbrFinish(e.target.checked);
     showToast(e.target.checked ? 'Architectural PBR Mowed Turf & Concrete ON' : 'Raw Pix4D Photo Baking restored');
@@ -409,10 +434,11 @@ async function initStudio() {
     showToast(on ? 'S23 Student Circulation Tally (10/7/2/1), DL1–DL4 Desire Lines & ADA Pinches ON' : 'Circulation overlay hidden');
   });
 
-  // ── 3D Lumion Fescue Grass & 2K Anti-Tiling Material Studio ──
+  // ── 3D Lawn & 2K Anti-Tiling Material Studio ──
   $('chkGrass3D')?.addEventListener('change', (e) => {
     grass.setEnabled(e.target.checked);
-    showToast(e.target.checked ? '3D Lumion Fescue Grass ON (165K GPU blades)' : '3D Grass hidden (flat turf base)');
+    studioAssets.setGrass3dActive(e.target.checked);
+    showToast(e.target.checked ? 'Optional 3D Meadow Grass Blades ON' : 'Velvety 2K Mowed Fescue Turf active');
   });
 
   $('grassHeightSlider')?.addEventListener('input', (e) => {
@@ -655,6 +681,12 @@ async function initStudio() {
   });
 
   // ── Tab 5: AVA AI Render Bridge ──
+  $('chkRenderAggieLife')?.addEventListener('change', (e) => {
+    avaBridge.includeAggieStudents = e.target.checked;
+    showToast(e.target.checked
+      ? 'AVA Render will populate candid photoreal NC A&T students (architecture stays 1:1 locked)'
+      : 'AVA Render locked strictly to visible 3D figures only');
+  });
 
   document.querySelectorAll('.prompt-chip').forEach((chip) => {
     chip.addEventListener('click', () => {

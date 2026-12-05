@@ -111,14 +111,14 @@ export class StudioScene {
     this.scene.fog = new THREE.FogExp2(0xcbdbe8, 0.0018);
 
     this.sky = new Sky();
-    this.sky.scale.setScalar(1200);
+    this.sky.scale.setScalar(3200);
     this.scene.add(this.sky);
 
     // Painterly Carolina Cumulus Cloud Dome (soft atmospheric sky depth; shifts darker in Rain/Storm!)
     const cloudTex = new THREE.TextureLoader().load('data/models/studio/tex/sky_clouds.png?v=8');
     cloudTex.colorSpace = THREE.SRGBColorSpace;
     cloudTex.wrapS = THREE.RepeatWrapping;
-    const cloudGeo = new THREE.SphereGeometry(520, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.50);
+    const cloudGeo = new THREE.SphereGeometry(1400, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.50);
     this.cloudMat = new THREE.MeshBasicMaterial({
       map: cloudTex,
       side: THREE.BackSide,
@@ -159,7 +159,7 @@ export class StudioScene {
 
   _initCamerasAndControls() {
     const aspect = Math.max(0.1, this.container.clientWidth / Math.max(1, this.container.clientHeight));
-    this.perspCam = new THREE.PerspectiveCamera(44, aspect, 0.2, 950);
+    this.perspCam = new THREE.PerspectiveCamera(44, aspect, 0.25, 3600);
     this.perspCam.position.set(...CAMERA_PRESETS.hero.pos);
 
     const h = this.orthoHalfHeight;
@@ -352,7 +352,7 @@ export class StudioScene {
       this.hemiLight.groundColor.setHex(0x544e44);
       this.fillLight.intensity = 0.28;
       this.scene.fog.color.setHex(0xc8dcf0);
-      this.scene.fog.density = 0.0016;
+      this.scene.fog.density = 0.00085;
       this.renderer.toneMappingExposure = 0.92;
     }
 
