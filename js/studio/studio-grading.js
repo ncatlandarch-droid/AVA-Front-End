@@ -173,35 +173,77 @@ export class StudioGrading {
     const cntH = new Uint16Array(NX * NZ);
     const walkMask = new Uint8Array(NX * NZ);
 
-    const vTmp = new THREE.Vector3();
-    const nTmp = new THREE.Vector3();
+    const vA = new THREE.Vector3();
+    const vB = new THREE.Vector3();
+    const vC = new THREE.Vector3();
+    const ab = new THREE.Vector3();
+    const ac = new THREE.Vector3();
+    const cr = new THREE.Vector3();
 
-    // 1. Bin all bare-landform vertices (lawn + walks + covered) onto our exact 0.40 m civil grid
+    // 1. Exact 2D barycentric triangle rasterization across ALL upward-facing bare-landform triangles
+    //    (lawn + walks + covered) onto our 0.40 m civil grid — guarantees 100% watertight elevation,
+    //    crisp Slope/ADA Heatmap coverage, and smooth dynamic stormwater routing with ZERO holes!
     const meshes = this.assets.landformMeshes?.length ? this.assets.landformMeshes : this.assets.partMeshes;
     for (const mesh of meshes) {
       const cat = mesh.userData.partInfo?.category;
       if (!['lawn', 'walks', 'covered'].includes(cat)) continue;
       mesh.updateMatrixWorld(true);
-      const pos = mesh.geometry.attributes.position;
-      const norm = mesh.geometry.attributes.normal;
+      const geo = mesh.geometry;
+      const pos = geo.attributes.position;
       if (!pos) continue;
+      const idx = geo.index;
+      const count = idx ? idx.count : pos.count;
       const isLawn = cat === 'lawn';
       const mw = mesh.matrixWorld;
 
-      for (let i = 0; i < pos.count; i++) {
-        vTmp.fromBufferAttribute(pos, i).applyMatrix4(mw);
-        if (norm) {
-          nTmp.fromBufferAttribute(norm, i);
-          if (Math.abs(nTmp.y) < 0.42) continue; // Ignore vertical curb skirts
+      for (let i = 0; i < count; i += 3) {
+        const i0 = idx ? idx.getX(i) : i;
+        const i1 = idx ? idx.getX(i + 1) : i + 1;
+        const i2 = idx ? idx.getX(i + 2) : i + 2;
+        vA.fromBufferAttribute(pos, i0).applyMatrix4(mw);
+        vB.fromBufferAttribute(pos, i1).applyMatrix4(mw);
+        vC.fromBufferAttribute(pos, i2).applyMatrix4(mw);
+
+        ab.subVectors(vB, vA);
+        ac.subVectors(vC, vA);
+        cr.crossVectors(ab, ac);
+        const area2 = cr.length();
+        if (area2 < 1e-4) continue;
+        if (Math.abs(cr.y) / area2 < 0.50) continue; // Ignore vertical curb skirts
+
+        const minX = Math.min(vA.x, vB.x, vC.x);
+        const maxX = Math.max(vA.x, vB.x, vC.x);
+        const minZ = Math.min(vA.z, vB.z, vC.z);
+        const maxZ = Math.max(vA.z, vB.z, vC.z);
+
+        const c0 = Math.max(0, Math.floor((minX - XMIN) / CELL));
+        const c1 = Math.min(NX - 1, Math.ceil((maxX - XMIN) / CELL));
+        const r0 = Math.max(0, Math.floor((minZ - ZMIN) / CELL));
+        const r1 = Math.min(NZ - 1, Math.ceil((maxZ - ZMIN) / CELL));
+
+        const denom = (vB.z - vC.z) * (vA.x - vC.x) + (vC.x - vB.x) * (vA.z - vC.z);
+        if (Math.abs(denom) < 1e-7) continue;
+        const invDenom = 1.0 / denom;
+
+        for (let r = r0; r <= r1; r++) {
+          const pz = ZMIN + r * CELL;
+          for (let c = c0; c <= c1; c++) {
+            const px = XMIN + c * CELL;
+            const w1 = ((vB.z - vC.z) * (px - vC.x) + (vC.x - vB.x) * (pz - vC.z)) * invDenom;
+            if (w1 < -0.02) continue;
+            const w2 = ((vC.z - vA.z) * (px - vC.x) + (vA.x - vC.x) * (pz - vC.z)) * invDenom;
+            if (w2 < -0.02) continue;
+            const w3 = 1.0 - w1 - w2;
+            if (w3 < -0.02) continue;
+
+            const py = w1 * vA.y + w2 * vB.y + w3 * vC.y;
+            const k = r * NX + c;
+            sumH[k] += py;
+            cntH[k]++;
+            if (isLawn) this._lawnMask[k] = 1;
+            else walkMask[k] = 1;
+          }
         }
-        const c = Math.round((vTmp.x - XMIN) / CELL);
-        const r = Math.round((vTmp.z - ZMIN) / CELL);
-        if (c < 0 || c >= NX || r < 0 || r >= NZ) continue;
-        const k = r * NX + c;
-        sumH[k] += vTmp.y;
-        cntH[k]++;
-        if (isLawn) this._lawnMask[k] = 1;
-        else walkMask[k] = 1;
       }
     }
 
@@ -275,7 +317,6 @@ export class StudioGrading {
       z: t.gltfXYZ[2]
     }));
 
-    // Multi-source Manhattan/Euclidean distance from any non-lawn / walk / obstacle cell
     const distEdge = new Float32Array(NX * NZ);
     for (let r = 0; r < NZ; r++) {
       for (let c = 0; c < NX; c++) {
@@ -284,7 +325,6 @@ export class StudioGrading {
           distEdge[k] = 0;
           continue;
         }
-        // Search local 3-cell radius (1.2 m) for nearest curb/wall/walk boundary
         let minD = 3.5;
         for (let dr = -3; dr <= 3; dr++) {
           const rr = r + dr;
@@ -300,7 +340,6 @@ export class StudioGrading {
           }
         }
         let w = THREE.MathUtils.smoothstep(minD * CELL, 0.20, 0.85);
-        // Protect root flares of existing mature trees T1 & T2
         const gx = this._gridToX(c), gz = this._gridToZ(r);
         for (const tz of treeZones) {
           const td = Math.hypot(gx - tz.x, gz - tz.z);
@@ -313,6 +352,7 @@ export class StudioGrading {
     }
 
     // 4. Cache original lawn mesh positions & world XZ so sculpted updates run in < 3 ms!
+    const vTmp = new THREE.Vector3();
     for (const mesh of (this.assets.lawnMeshes || [])) {
       mesh.updateMatrixWorld(true);
       const pos = mesh.geometry.attributes.position;
@@ -323,7 +363,7 @@ export class StudioGrading {
       const baseNorm = norm ? new Float32Array(norm.array) : new Float32Array(count * 3);
       const worldXZ = new Float32Array(count * 2);
       const invMat = mesh.matrixWorld.clone().invert();
-      const upLocal = new THREE.Vector3(0, 1, 0).transformDirection(invMat); // Usually (0,1,0)
+      const upLocal = new THREE.Vector3(0, 1, 0).transformDirection(invMat);
 
       for (let i = 0; i < count; i++) {
         vTmp.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
@@ -391,13 +431,16 @@ export class StudioGrading {
     const mat = new THREE.MeshBasicMaterial({
       vertexColors: true,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.72,
       side: THREE.DoubleSide,
-      depthWrite: false
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
     });
     this._slopeMesh = new THREE.Mesh(geo, mat);
     this._slopeMesh.visible = false;
-    this._slopeMesh.renderOrder = 6;
+    this._slopeMesh.renderOrder = 8;
     this.overlayGroup.add(this._slopeMesh);
   }
 
@@ -680,6 +723,21 @@ export class StudioGrading {
     const colAttr = this._slopeMesh?.geometry?.attributes?.color;
     const tmpCol = new THREE.Color();
 
+    // Compute smooth lightly-filtered total heightfield so curb-edge micro-steps don't skew civil grade readouts
+    const smoothH = new Float32Array(NX * NZ);
+    for (let r = 0; r < NZ; r++) {
+      for (let c = 0; c < NX; c++) {
+        const k = r * NX + c;
+        if (!this._validMask[k]) continue;
+        let s = (this._baseH[k] + this._deltaH[k]) * 4.0, w = 4.0;
+        if (c > 0 && this._validMask[k - 1]) { s += this._baseH[k - 1] + this._deltaH[k - 1]; w++; }
+        if (c < NX - 1 && this._validMask[k + 1]) { s += this._baseH[k + 1] + this._deltaH[k + 1]; w++; }
+        if (r > 0 && this._validMask[k - NX]) { s += this._baseH[k - NX] + this._deltaH[k - NX]; w++; }
+        if (r < NZ - 1 && this._validMask[k + NX]) { s += this._baseH[k + NX] + this._deltaH[k + NX]; w++; }
+        smoothH[k] = s / w;
+      }
+    }
+
     for (let r = 0; r < NZ; r++) {
       for (let c = 0; c < NX; c++) {
         const k = r * NX + c;
@@ -688,22 +746,23 @@ export class StudioGrading {
         if (dh < -0.004) cutM3 += (-dh) * cellAreaM2;
         else if (dh > 0.004) fillM3 += dh * cellAreaM2;
 
-        const hC = this._baseH[k] + dh;
-        const hL = (c > 0 && this._validMask[k - 1]) ? (this._baseH[k - 1] + this._deltaH[k - 1]) : hC;
-        const hR = (c < NX - 1 && this._validMask[k + 1]) ? (this._baseH[k + 1] + this._deltaH[k + 1]) : hC;
-        const hU = (r > 0 && this._validMask[k - NX]) ? (this._baseH[k - NX] + this._deltaH[k - NX]) : hC;
-        const hD = (r < NZ - 1 && this._validMask[k + NX]) ? (this._baseH[k + NX] + this._deltaH[k + NX]) : hC;
+        const hC = smoothH[k];
+        const hL = (c > 0 && this._validMask[k - 1]) ? smoothH[k - 1] : hC;
+        const hR = (c < NX - 1 && this._validMask[k + 1]) ? smoothH[k + 1] : hC;
+        const hU = (r > 0 && this._validMask[k - NX]) ? smoothH[k - NX] : hC;
+        const hD = (r < NZ - 1 && this._validMask[k + NX]) ? smoothH[k + NX] : hC;
 
         const gx = (hR - hL) / (2 * CELL);
         const gz = (hD - hU) / (2 * CELL);
         const slopePct = Math.hypot(gx, gz) * 100.0;
-        if (!this._obstacleMask[k] && this._lawnMask[k]) {
+        // Report true interior lawn grade (away from vertical concrete curb steps)
+        if (!this._obstacleMask[k] && this._lawnMask[k] && this._pinWeight[k] > 0.45) {
           if (slopePct > maxSlope) maxSlope = slopePct;
           if (slopePct > 15.0) steepCells++;
         }
 
         if (posAttr && colAttr) {
-          posAttr.array[k * 3 + 1] = hC + 0.045;
+          posAttr.array[k * 3 + 1] = this._baseH[k] + dh + 0.065;
           slopePctToColor(slopePct, tmpCol);
           colAttr.array[k * 3] = tmpCol.r;
           colAttr.array[k * 3 + 1] = tmpCol.g;
@@ -712,9 +771,10 @@ export class StudioGrading {
       }
     }
 
-    if (posAttr && colAttr && this.slopeHeatmapVisible) {
+    if (posAttr && colAttr) {
       posAttr.needsUpdate = true;
       colAttr.needsUpdate = true;
+      this._slopeMesh?.geometry?.computeBoundingSphere();
     }
 
     const cutCY = Number((cutM3 * M3_TO_CY).toFixed(1));
@@ -874,77 +934,90 @@ export class StudioGrading {
     const wf = this.assets.meta?.waterFlow;
     if (!wf?.streamlines) return { streamlines: [], sculptedBasins: [] };
 
-    const totalH = new Float32Array(NX * NZ);
-    for (let k = 0; k < NX * NZ; k++) {
-      totalH[k] = this._baseH[k] + this._deltaH[k];
+    // Build a smooth hydro-flow heightfield (3-pass filter on H_base + H_delta) so tiny scan jitter never stalls sheet flow!
+    let flowH = new Float32Array(NX * NZ);
+    for (let k = 0; k < NX * NZ; k++) flowH[k] = this._baseH[k] + this._deltaH[k];
+    for (let pass = 0; pass < 3; pass++) {
+      const nxt = new Float32Array(flowH);
+      for (let r = 1; r < NZ - 1; r++) {
+        for (let c = 1; c < NX - 1; c++) {
+          const k = r * NX + c;
+          if (!this._validMask[k]) continue;
+          let s = flowH[k] * 4.0, w = 4.0;
+          const nbrs = [k - 1, k + 1, k - NX, k + NX];
+          for (const nk of nbrs) { if (this._validMask[nk]) { s += flowH[nk]; w++; } }
+          nxt[k] = s / w;
+        }
+      }
+      flowH = nxt;
     }
 
     const drains = (wf.drains || []).map((d) => ({ x: d.xyz[0], z: d.xyz[2] }));
+    const downspouts = wf.downspouts || [];
     const newStreamlines = [];
     const sculptedBasins = [];
-    let capturedCount = 0;
+    let capturedOverland = 0;
     let dsCaptured = 0;
-    let dsTotal = 0;
+    const dsTotal = downspouts.length || 3;
 
     const addBasinIfNew = (bx, by, bz) => {
       for (const b of sculptedBasins) {
-        if (Math.hypot(b.xyz[0] - bx, b.xyz[2] - bz) < 2.2) return;
+        if (Math.hypot(b.xyz[0] - bx, b.xyz[2] - bz) < 2.1) return;
       }
-      sculptedBasins.push({ xyz: [bx, by, bz], radiusM: 1.55 });
+      sculptedBasins.push({ xyz: [bx, by, bz], radiusM: 1.65 });
     };
 
-    for (const orig of wf.streamlines) {
-      if (!orig.points || orig.points.length < 2) continue;
-      const isDS = orig.kind === 'downspout';
-      if (isDS) dsTotal++;
-
-      let x = orig.points[0][0];
-      let z = orig.points[0][2];
-      const pts = [[x, this.getDynamicHeightAt(x, z, orig.points[0][1]), z]];
+    const tracePath = (startX, startZ, fallbackY, isDS, label) => {
+      let x = startX, z = startZ;
+      const pts = [[x, this.getDynamicHeightAt(x, z, fallbackY), z]];
       let capturedInBasin = false;
+      let vx = 0, vz = isDS ? 0.35 : 0; // Give Monroe downspouts slight initial southward discharge momentum
 
-      for (let step = 0; step < 52; step++) {
-        // Compute local gradient of (H_base + H_delta)
-        const hL = this.getDynamicHeightAt(x - CELL, z, pts[pts.length - 1][1]);
-        const hR = this.getDynamicHeightAt(x + CELL, z, pts[pts.length - 1][1]);
-        const hU = this.getDynamicHeightAt(x, z - CELL, pts[pts.length - 1][1]);
-        const hD = this.getDynamicHeightAt(x, z + CELL, pts[pts.length - 1][1]);
+      for (let step = 0; step < 56; step++) {
+        const hL = this._sampleGridBilinear(flowH, x - CELL, z);
+        const hR = this._sampleGridBilinear(flowH, x + CELL, z);
+        const hU = this._sampleGridBilinear(flowH, x, z - CELL);
+        const hD = this._sampleGridBilinear(flowH, x, z + CELL);
         const gx = (hR - hL) / (2 * CELL);
         const gz = (hD - hU) / (2 * CELL);
         const gMag = Math.hypot(gx, gz);
 
         const curDelta = this._sampleGridBilinear(this._deltaH, x, z);
-        // If flow enters a sculpted rain garden depression and reaches bottom / slow gradient -> CAPTURED!
-        if (curDelta <= -0.14 && (gMag < 0.035 || step >= 4)) {
-          // Check if neighbors are higher (local bowl capture!)
-          const hC = this.getDynamicHeightAt(x, z, pts[pts.length - 1][1]);
-          const minNbr = Math.min(hL, hR, hU, hD);
-          if (minNbr >= hC - 0.015) {
-            capturedInBasin = true;
-            addBasinIfNew(x, hC, z);
-            break;
-          }
+        const curFlowH = this._sampleGridBilinear(flowH, x, z);
+        const minNbr = Math.min(hL, hR, hU, hD);
+
+        // Captured cleanly inside an excavated rain-garden basin (depth >= 12 cm below original grade)!
+        if (curDelta <= -0.12 && (minNbr >= curFlowH - 0.018 || curDelta <= -0.24)) {
+          capturedInBasin = true;
+          addBasinIfNew(x, this.getDynamicHeightAt(x, z, curFlowH), z);
+          break;
         }
 
-        if (gMag < 0.004) break;
+        if (gMag > 0.002) {
+          vx = vx * 0.35 - (gx / gMag) * 0.65;
+          vz = vz * 0.35 - (gz / gMag) * 0.65;
+        }
+        const vMag = Math.hypot(vx, vz);
+        if (vMag < 0.05) break;
+
         const stepM = 0.55;
-        const nx = x - (gx / gMag) * stepM;
-        const nz = z - (gz / gMag) * stepM;
+        const nx = x + (vx / vMag) * stepM;
+        const nz = z + (vz / vMag) * stepM;
         if (nx < XMIN + 0.5 || nx > XMAX - 0.5 || nz < ZMIN + 0.5 || nz > ZMAX - 0.5) break;
-        const ny = this.getDynamicHeightAt(nx, nz, pts[pts.length - 1][1]);
-        if (ny > pts[pts.length - 1][1] + 0.03) {
-          // Stopped by a sculpted berm or local sink
-          if (curDelta <= -0.12) {
+        const nextFlowH = this._sampleGridBilinear(flowH, nx, nz);
+        if (nextFlowH > curFlowH + 0.045) {
+          if (curDelta <= -0.10) {
             capturedInBasin = true;
-            addBasinIfNew(x, pts[pts.length - 1][1], z);
+            addBasinIfNew(x, this.getDynamicHeightAt(x, z, curFlowH), z);
           }
           break;
         }
+
         x = nx;
         z = nz;
-        pts.push([Number(x.toFixed(3)), Number(ny.toFixed(3)), Number(z.toFixed(3))]);
+        const visY = this.getDynamicHeightAt(x, z, nextFlowH);
+        pts.push([Number(x.toFixed(3)), Number(visY.toFixed(3)), Number(z.toFixed(3))]);
 
-        // Stop cleanly upon reaching an existing storm drain inlet
         let hitDrain = false;
         for (const dr of drains) {
           if (Math.hypot(x - dr.x, z - dr.z) < 0.85) { hitDrain = true; break; }
@@ -952,23 +1025,32 @@ export class StudioGrading {
         if (hitDrain) break;
       }
 
-      if (capturedInBasin) {
-        capturedCount++;
-        if (isDS) dsCaptured++;
-      }
       if (pts.length >= 3) {
-        newStreamlines.push({ ...orig, points: pts, captured: capturedInBasin });
+        newStreamlines.push({ kind: isDS ? 'downspout' : 'overland', label, points: pts, captured: capturedInBasin });
       }
+      return capturedInBasin;
+    };
+
+    // 1. Trace Monroe Hall Roof Leader Downspouts (DS2, DS3, DS4) starting just off the north facade
+    for (const ds of downspouts) {
+      const cap = tracePath(ds.xyz[0], ds.xyz[2] + 0.85, ds.xyz[1], true, `${ds.name} Roof Runoff`);
+      if (cap) dsCaptured++;
     }
 
-    const totalPaths = Math.max(1, wf.streamlines.length);
-    // Weight downspout capture heavily (roof leaders carry major stormwater volume!) + overland paths
-    const dsScore = dsTotal > 0 ? (dsCaptured / dsTotal) * 65 : 0;
-    const sheetScore = (capturedCount / totalPaths) * 35;
+    // 2. Trace all 32 overland courtyard sheet-flow streamlines across the live sculpted grade
+    for (const orig of wf.streamlines) {
+      if (!orig.points || orig.points.length < 2) continue;
+      const cap = tracePath(orig.points[0][0], orig.points[0][2], orig.points[0][1], false, orig.label || 'Overland Runoff');
+      if (cap) capturedOverland++;
+    }
+
+    const totalOverland = Math.max(1, wf.streamlines.length);
+    const dsScore = (dsCaptured / dsTotal) * 72;
+    const sheetScore = Math.min(28, (capturedOverland / totalOverland) * 65);
     this.metrics.capturedDownspouts = dsCaptured;
     this.metrics.totalDownspouts = dsTotal;
     this.metrics.runoffCapturedPct = Math.min(100, Math.round(dsScore + sheetScore));
-    this.metrics.sitesStormBonus = Math.min(12, dsCaptured * 3 + Math.min(3, Math.floor(capturedCount / 4)));
+    this.metrics.sitesStormBonus = Math.min(12, dsCaptured * 3 + Math.min(3, Math.floor(capturedOverland / 2)));
     this.metrics.sculptedBasins = sculptedBasins;
 
     return { streamlines: newStreamlines, sculptedBasins };
@@ -991,6 +1073,7 @@ export class StudioGrading {
     if (this.living) {
       if (isReset) {
         this.metrics.capturedDownspouts = 0;
+        this.metrics.totalDownspouts = (this.assets.meta?.waterFlow?.downspouts || []).length || 3;
         this.metrics.runoffCapturedPct = 0;
         this.metrics.sitesStormBonus = 0;
         this.metrics.sculptedBasins = [];

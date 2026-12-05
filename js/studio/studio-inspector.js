@@ -83,7 +83,7 @@ export class StudioInspector {
   _pickTarget() {
     this.raycaster.setFromCamera(this.pointer, this.studio.activeCamera);
     const candidates = [
-      ...this.assets.partMeshes,
+      ...this.assets.partMeshes.filter((m) => m.visible),
       ...(this.assets.contextGroup.visible ? this.assets.contextMeshes : [])
     ];
     const hits = this.raycaster.intersectObjects(candidates, false);
@@ -237,15 +237,17 @@ export class StudioInspector {
     const baseCost = cats.reduce((acc, c) => acc + (c.estCost || 0), 0);
     const understoryCost = canopy.understoryActive ? Math.round(lawnSF * 3.8) : 0;
     const gradingSum = this.grading?.getEarthworkSummary ? this.grading.getEarthworkSummary() : { cutCY: 0, fillCY: 0, earthworkCost: 0, sitesStormBonus: 0 };
-    const grandTotal = baseCost + canopy.addedTreeCost + understoryCost + zoneSum.addedCost + (gradingSum.earthworkCost || 0);
+    const kitSum = this.kit?.getKitSummary ? this.kit.getKitSummary() : { placedCount: 0, kitCost: 0, demoCount: 0, demoCost: 0, totalCost: 0, totalSeats: 0, shadeSF: 0, sitesBonus: 0 };
+    const grandTotal = baseCost + canopy.addedTreeCost + understoryCost + zoneSum.addedCost + (gradingSum.earthworkCost || 0) + (kitSum.totalCost || 0);
 
-    // Live SITES v2 Projection (baseline 63 + canopy + native understory + native tree bonus + proposed zones + sculpted stormwater)
+    // Live SITES v2 Projection (baseline 63 + canopy + native understory + native tree bonus + proposed zones + sculpted stormwater + 3D site kit/ADA)
     let sitesEst = 63;
     sitesEst += Math.min(18, Math.round(canopy.canopyPct * 0.65));
     sitesEst += canopy.understoryActive ? 14 : 0;
     sitesEst += Math.min(12, canopy.nativeCount * 3);
     sitesEst += zoneSum.sitesBonus || 0;
     sitesEst += gradingSum.sitesStormBonus || 0;
+    sitesEst += kitSum.sitesBonus || 0;
     sitesEst = Math.min(190, sitesEst);
     const tier = sitesEst >= 135 ? 'Platinum' : sitesEst >= 100 ? 'Gold' : sitesEst >= 85 ? 'Silver' : sitesEst >= 70 ? 'Certified' : 'Baseline';
 
@@ -268,6 +270,28 @@ export class StudioInspector {
           </div>
         `;
       });
+      if ((kitSum.demoCount || 0) > 0) {
+        rows.unshift(`
+          <div class="cat-row">
+            <div class="cat-row-left">
+              <span class="cat-dot" style="background:#ef4444"></span>
+              <span class="cat-row-name">Selective Demolition (${kitSum.demoCount} elements)</span>
+            </div>
+            <span class="cat-row-val">${formatMoney(kitSum.demoCost)}</span>
+          </div>
+        `);
+      }
+      if ((kitSum.placedCount || 0) > 0) {
+        rows.unshift(`
+          <div class="cat-row">
+            <div class="cat-row-left">
+              <span class="cat-dot" style="background:#fdb927"></span>
+              <span class="cat-row-name">3D Site Furnishings &amp; Structures (${kitSum.placedCount})</span>
+            </div>
+            <span class="cat-row-val">${formatMoney(kitSum.kitCost)}</span>
+          </div>
+        `);
+      }
       if ((gradingSum.earthworkCost || 0) > 0) {
         rows.unshift(`
           <div class="cat-row">

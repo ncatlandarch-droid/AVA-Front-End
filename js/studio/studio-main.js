@@ -4,14 +4,15 @@
 import { StudioScene } from './studio-scene.js?v=22';
 import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=24';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
-import { StudioInspector } from './studio-inspector.js?v=24';
+import { StudioInspector } from './studio-inspector.js?v=25';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=22';
 import { StudioLiving } from './studio-living.js?v=24';
 import { StudioGrass } from './studio-grass.js?v=22';
 import { StudioCampusTiles } from './studio-campus-tiles.js?v=23';
 import { StudioXR } from './studio-xr.js?v=14';
 import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=24';
-import { StudioGrading } from './studio-grading.js?v=24';
+import { StudioGrading } from './studio-grading.js?v=25';
+import { StudioKit, KIT_CATALOG } from './studio-kit.js?v=25';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=14';
 import { StudioSheets } from './studio-sheets.js?v=14';
 import { StudioSplat } from './studio-splat.js?v=14';
@@ -92,6 +93,7 @@ async function initStudio() {
   const xr = new StudioXR(studioScene, studioAssets, showToast);
   const drafting = new StudioDrafting(studioScene, studioAssets, showToast);
   const grading = new StudioGrading(studioScene, studioAssets, drafting, living, showToast);
+  const kit = new StudioKit(studioScene, studioAssets, grading, showToast);
   const sheets = new StudioSheets(studioAssets, drafting, TREE_SPECIES_META, showToast);
   const splat = new StudioSplat(studioScene, studioAssets, showToast);
   const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast, {
@@ -100,23 +102,29 @@ async function initStudio() {
       const tStr = formatSolarTime(studioScene.solarHour);
       const stats = studioAssets.getCanopyStats();
       const ew = grading.getEarthworkSummary();
+      const ks = kit.getKitSummary();
       const gradeNote = (ew.cutCY > 0.5 || ew.fillCY > 0.5)
         ? `, sculpted earthwork (${ew.cutCY} CY cut rain-garden basins, ${ew.fillCY} CY fill berms)`
         : '';
+      const kitNote = ks.placedCount > 0
+        ? `, ${ks.placedCount} modeled 3D site furnishings/structures (render every modeled pergola, cedar seat-wall bench topper, study table, timber bench, LED bollard, bike rack & interpretive totem faithfully in place!)`
+        : '';
       const bedsText = studioAssets.bedsGroup.visible ? 'proposed foundation planting beds visible' : 'clean mowed fescue lawn (no added flower beds)';
-      return `${tStr}, ${dp.label}, sky=${studioScene.skyPreset}, weather=${living.weatherMode}, walkways=${activeWalkMaterialLabel}, ground=${bedsText}${gradeNote}, ${stats.treeCount} mature trees, ${living.peopleDensity} campus people (${living.peopleStyle}).`;
+      return `${tStr}, ${dp.label}, sky=${studioScene.skyPreset}, weather=${living.weatherMode}, walkways=${activeWalkMaterialLabel}, ground=${bedsText}${gradeNote}${kitNote}, ${stats.treeCount} mature trees, ${living.peopleDensity} campus people (${living.peopleStyle}).`;
     },
     hideAnalyticalOverlays: () => {
       const prev = {
         contours: drafting.contoursGroup.visible,
         water: living.waterFlowGroup.visible,
         circ: living.circulationGroup.visible,
-        gradingOverlay: grading.overlayGroup.visible
+        gradingOverlay: grading.overlayGroup.visible,
+        kitHelper: kit.helperGroup.visible
       };
       drafting.contoursGroup.visible = false;
       living.waterFlowGroup.visible = false;
       living.circulationGroup.visible = false;
       grading.overlayGroup.visible = false;
+      kit.helperGroup.visible = false;
       return prev;
     },
     restoreAnalyticalOverlays: (prev) => {
@@ -125,14 +133,17 @@ async function initStudio() {
       living.waterFlowGroup.visible = prev.water;
       living.circulationGroup.visible = prev.circ;
       grading.overlayGroup.visible = prev.gradingOverlay;
+      kit.helperGroup.visible = prev.kitHelper;
     }
   });
 
   inspector.drafting = drafting;
   inspector.grading = grading;
-  inspector.isInteractionBlocked = () => drafting.isActive() || grading.isActive();
+  inspector.kit = kit;
+  inspector.isInteractionBlocked = () => drafting.isActive() || grading.isActive() || kit.isActive();
+  kit.isExternalToolActive = () => drafting.isActive() || grading.isActive() || inspector.plantMode;
 
-  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, campusTiles, xr, drafting, grading, sheets, splat };
+  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, campusTiles, xr, drafting, grading, kit, sheets, splat };
   studioScene.start();
 
   const setProgress = (pct, msg) => {
@@ -152,6 +163,7 @@ async function initStudio() {
     studioAssets.setDayOfYear(studioAssets.dayOfYear);
     living.init();
     grading.init();
+    kit.init();
     campusTiles.init().catch((err) => console.warn('[StudioCampusTiles] init warning:', err.message));
     xr.init($('btnEnterVR'), $('btnExportUSDZ')).catch(() => {});
     inspector.renderDashboardMetrics();
@@ -491,6 +503,7 @@ async function initStudio() {
     if (grading.isActive()) {
       if (inspector.plantMode) { inspector.plantMode = false; syncPlantModeUI(); }
       if (drafting.isActive()) drafting.cancelDraft();
+      if (kit.isActive()) kit.cancelModes();
     }
     syncGradingUI();
   };
@@ -553,6 +566,75 @@ async function initStudio() {
     showToast(on ? 'Live 1-ft Contours + Stormwater Flow ON for grading feedback' : 'Contours & Stormwater hidden');
   });
   syncGradingUI();
+
+  // ── Wave 2 Design Tab: Interactive 3D Site Kit-of-Parts, TransformControls & Selective Demo ──
+  const syncKitUI = () => {
+    const ks = kit.getKitSummary();
+    const placing = kit.activePlaceKind;
+    const demoing = kit.demolishMode;
+    const sel = kit.selectedItem;
+    stage.classList.toggle('planting-cursor', Boolean(placing || demoing) || grading.isActive() || drafting.isActive() || inspector.plantMode);
+
+    document.querySelectorAll('[data-kit-kind]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.kitKind === placing);
+    });
+    $('btnToggleDemolish')?.classList.toggle('demo-active', demoing);
+    if ($('btnToggleDemolish')) $('btnToggleDemolish').textContent = demoing ? 'Demo Mode ON' : 'Demolish Existing';
+    if ($('btnRestoreDemo')) $('btnRestoreDemo').disabled = ks.demoCount === 0;
+    if ($('btnClearKit')) $('btnClearKit').disabled = ks.placedCount === 0;
+
+    if ($('kitSummaryBadge')) {
+      const seatTxt = ks.totalSeats > 0 ? ` · +${ks.totalSeats} Seats` : '';
+      const demoTxt = ks.demoCount > 0 ? ` · ${ks.demoCount} Demo` : '';
+      $('kitSummaryBadge').textContent = `${ks.placedCount} Items${seatTxt}${demoTxt}`;
+    }
+
+    const banner = $('kitModeBanner');
+    if (banner) {
+      banner.classList.toggle('hidden', !(placing || demoing));
+      if ($('kitBannerText')) {
+        if (placing) $('kitBannerText').textContent = `Place ${KIT_CATALOG[placing]?.label} · Click surface to drop · Press R to rotate 15°`;
+        else if (demoing) $('kitBannerText').textContent = 'Selective Demolition ON · Click any existing seat wall, walk, light or awning to remove';
+      }
+    }
+
+    const selBar = $('kitSelectedBar');
+    if (selBar) {
+      selBar.classList.toggle('hidden', !sel);
+      if (sel && $('kitSelectedTitle')) {
+        $('kitSelectedTitle').textContent = `${sel.label} ($${sel.unitCost.toLocaleString()})`;
+      }
+    }
+    $('btnKitMove')?.classList.toggle('active', kit.transformMode === 'translate');
+    $('btnKitRotate')?.classList.toggle('active', kit.transformMode === 'rotate');
+  };
+
+  kit.onModeChanged = () => {
+    if (kit.activePlaceKind || kit.demolishMode) {
+      if (grading.isActive()) grading.setTool(null);
+      if (drafting.isActive()) drafting.cancelDraft();
+      if (inspector.plantMode) { inspector.plantMode = false; syncPlantModeUI(); }
+    }
+    syncKitUI();
+  };
+  kit.onChanged = () => {
+    syncKitUI();
+    inspector.renderDashboardMetrics();
+  };
+
+  document.querySelectorAll('[data-kit-kind]').forEach((btn) => {
+    btn.addEventListener('click', () => kit.setPlaceKind(btn.dataset.kitKind));
+  });
+  $('btnCancelKitMode')?.addEventListener('click', () => kit.cancelModes());
+  $('btnToggleDemolish')?.addEventListener('click', () => kit.setDemolishMode(!kit.demolishMode));
+  $('btnRestoreDemo')?.addEventListener('click', () => kit.restoreAllDemolished());
+  $('btnClearKit')?.addEventListener('click', () => kit.clearPlacedItems());
+  $('btnDemoFurnishKit')?.addEventListener('click', () => kit.applyOutdoorLivingLabPreset());
+  $('btnKitMove')?.addEventListener('click', () => kit.setTransformMode('translate'));
+  $('btnKitRotate')?.addEventListener('click', () => kit.setTransformMode('rotate'));
+  $('btnKitDup')?.addEventListener('click', () => kit.duplicateSelected());
+  $('btnKitDelete')?.addEventListener('click', () => kit.deleteSelected());
+  syncKitUI();
 
   $('grassHeightSlider')?.addEventListener('input', (e) => {
     const val = parseFloat(e.target.value);
@@ -884,6 +966,9 @@ async function initStudio() {
       }
       if (grading.isActive()) {
         grading.setTool(null);
+      }
+      if (kit.isActive() || kit.selectedItem) {
+        kit.cancelModes();
       }
       avaBridge.closeCompareModal();
       sheets.closeSheetPreviewModal();

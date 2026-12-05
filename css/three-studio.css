@@ -1579,7 +1579,12 @@ input[type="range"] {
 .hydro-dot.sl-ramp { background: #f59e0b; }
 .hydro-dot.sl-steep { background: #f97316; }
 .hydro-dot.sl-alert { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
-.sculpt-banner { border-color: rgba(253, 185, 39, 0.72); background: rgba(12, 24, 44, 0.94); }
+.sculpt-banner {
+  top: auto;
+  bottom: 66px;
+  border-color: rgba(253, 185, 39, 0.72);
+  background: rgba(12, 24, 44, 0.94);
+}
 
 .sculpt-tool-grid {
   display: grid;
@@ -1615,6 +1620,61 @@ input[type="range"] {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 7px;
+}
+
+/* ── Wave 2 3D Site Kit-of-Parts & Selective Demo ── */
+.kit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.kit-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f1f5f9;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+.kit-btn strong { font-size: 12px; font-weight: 700; }
+.kit-btn small { font-size: 10.5px; color: var(--text-muted); }
+.kit-btn:hover { background: rgba(255, 255, 255, 0.10); border-color: rgba(253, 185, 39, 0.4); }
+.kit-btn.active {
+  background: linear-gradient(135deg, rgba(0, 70, 132, 0.88), rgba(253, 185, 39, 0.22));
+  border-color: var(--aggie-gold);
+  color: #fef08a;
+}
+.kit-btn.active small { color: #fde68a; }
+.kit-selected-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: rgba(253, 185, 39, 0.10);
+  border: 1px solid rgba(253, 185, 39, 0.45);
+}
+.kit-sel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #fef08a;
+}
+.danger-seg {
+  border-color: rgba(244, 63, 94, 0.45);
+  color: #fda4af;
+}
+.danger-seg:hover, .secondary-btn.demo-active {
+  background: rgba(225, 29, 72, 0.28);
+  border-color: #f43f5e;
+  color: #ffe4e6;
 }
 
 /* ── Custom Texture Upload Row ── */

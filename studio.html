@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/three-studio.css?v=24" />
+  <link rel="stylesheet" href="css/three-studio.css?v=25" />
 
   <script type="importmap">
     {
@@ -173,6 +173,12 @@
       <div id="sculptModeBanner" class="plant-banner sculpt-banner hidden" role="status">
         <span id="sculptBannerText">Terrain Sculpt Active — Left-drag on lawn to grade · Right-drag to orbit</span>
         <button type="button" id="btnCancelSculpt" class="banner-cancel">Done (Esc)</button>
+      </div>
+
+      <!-- 3D Kit Place / Selective Demo Mode Banner -->
+      <div id="kitModeBanner" class="plant-banner sculpt-banner hidden" role="status">
+        <span id="kitBannerText">Click courtyard surface to place · Press R to rotate 15°</span>
+        <button type="button" id="btnCancelKitMode" class="banner-cancel">Done (Esc)</button>
       </div>
 
       <!-- Plant Mode Banner (shown only while planting) -->
@@ -580,6 +586,66 @@
               <input type="checkbox" id="chkDesignHydroSync" />
             </label>
           </div>
+
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>3D Site Kit &amp; Selective Demo</h3>
+              <span id="kitSummaryBadge" class="mini-badge">0 Items</span>
+            </div>
+            <p class="panel-note">
+              Click any item below to drop it in 3D (press <strong>R</strong> to rotate). Click any placed item to drag or rotate it with live 3D handles — and render it 1:1 in AVA!
+            </p>
+            <div class="kit-grid" role="group" aria-label="3D landscape kit-of-parts">
+              <button type="button" class="kit-btn" data-kit-kind="pergola">
+                <strong>Pergola</strong><small>16'×12' · $28.5K</small>
+              </button>
+              <button type="button" class="kit-btn" data-kit-kind="wall_topper">
+                <strong>Wall Topper</strong><small>8' Cedar · $1.85K</small>
+              </button>
+              <button type="button" class="kit-btn" data-kit-kind="bench_timber">
+                <strong>Timber Bench</strong><small>6' Cedar · $2.4K</small>
+              </button>
+              <button type="button" class="kit-btn" data-kit-kind="study_table">
+                <strong>Study Table</strong><small>ADA Canopy · $4.8K</small>
+              </button>
+              <button type="button" class="kit-btn" data-kit-kind="amphitheater">
+                <strong>Class Steps</strong><small>12 Seats · $9.6K</small>
+              </button>
+              <button type="button" class="kit-btn" data-kit-kind="bollard">
+                <strong>LED Bollard</strong><small>Dark-Sky · $1.15K</small>
+              </button>
+              <button type="button" class="kit-btn" data-kit-kind="bike_rack">
+                <strong>Bike Rack</strong><small>4-Hoop · $1.45K</small>
+              </button>
+              <button type="button" class="kit-btn" data-kit-kind="sign_totem">
+                <strong>Story Totem</strong><small>SITES E9.1 · $3.2K</small>
+              </button>
+            </div>
+
+            <!-- Active Gizmo Bar when a placed 3D item is selected -->
+            <div id="kitSelectedBar" class="kit-selected-bar hidden">
+              <div class="kit-sel-head">
+                <strong id="kitSelectedTitle">Selected Item</strong>
+                <span class="mini-badge gold">3D Gizmo</span>
+              </div>
+              <div class="preset-grid-4">
+                <button type="button" id="btnKitMove" class="seg-btn active">Move</button>
+                <button type="button" id="btnKitRotate" class="seg-btn">Rotate</button>
+                <button type="button" id="btnKitDup" class="seg-btn">Copy</button>
+                <button type="button" id="btnKitDelete" class="seg-btn danger-seg">Delete</button>
+              </div>
+            </div>
+
+            <button type="button" id="btnDemoFurnishKit" class="primary-btn" style="width:100%;">
+              Demo Furnish: Outdoor Living Lab (12 Items)
+            </button>
+
+            <div class="btn-row">
+              <button type="button" id="btnToggleDemolish" class="secondary-btn">Demolish Existing</button>
+              <button type="button" id="btnRestoreDemo" class="secondary-btn" disabled>Restore All</button>
+              <button type="button" id="btnClearKit" class="secondary-btn" disabled>Clear Kit</button>
+            </div>
+          </div>
         </div>
 
         <!-- TAB 3: TREES & 4D CANOPY -->
@@ -886,6 +952,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=24"></script>
+  <script type="module" src="js/studio/studio-main.js?v=25"></script>
 </body>
 </html>
