@@ -125,7 +125,7 @@ export class StudioAssets {
   }
 
   _loadRepeatingTex(url, isColor, repeatX = 1, repeatY = 1) {
-    const tex = this.texLoader.load(`${url}?v=18`);
+    const tex = this.texLoader.load(`${url}?v=19`);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
@@ -255,10 +255,10 @@ export class StudioAssets {
 
     // Pre-cache swappable 1K/2K hardscape library texture descriptors
     this._hardscapePresets = {
-      concrete:    { label: 'Broom Concrete',    albedo: t.concreteAlbedo,   normal: t.concreteNormal,   rough: t.concreteRough,   dualBlend: 0.36 },
-      aggregate:   { label: 'Exposed Aggregate', albedo: t.aggregateAlbedo,  normal: t.aggregateNormal,  rough: t.aggregateRough,  dualBlend: 0.30 },
-      paver_brick: { label: 'Herringbone Brick', albedo: t.paverBrickAlbedo, normal: t.paverBrickNormal, rough: t.paverBrickRough, dualBlend: 0.08 },
-      bluestone:   { label: 'Bluestone Pavers',  albedo: t.bluestoneAlbedo,  normal: t.bluestoneNormal,  rough: t.bluestoneRough,  dualBlend: 0.14 }
+      concrete:    { label: 'Broom Concrete',    albedo: t.concreteAlbedo,   normal: t.concreteNormal,   rough: t.concreteRough,   repeat: 1.0, tint: 0xffffff },
+      aggregate:   { label: 'Exposed Aggregate', albedo: t.aggregateAlbedo,  normal: t.aggregateNormal,  rough: t.aggregateRough,  repeat: 1.4, tint: 0xf4efe8 },
+      paver_brick: { label: 'Herringbone Brick', albedo: t.paverBrickAlbedo, normal: t.paverBrickNormal, rough: t.paverBrickRough, repeat: 2.2, tint: 0xffebe2 },
+      bluestone:   { label: 'Bluestone Pavers',  albedo: t.bluestoneAlbedo,  normal: t.bluestoneNormal,  rough: t.bluestoneRough,  repeat: 1.8, tint: 0xcbd5e1 }
     };
     this._hardscapeTexCache = {};
 
@@ -871,17 +871,18 @@ export class StudioAssets {
     const spec = this._hardscapePresets?.[presetKey];
     if (!spec || !this._concreteMat || !spec.albedo) return false;
     if (!this._hardscapeTexCache[presetKey]) {
+      const rep = spec.repeat || 1.0;
       this._hardscapeTexCache[presetKey] = {
-        map: this._loadRepeatingTex(spec.albedo, true),
-        normalMap: spec.normal ? this._loadRepeatingTex(spec.normal, false) : null,
-        roughnessMap: spec.rough ? this._loadRepeatingTex(spec.rough, false) : null
+        map: this._loadRepeatingTex(spec.albedo, true, rep, rep),
+        normalMap: spec.normal ? this._loadRepeatingTex(spec.normal, false, rep, rep) : null,
+        roughnessMap: spec.rough ? this._loadRepeatingTex(spec.rough, false, rep, rep) : null
       };
     }
     const bundle = this._hardscapeTexCache[presetKey];
     this._concreteMat.map = bundle.map;
     this._concreteMat.normalMap = bundle.normalMap;
     this._concreteMat.roughnessMap = bundle.roughnessMap;
-    this._concreteMat.color.setHex(0xffffff);
+    this._concreteMat.color.setHex(spec.tint ?? 0xffffff);
     this._concreteMat.needsUpdate = true;
     return spec.label;
   }

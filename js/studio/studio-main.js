@@ -2,12 +2,12 @@
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
 import { StudioScene } from './studio-scene.js?v=14';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=18';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=19';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
 import { StudioInspector } from './studio-inspector.js?v=14';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=14';
 import { StudioLiving } from './studio-living.js?v=18';
-import { StudioGrass } from './studio-grass.js?v=18';
+import { StudioGrass } from './studio-grass.js?v=19';
 import { StudioXR } from './studio-xr.js?v=14';
 import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=14';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=14';
