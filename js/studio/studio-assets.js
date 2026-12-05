@@ -69,6 +69,7 @@ export class StudioAssets {
     this.growthYear = 10;
     this.dayOfYear = 172; // June 21
     this.archPbrActive = true;
+    this.lawnFinish = 'matte'; // 'matte' (clean smooth architectural lawn) | 'pbr2k' (textured 2K fescue) | 'raw' (Pix4D scan)
     this.planOverlayActive = false;
     this.grass3dActive = false;
 
@@ -76,6 +77,7 @@ export class StudioAssets {
     this._archCourtyardMats = new Map();
     this._savedContextMats = new Map();
     this._turfMat = null;
+    this._smoothMatteTurfMat = null;
     this._bedLayers = {}; // { shrub, sedge, muhly, perennial }
     this._swayDummy = new THREE.Object3D();
     this._raycaster = new THREE.Raycaster();
@@ -275,6 +277,32 @@ export class StudioAssets {
       side: THREE.DoubleSide
     });
     this._applyVelvetyMowedTurfShader(this._turfMat);
+
+    // Clean Smooth Matte Architectural Lawn (zero rough/grainy texture noise; shows sculpted berms & swales cleanly!)
+    this._smoothMatteTurfMat = new THREE.MeshStandardMaterial({
+      color: 0x628b42,
+      roughness: 0.92,
+      metalness: 0.0,
+      envMapIntensity: 0.28,
+      side: THREE.DoubleSide
+    });
+    this._smoothMatteTurfMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vMatteTurfPos;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMatteTurfPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vMatteTurfPos;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          // Subtle diagonal manicured mower sheen + smooth organic tonal warmth (zero noisy grit!)
+          float mBand = smoothstep(-0.4, 0.4, sin(((vMatteTurfPos.x * 0.78 + vMatteTurfPos.z * 0.62) / 2.4) * 3.14159265));
+          float mGain = mix(0.965, 1.035, mBand);
+          float softWave = 1.0 + sin(vMatteTurfPos.x * 0.22 + cos(vMatteTurfPos.z * 0.19)) * 0.045;
+          diffuseColor.rgb *= (mGain * softWave);`
+        );
+    };
+    this._smoothMatteTurfMat.customProgramCacheKey = () => 'ava-smooth-matte-turf-v24';
 
     // 2K Broom-Finish Campus Concrete (default) + Lumion-style Anti-Tiling Shader
     const concMap = this._loadRepeatingTex(t.concreteAlbedo, true);
@@ -545,7 +573,7 @@ export class StudioAssets {
       const cat = partInfo?.category;
       if (cat === 'lawn') {
         obj.userData.metricUvAttr = this._computeWorldMetricUVs(obj.geometry, 3.2);
-        this._archCourtyardMats.set(obj, this._turfMat.clone());
+        this._archCourtyardMats.set(obj, this._smoothMatteTurfMat.clone());
       } else if (cat === 'walks' || cat === 'covered') {
         obj.userData.metricUvAttr = this._computeWorldMetricUVs(obj.geometry, 3.05); // 5-ft concrete joint rhythm!
         this._archCourtyardMats.set(obj, this._concreteMat.clone());
@@ -566,7 +594,9 @@ export class StudioAssets {
   _applyCurrentCourtyardMaterials() {
     if (this.planOverlayActive) return;
     for (const mesh of this.partMeshes) {
-      if (this.archPbrActive && this._archCourtyardMats.has(mesh)) {
+      const cat = mesh.userData.partInfo?.category;
+      const useRawForLawn = (cat === 'lawn' && this.lawnFinish === 'raw');
+      if (this.archPbrActive && !useRawForLawn && this._archCourtyardMats.has(mesh)) {
         mesh.material = this._archCourtyardMats.get(mesh);
         if (mesh.userData.metricUvAttr) {
           mesh.geometry.setAttribute('uv', mesh.userData.metricUvAttr);
@@ -581,6 +611,18 @@ export class StudioAssets {
       }
     }
     this._applyTurfPhenology();
+  }
+
+  setLawnFinish(mode) {
+    if (!['matte', 'pbr2k', 'raw'].includes(mode)) return;
+    this.lawnFinish = mode;
+    if (mode !== 'raw') {
+      const srcMat = mode === 'matte' ? this._smoothMatteTurfMat : this._turfMat;
+      for (const mesh of this.lawnMeshes) {
+        if (srcMat) this._archCourtyardMats.set(mesh, srcMat.clone());
+      }
+    }
+    this._applyCurrentCourtyardMaterials();
   }
 
   setArchitecturalPbrFinish(enabled) {
@@ -857,11 +899,12 @@ export class StudioAssets {
 
   _applyTurfPhenology() {
     const envPh = evaluateTurfAndBedPhenology(this.dayOfYear);
-    if (this.archPbrActive && !this.planOverlayActive) {
-      const gain = this.grass3dActive ? 0.84 : 1.02;
+    if (this.archPbrActive && !this.planOverlayActive && this.lawnFinish !== 'raw') {
+      const baseHex = this.lawnFinish === 'matte' ? 0x628b42 : 0xffffff;
+      const gain = this.grass3dActive ? 0.84 : (this.lawnFinish === 'matte' ? 1.0 : 1.02);
       for (const mesh of this.lawnMeshes) {
         if (mesh.material && mesh.material.color) {
-          mesh.material.color.copy(envPh.turfColor).multiplyScalar(gain);
+          mesh.material.color.setHex(baseHex).multiply(envPh.turfColor).multiplyScalar(gain);
         }
       }
     }

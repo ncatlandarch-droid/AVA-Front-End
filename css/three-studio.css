@@ -648,20 +648,20 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 
 .drawer-tabs {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 3px;
-  padding: 10px 8px 8px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+  padding: 10px 6px 8px;
   border-bottom: 1px solid var(--glass-border);
   background: rgba(0, 22, 46, 0.55);
 }
 
 .tab-btn {
-  padding: 8px 2px;
+  padding: 8px 1px;
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -1571,6 +1571,51 @@ input[type="range"] {
 .hydro-dot.perim { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
 .hydro-dot.desire { background: #fef08a; border: 1px dashed #eab308; }
 .hydro-dot.pinch { background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
+
+/* ── Wave 1 Terrain Sculpting, Earthwork & ADA Slope Heatmap ── */
+.slope-legend { top: 160px; border-color: rgba(34, 197, 94, 0.48); }
+.hydro-dot.sl-flat { background: #0d9488; }
+.hydro-dot.sl-ada { background: #22c55e; }
+.hydro-dot.sl-ramp { background: #f59e0b; }
+.hydro-dot.sl-steep { background: #f97316; }
+.hydro-dot.sl-alert { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+.sculpt-banner { border-color: rgba(253, 185, 39, 0.72); background: rgba(12, 24, 44, 0.94); }
+
+.sculpt-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.sculpt-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.sculpt-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+}
+.sculpt-btn.active {
+  background: linear-gradient(135deg, rgba(0, 70, 132, 0.9), rgba(16, 185, 129, 0.42));
+  border-color: var(--aggie-gold);
+  color: #fef08a;
+  box-shadow: 0 0 0 1px rgba(253, 185, 39, 0.35);
+}
+.earthwork-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
 
 /* ── Custom Texture Upload Row ── */
 .custom-tex-row {

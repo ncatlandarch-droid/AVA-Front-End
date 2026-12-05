@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/three-studio.css?v=22" />
+  <link rel="stylesheet" href="css/three-studio.css?v=24" />
 
   <script type="importmap">
     {
@@ -160,6 +160,21 @@
         <span class="hydro-item"><i class="hydro-dot pinch"></i>ADA Pinch (&lt;1.5m: P1, P2)</span>
       </div>
 
+      <!-- Top-Left Slope & ADA Grading Heatmap Legend -->
+      <div id="slopeLegend" class="hydro-legend slope-legend hidden" role="status" aria-label="Slope and ADA grade legend">
+        <span class="hydro-item"><i class="hydro-dot sl-flat"></i>&le;2% Flat</span>
+        <span class="hydro-item"><i class="hydro-dot sl-ada"></i>2–5% ADA Walk</span>
+        <span class="hydro-item"><i class="hydro-dot sl-ramp"></i>5–8.3% Ramp</span>
+        <span class="hydro-item"><i class="hydro-dot sl-steep"></i>8.3–15% Steep</span>
+        <span class="hydro-item"><i class="hydro-dot sl-alert"></i>&gt;15% Erosion</span>
+      </div>
+
+      <!-- 3D Terrain Sculpt Mode Banner -->
+      <div id="sculptModeBanner" class="plant-banner sculpt-banner hidden" role="status">
+        <span id="sculptBannerText">Terrain Sculpt Active — Left-drag on lawn to grade · Right-drag to orbit</span>
+        <button type="button" id="btnCancelSculpt" class="banner-cancel">Done (Esc)</button>
+      </div>
+
       <!-- Plant Mode Banner (shown only while planting) -->
       <div id="plantModeBanner" class="plant-banner hidden" role="status">
         <span>Click any courtyard planting bed to place <strong id="plantSpeciesLabel">Eastern Redbud</strong></span>
@@ -238,6 +253,7 @@
     <aside id="studioDrawer" class="studio-drawer" aria-label="Architectural Studio Controls">
       <div class="drawer-tabs" role="tablist">
         <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="env">Scene</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="design">Design</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="trees">Trees</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="takeoff">Takeoff</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ddcd">DD/CD</button>
@@ -329,13 +345,19 @@
 
           <div class="panel-group">
             <div class="group-head">
-              <h3>3D Lawn &amp; Material Studio</h3>
-              <span class="mini-badge green">2K PBR</span>
+              <h3>Lawn &amp; Hardscape Materials</h3>
+              <span class="mini-badge green">PBR Studio</span>
+            </div>
+            <div class="sub-label">Lawn Surface Finish</div>
+            <div class="preset-grid-3" role="group" aria-label="Lawn surface finish">
+              <button type="button" class="seg-btn active" data-lawn-finish="matte">Smooth Matte</button>
+              <button type="button" class="seg-btn" data-lawn-finish="pbr2k">2K Fescue</button>
+              <button type="button" class="seg-btn" data-lawn-finish="raw">Raw Scan</button>
             </div>
             <label class="toggle-row">
               <span>
                 <strong>Optional 3D Meadow Grass Blades</strong>
-                <small>Off by default · velvety 2K mowed fescue turf active</small>
+                <small>Off by default · smooth architectural lawn active</small>
               </span>
               <input type="checkbox" id="chkGrass3D" />
             </label>
@@ -458,7 +480,109 @@
           </div>
         </div>
 
-        <!-- TAB 2: TREES & 4D CANOPY -->
+        <!-- TAB 2: INTERACTIVE 3D DESIGN & LIVE GRADING STUDIO (WAVE 1) -->
+        <div id="tab-design" class="tab-pane" role="tabpanel">
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Live 3D Terrain Sculpt &amp; Grading</h3>
+              <span class="mini-badge gold">Wave 1 Live</span>
+            </div>
+            <p class="panel-note">
+              Left-drag on any lawn to sculpt berms or excavate rain gardens. <strong>1-ft contours, stormwater runoff &amp; Cut/Fill CY recalculate live</strong> — curbs &amp; existing tree roots stay safely pinned.
+            </p>
+            <div class="sculpt-tool-grid" role="group" aria-label="3D terrain sculpting brushes">
+              <button type="button" class="sculpt-btn" data-sculpt-tool="raise">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M3 18c4 0 5-10 9-10s5 10 9 10" /><path d="M12 4v6M9 7l3-3 3 3" />
+                </svg>
+                <span>Raise Berm</span>
+              </button>
+              <button type="button" class="sculpt-btn" data-sculpt-tool="dig">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M3 10c4 0 5 9 9 9s5-9 9-9" /><path d="M12 4v7M9 8l3 3 3-3" />
+                </svg>
+                <span>Dig Basin</span>
+              </button>
+              <button type="button" class="sculpt-btn" data-sculpt-tool="level">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M3 14h18" /><path d="M7 9l5 3 5-3" />
+                </svg>
+                <span>Level Pad</span>
+              </button>
+              <button type="button" class="sculpt-btn" data-sculpt-tool="smooth">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M3 15c3-5 6 5 9 0s6 5 9 0" />
+                </svg>
+                <span>Smooth</span>
+              </button>
+            </div>
+
+            <label class="slider-row" for="sculptRadiusSlider">
+              <span>Brush Radius</span>
+              <output id="sculptRadiusOut">9.2 ft (2.8 m)</output>
+            </label>
+            <input type="range" id="sculptRadiusSlider" min="1.2" max="6.0" step="0.2" value="2.8" />
+
+            <label class="slider-row" for="sculptStrengthSlider">
+              <span>Brush Strength</span>
+              <output id="sculptStrengthOut">55%</output>
+            </label>
+            <input type="range" id="sculptStrengthSlider" min="15" max="100" step="5" value="55" />
+
+            <button type="button" id="btnDemoSculptBasins" class="ava-cta-btn full-width">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                <path d="M12 2.7l5.6 6.2a7.5 7.5 0 1 1-11.2 0L12 2.7z" />
+              </svg>
+              <span>Demo Sculpt: Monroe Rain Gardens + Berm</span>
+            </button>
+
+            <div class="btn-row">
+              <button type="button" id="btnUndoSculpt" class="secondary-btn" disabled>Undo Stroke</button>
+              <button type="button" id="btnResetGrade" class="secondary-btn">Reset Grade</button>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Live Civil Grading &amp; Runoff Ledger</h3>
+              <span id="earthworkCostBadge" class="mini-badge green">$0 Earthwork</span>
+            </div>
+            <div class="earthwork-grid">
+              <div class="kpi-box">
+                <span>Cut (Excavate)</span>
+                <strong id="kpiCutCY">0.0 CY</strong>
+              </div>
+              <div class="kpi-box">
+                <span>Fill (Berm)</span>
+                <strong id="kpiFillCY">0.0 CY</strong>
+              </div>
+              <div class="kpi-box">
+                <span>Runoff Captured</span>
+                <strong id="kpiRunoffCap" class="accent-green">0% (0/3 DS)</strong>
+              </div>
+              <div class="kpi-box">
+                <span>Max Lawn Grade</span>
+                <strong id="kpiMaxSlope">4.2%</strong>
+              </div>
+            </div>
+            <label class="toggle-row">
+              <span>
+                <strong>Slope / ADA Engineering Heatmap</strong>
+                <small>Color-codes grade bands (&le;2% flat, 2–5% ADA, &gt;15% steep)</small>
+              </span>
+              <input type="checkbox" id="chkSlopeHeatmap" />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>Show Live Contours &amp; Water Flow</strong>
+                <small>Watch 1-ft lines &amp; runoff paths react while sculpting</small>
+              </span>
+              <input type="checkbox" id="chkDesignHydroSync" />
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 3: TREES & 4D CANOPY -->
         <div id="tab-trees" class="tab-pane" role="tabpanel">
           <div class="panel-group">
             <div class="group-head">
@@ -762,6 +886,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=23"></script>
+  <script type="module" src="js/studio/studio-main.js?v=24"></script>
 </body>
 </html>

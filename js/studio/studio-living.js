@@ -709,14 +709,17 @@ export class StudioLiving {
     return { geo, totalLen: Math.max(1, accumLen) };
   }
 
-  _buildStormwaterFlow() {
+  _buildStormwaterFlow(customStreamlines = null, sculptedBasins = []) {
     const wf = this.assets.meta?.waterFlow;
     if (!wf) return;
+    this.waterFlowGroup.clear();
+    this._flowPulses = [];
+    this._drainRings = [];
 
     const u = this._waterUniforms;
 
     // 1. Custom GLSL Flowing Water Ribbons with crisp downslope directional chevrons & caustic shimmer
-    const makeRibbonMat = (isDS, totalLen) => new THREE.ShaderMaterial({
+    const makeRibbonMat = (isDS, totalLen, isCaptured = false) => new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -725,8 +728,8 @@ export class StudioLiving {
         uTime: u.uTime,
         uIntensity: u.uIntensity,
         uLen: { value: totalLen },
-        uColorCore: { value: new THREE.Color(isDS ? 0x0284c7 : 0x0ea5e9) },
-        uColorFoam: { value: new THREE.Color(isDS ? 0xe0f2fe : 0xbae6fd) },
+        uColorCore: { value: new THREE.Color(isCaptured ? 0x10b981 : (isDS ? 0x0284c7 : 0x0ea5e9)) },
+        uColorFoam: { value: new THREE.Color(isCaptured ? 0xd1fae5 : (isDS ? 0xe0f2fe : 0xbae6fd)) },
         uSpeed: { value: isDS ? 2.15 : 1.45 },
         uAlpha: { value: isDS ? 0.90 : 0.72 }
       },
@@ -773,21 +776,23 @@ export class StudioLiving {
     const pearlGeo = new THREE.SphereGeometry(0.095, 10, 8);
     pearlGeo.scale(0.85, 0.55, 2.2); // Hydrodynamic teardrop streak oriented along velocity!
 
-    for (const s of (wf.streamlines || [])) {
+    const lines = Array.isArray(customStreamlines) ? customStreamlines : (wf.streamlines || []);
+    for (const s of lines) {
       if (!s.points || s.points.length < 3) continue;
       const isDS = s.kind === 'downspout';
-      // Lift cleanly above 3D grass tips so runoff path stays crystal clear across lawns & walks
-      const pts = s.points.map((p) => new THREE.Vector3(p[0], p[1] + (isDS ? 0.14 : 0.12), p[2]));
+      const isCaptured = !!s.captured;
+      // Hug sculpted landform cleanly (+0.09 m / +0.07 m)
+      const pts = s.points.map((p) => new THREE.Vector3(p[0], p[1] + (isDS ? 0.10 : 0.08), p[2]));
       const curve = new THREE.CatmullRomCurve3(pts, false);
-      const { geo, totalLen } = this._buildTerrainRibbonGeometry(curve, isDS ? 0.26 : 0.16, Math.max(24, pts.length * 3));
-      const ribbon = new THREE.Mesh(geo, makeRibbonMat(isDS, totalLen));
+      const { geo, totalLen } = this._buildTerrainRibbonGeometry(curve, isDS ? 0.25 : 0.15, Math.max(20, pts.length * 3));
+      const ribbon = new THREE.Mesh(geo, makeRibbonMat(isDS, totalLen, isCaptured));
       ribbon.renderOrder = 3;
       this.waterFlowGroup.add(ribbon);
 
       const nDroplets = isDS ? 4 : 2;
       for (let k = 0; k < nDroplets; k++) {
         const dMat = new THREE.MeshBasicMaterial({
-          color: isDS ? 0xf0f9ff : 0xbae6fd,
+          color: isCaptured ? 0xa7f3d0 : (isDS ? 0xf0f9ff : 0xbae6fd),
           transparent: true,
           opacity: 0.92
         });
@@ -898,6 +903,23 @@ export class StudioLiving {
 
       this.waterFlowGroup.add(disk, plume);
     }
+
+    // 4. Live Sculpted Bioretention Basins (glowing emerald infiltration pools where dug basins capture runoff!)
+    for (const sb of (sculptedBasins || [])) {
+      const r = sb.radiusM || 1.55;
+      const diskGeo = new THREE.PlaneGeometry(r * 2.0, r * 2.0);
+      diskGeo.rotateX(-Math.PI / 2);
+      const disk = new THREE.Mesh(diskGeo, basinMat);
+      disk.position.set(sb.xyz[0], sb.xyz[1] + 0.08, sb.xyz[2]);
+      disk.renderOrder = 4;
+      this.waterFlowGroup.add(disk);
+    }
+  }
+
+  rebuildDynamicStormwater(customStreamlines, sculptedBasins = []) {
+    const wasVisible = this.waterFlowGroup.visible;
+    this._buildStormwaterFlow(customStreamlines, sculptedBasins);
+    this.waterFlowGroup.visible = wasVisible;
   }
 
   setWaterFlowVisible(visible) {

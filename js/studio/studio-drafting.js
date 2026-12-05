@@ -202,6 +202,12 @@ export class StudioDrafting {
     }
   }
 
+  rebuildContoursFromDynamicData(newContours) {
+    if (!this.cadData || !Array.isArray(newContours)) return;
+    this.cadData.contours = newContours;
+    this._buildContoursGeometry();
+  }
+
   setContoursVisible(visible) {
     this.contoursVisible = !!visible;
     this.contoursGroup.visible = this.contoursVisible;

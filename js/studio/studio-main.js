@@ -2,15 +2,16 @@
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
 import { StudioScene } from './studio-scene.js?v=22';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=23';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=24';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
-import { StudioInspector } from './studio-inspector.js?v=14';
+import { StudioInspector } from './studio-inspector.js?v=24';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=22';
-import { StudioLiving } from './studio-living.js?v=22';
+import { StudioLiving } from './studio-living.js?v=24';
 import { StudioGrass } from './studio-grass.js?v=22';
 import { StudioCampusTiles } from './studio-campus-tiles.js?v=23';
 import { StudioXR } from './studio-xr.js?v=14';
-import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=22';
+import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=24';
+import { StudioGrading } from './studio-grading.js?v=24';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=14';
 import { StudioSheets } from './studio-sheets.js?v=14';
 import { StudioSplat } from './studio-splat.js?v=14';
@@ -90,6 +91,7 @@ async function initStudio() {
   });
   const xr = new StudioXR(studioScene, studioAssets, showToast);
   const drafting = new StudioDrafting(studioScene, studioAssets, showToast);
+  const grading = new StudioGrading(studioScene, studioAssets, drafting, living, showToast);
   const sheets = new StudioSheets(studioAssets, drafting, TREE_SPECIES_META, showToast);
   const splat = new StudioSplat(studioScene, studioAssets, showToast);
   const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast, {
@@ -97,18 +99,24 @@ async function initStudio() {
       const dp = dayOfYearToDateParts(studioAssets.dayOfYear);
       const tStr = formatSolarTime(studioScene.solarHour);
       const stats = studioAssets.getCanopyStats();
+      const ew = grading.getEarthworkSummary();
+      const gradeNote = (ew.cutCY > 0.5 || ew.fillCY > 0.5)
+        ? `, sculpted earthwork (${ew.cutCY} CY cut rain-garden basins, ${ew.fillCY} CY fill berms)`
+        : '';
       const bedsText = studioAssets.bedsGroup.visible ? 'proposed foundation planting beds visible' : 'clean mowed fescue lawn (no added flower beds)';
-      return `${tStr}, ${dp.label}, sky=${studioScene.skyPreset}, weather=${living.weatherMode}, walkways=${activeWalkMaterialLabel}, ground=${bedsText}, ${stats.treeCount} mature trees, ${living.peopleDensity} campus people (${living.peopleStyle}).`;
+      return `${tStr}, ${dp.label}, sky=${studioScene.skyPreset}, weather=${living.weatherMode}, walkways=${activeWalkMaterialLabel}, ground=${bedsText}${gradeNote}, ${stats.treeCount} mature trees, ${living.peopleDensity} campus people (${living.peopleStyle}).`;
     },
     hideAnalyticalOverlays: () => {
       const prev = {
         contours: drafting.contoursGroup.visible,
         water: living.waterFlowGroup.visible,
-        circ: living.circulationGroup.visible
+        circ: living.circulationGroup.visible,
+        gradingOverlay: grading.overlayGroup.visible
       };
       drafting.contoursGroup.visible = false;
       living.waterFlowGroup.visible = false;
       living.circulationGroup.visible = false;
+      grading.overlayGroup.visible = false;
       return prev;
     },
     restoreAnalyticalOverlays: (prev) => {
@@ -116,13 +124,15 @@ async function initStudio() {
       drafting.contoursGroup.visible = prev.contours;
       living.waterFlowGroup.visible = prev.water;
       living.circulationGroup.visible = prev.circ;
+      grading.overlayGroup.visible = prev.gradingOverlay;
     }
   });
 
   inspector.drafting = drafting;
-  inspector.isInteractionBlocked = () => drafting.isActive();
+  inspector.grading = grading;
+  inspector.isInteractionBlocked = () => drafting.isActive() || grading.isActive();
 
-  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, campusTiles, xr, drafting, sheets, splat };
+  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, campusTiles, xr, drafting, grading, sheets, splat };
   studioScene.start();
 
   const setProgress = (pct, msg) => {
@@ -141,6 +151,7 @@ async function initStudio() {
     studioAssets.onTurfPhenologyChange = (turfCol) => grass.setSeasonTint(turfCol);
     studioAssets.setDayOfYear(studioAssets.dayOfYear);
     living.init();
+    grading.init();
     campusTiles.init().catch((err) => console.warn('[StudioCampusTiles] init warning:', err.message));
     xr.init($('btnEnterVR'), $('btnExportUSDZ')).catch(() => {});
     inspector.renderDashboardMetrics();
@@ -434,12 +445,114 @@ async function initStudio() {
     showToast(on ? 'S23 Student Circulation Tally (10/7/2/1), DL1–DL4 Desire Lines & ADA Pinches ON' : 'Circulation overlay hidden');
   });
 
-  // ── 3D Lawn & 2K Anti-Tiling Material Studio ──
+  // ── Lawn Finish & 2K Anti-Tiling Material Studio ──
+  document.querySelectorAll('[data-lawn-finish]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-lawn-finish]').forEach((b) => b.classList.toggle('active', b === btn));
+      const mode = btn.dataset.lawnFinish;
+      studioAssets.setLawnFinish(mode);
+      const labels = {
+        matte: 'Smooth Matte Architectural Lawn active',
+        pbr2k: '2K Textured Mowed Fescue Turf active',
+        raw: 'Raw Pix4D Ortho Lawn restored'
+      };
+      showToast(labels[mode] || mode);
+    });
+  });
+
   $('chkGrass3D')?.addEventListener('change', (e) => {
     grass.setEnabled(e.target.checked);
     studioAssets.setGrass3dActive(e.target.checked);
-    showToast(e.target.checked ? 'Optional 3D Meadow Grass Blades ON' : 'Velvety 2K Mowed Fescue Turf active');
+    showToast(e.target.checked ? 'Optional 3D Meadow Grass Blades ON' : 'Clean architectural lawn active');
   });
+
+  // ── Wave 1 Design Tab: Live 3D Terrain Sculpting, Grading, Earthwork & ADA Slope Heatmap ──
+  const syncGradingUI = (m = grading.getEarthworkSummary()) => {
+    const tool = grading.activeTool;
+    const active = tool !== null;
+    stage.classList.toggle('planting-cursor', active || drafting.isActive() || inspector.plantMode);
+    $('sculptModeBanner')?.classList.toggle('hidden', !active);
+    if ($('sculptBannerText') && active) {
+      const names = { raise: 'Raise Berm (+)', dig: 'Dig Rain Garden (-)', level: 'Level Pad (=)', smooth: 'Smooth Grade (~)' };
+      $('sculptBannerText').textContent = `${names[tool] || tool} · Left-drag on lawn to sculpt · Right-drag to orbit`;
+    }
+    document.querySelectorAll('[data-sculpt-tool]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.sculptTool === tool);
+    });
+    if ($('btnUndoSculpt')) $('btnUndoSculpt').disabled = !grading.canUndo();
+    if ($('kpiCutCY')) $('kpiCutCY').textContent = `${m.cutCY.toFixed(1)} CY`;
+    if ($('kpiFillCY')) $('kpiFillCY').textContent = `${m.fillCY.toFixed(1)} CY`;
+    if ($('kpiRunoffCap')) $('kpiRunoffCap').textContent = `${m.runoffCapturedPct}% (${m.capturedDownspouts}/${m.totalDownspouts} DS)`;
+    if ($('kpiMaxSlope')) $('kpiMaxSlope').textContent = `${m.maxSlopePct.toFixed(1)}%`;
+    if ($('earthworkCostBadge')) $('earthworkCostBadge').textContent = `$${(m.earthworkCost || 0).toLocaleString()} Earthwork`;
+  };
+
+  grading.onToolChanged = () => {
+    if (grading.isActive()) {
+      if (inspector.plantMode) { inspector.plantMode = false; syncPlantModeUI(); }
+      if (drafting.isActive()) drafting.cancelDraft();
+    }
+    syncGradingUI();
+  };
+  grading.onChanged = (m) => {
+    syncGradingUI(m);
+    inspector.renderDashboardMetrics();
+  };
+  grading.onAutoEnableContours = () => {
+    drafting.setContoursVisible(true);
+    if ($('chkContours')) $('chkContours').checked = true;
+    if ($('chkContoursScene')) $('chkContoursScene').checked = true;
+    if ($('chkDesignHydroSync')) $('chkDesignHydroSync').checked = living.waterFlowVisible && drafting.contoursVisible;
+  };
+
+  document.querySelectorAll('[data-sculpt-tool]').forEach((btn) => {
+    btn.addEventListener('click', () => grading.setTool(btn.dataset.sculptTool));
+  });
+  $('btnCancelSculpt')?.addEventListener('click', () => grading.setTool(null));
+
+  $('sculptRadiusSlider')?.addEventListener('input', (e) => {
+    const rM = parseFloat(e.target.value);
+    grading.setBrushRadius(rM);
+    if ($('sculptRadiusOut')) $('sculptRadiusOut').textContent = `${(rM * 3.28084).toFixed(1)} ft (${rM.toFixed(1)} m)`;
+  });
+  $('sculptStrengthSlider')?.addEventListener('input', (e) => {
+    const pct = parseInt(e.target.value, 10);
+    grading.setBrushStrength(pct / 100);
+    if ($('sculptStrengthOut')) $('sculptStrengthOut').textContent = `${pct}%`;
+  });
+  $('btnUndoSculpt')?.addEventListener('click', () => grading.undo());
+  $('btnResetGrade')?.addEventListener('click', () => grading.resetGrade());
+
+  $('btnDemoSculptBasins')?.addEventListener('click', () => {
+    grading.applyMonroeRainGardenPreset();
+    // Turn ON both 1-ft Contours & 32-Path Stormwater Flow so the live grading/runoff reaction is unmistakable!
+    drafting.setContoursVisible(true);
+    living.setWaterFlowVisible(true);
+    if ($('chkContours')) $('chkContours').checked = true;
+    if ($('chkContoursScene')) $('chkContoursScene').checked = true;
+    if ($('chkWaterFlow')) $('chkWaterFlow').checked = true;
+    if ($('chkDesignHydroSync')) $('chkDesignHydroSync').checked = true;
+    $('hydroLegend')?.classList.remove('hidden');
+  });
+
+  $('chkSlopeHeatmap')?.addEventListener('change', (e) => {
+    const on = e.target.checked;
+    grading.setSlopeHeatmapVisible(on);
+    $('slopeLegend')?.classList.toggle('hidden', !on);
+    showToast(on ? 'Slope / ADA Engineering Heatmap ON (Green <=5% ADA, Red >15%)' : 'Slope heatmap hidden');
+  });
+
+  $('chkDesignHydroSync')?.addEventListener('change', (e) => {
+    const on = e.target.checked;
+    drafting.setContoursVisible(on);
+    living.setWaterFlowVisible(on);
+    if ($('chkContours')) $('chkContours').checked = on;
+    if ($('chkContoursScene')) $('chkContoursScene').checked = on;
+    if ($('chkWaterFlow')) $('chkWaterFlow').checked = on;
+    $('hydroLegend')?.classList.toggle('hidden', !on);
+    showToast(on ? 'Live 1-ft Contours + Stormwater Flow ON for grading feedback' : 'Contours & Stormwater hidden');
+  });
+  syncGradingUI();
 
   $('grassHeightSlider')?.addEventListener('input', (e) => {
     const val = parseFloat(e.target.value);
@@ -768,6 +881,9 @@ async function initStudio() {
       }
       if (drafting.isActive()) {
         drafting.cancelDraft();
+      }
+      if (grading.isActive()) {
+        grading.setTool(null);
       }
       avaBridge.closeCompareModal();
       sheets.closeSheetPreviewModal();

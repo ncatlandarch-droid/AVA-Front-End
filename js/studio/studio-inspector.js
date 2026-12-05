@@ -236,14 +236,16 @@ export class StudioInspector {
 
     const baseCost = cats.reduce((acc, c) => acc + (c.estCost || 0), 0);
     const understoryCost = canopy.understoryActive ? Math.round(lawnSF * 3.8) : 0;
-    const grandTotal = baseCost + canopy.addedTreeCost + understoryCost + zoneSum.addedCost;
+    const gradingSum = this.grading?.getEarthworkSummary ? this.grading.getEarthworkSummary() : { cutCY: 0, fillCY: 0, earthworkCost: 0, sitesStormBonus: 0 };
+    const grandTotal = baseCost + canopy.addedTreeCost + understoryCost + zoneSum.addedCost + (gradingSum.earthworkCost || 0);
 
-    // Live SITES v2 Projection (baseline 63 + canopy + native understory + native tree bonus + proposed rain gardens/permeable)
+    // Live SITES v2 Projection (baseline 63 + canopy + native understory + native tree bonus + proposed zones + sculpted stormwater)
     let sitesEst = 63;
     sitesEst += Math.min(18, Math.round(canopy.canopyPct * 0.65));
     sitesEst += canopy.understoryActive ? 14 : 0;
     sitesEst += Math.min(12, canopy.nativeCount * 3);
     sitesEst += zoneSum.sitesBonus || 0;
+    sitesEst += gradingSum.sitesStormBonus || 0;
     sitesEst = Math.min(190, sitesEst);
     const tier = sitesEst >= 135 ? 'Platinum' : sitesEst >= 100 ? 'Gold' : sitesEst >= 85 ? 'Silver' : sitesEst >= 70 ? 'Certified' : 'Baseline';
 
@@ -266,6 +268,17 @@ export class StudioInspector {
           </div>
         `;
       });
+      if ((gradingSum.earthworkCost || 0) > 0) {
+        rows.unshift(`
+          <div class="cat-row">
+            <div class="cat-row-left">
+              <span class="cat-dot" style="background:#f59e0b"></span>
+              <span class="cat-row-name">Sculpted Earthwork (${gradingSum.cutCY} Cut / ${gradingSum.fillCY} Fill CY)</span>
+            </div>
+            <span class="cat-row-val">${formatMoney(gradingSum.earthworkCost)}</span>
+          </div>
+        `);
+      }
       if (zoneSum.count > 0) {
         rows.unshift(`
           <div class="cat-row">
