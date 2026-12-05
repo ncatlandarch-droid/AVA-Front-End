@@ -879,32 +879,55 @@ export class StudioAssets {
       };
     }
     const bundle = this._hardscapeTexCache[presetKey];
-    this._concreteMat.map = bundle.map;
-    this._concreteMat.normalMap = bundle.normalMap;
-    this._concreteMat.roughnessMap = bundle.roughnessMap;
-    this._concreteMat.color.setHex(spec.tint ?? 0xffffff);
-    this._concreteMat.needsUpdate = true;
+    const applyMat = (m) => {
+      if (!m) return;
+      m.map = bundle.map;
+      m.normalMap = bundle.normalMap;
+      m.roughnessMap = bundle.roughnessMap;
+      m.color.setHex(spec.tint ?? 0xffffff);
+      m.needsUpdate = true;
+    };
+    applyMat(this._concreteMat);
+    // Propagate across every cloned walkway/covered architectural material instance!
+    for (const [mesh, archMat] of this._archCourtyardMats.entries()) {
+      const cat = mesh.userData.partInfo?.category;
+      if (cat === 'walks' || cat === 'covered') applyMat(archMat);
+    }
     return spec.label;
   }
 
   applyCustomTexture(surfaceKey, objectUrl) {
-    const matMap = {
+    const catSets = {
+      walks: new Set(['walks', 'covered']),
+      walls: new Set(['seating', 'stairs']),
+      lawn:  new Set(['lawn'])
+    };
+    const baseMatMap = {
       walks: this._concreteMat,
       walls: this._limestoneMat,
       lawn:  this._turfMat
     };
-    const mat = matMap[surfaceKey];
-    if (!mat || !objectUrl) return false;
-    const tex = this.texLoader.load(objectUrl, () => {
-      mat.needsUpdate = true;
-    });
+    const cats = catSets[surfaceKey];
+    const baseMat = baseMatMap[surfaceKey];
+    if (!cats || !baseMat || !objectUrl) return false;
+    const applyTex = (tex) => {
+      const update = (m) => {
+        if (!m) return;
+        m.map = tex;
+        m.color.setHex(0xffffff);
+        m.needsUpdate = true;
+      };
+      update(baseMat);
+      for (const [mesh, archMat] of this._archCourtyardMats.entries()) {
+        if (cats.has(mesh.userData.partInfo?.category)) update(archMat);
+      }
+    };
+    const tex = this.texLoader.load(objectUrl, () => applyTex(tex));
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 8;
     tex.colorSpace = THREE.SRGBColorSpace;
-    mat.map = tex;
-    mat.color.setHex(0xffffff);
-    mat.needsUpdate = true;
+    applyTex(tex);
     return true;
   }
 
