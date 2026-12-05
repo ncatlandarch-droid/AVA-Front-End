@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>
+    // Draft studio sandbox alias lacks Google Maps/3D Tiles API referrer authorization;
+    // route Geoscope root cleanly to authorized production thinkava.app (keeps /studio.html on sandbox).
+    if (window.location.hostname === 'threejs-studio--see-platform.netlify.app') {
+      window.location.replace('https://thinkava.app/' + window.location.search + window.location.hash);
+    }
+  </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title>AVA — Adaptive Visualization Assistant · Think! Design and Planning, LLC</title>
