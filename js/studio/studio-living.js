@@ -206,7 +206,7 @@ export class StudioLiving {
     this.studio.excludeFromAmbientOcclusion?.(this.weatherGroup);
     this.studio.excludeFromAmbientOcclusion?.(this.waterFlowGroup);
 
-    this.peopleDensity = 12;
+    this.peopleDensity = 6;
     this.peopleStyle = 'dressed'; // 'dressed' | 'alabaster' | 'bronze'
     this.weatherMode = 'clear';   // 'clear' | 'mist' | 'rain' | 'storm'
     this.waterFlowVisible = false;
@@ -245,27 +245,62 @@ export class StudioLiving {
     const actors = this.assets.meta?.actors3D;
     if (!actors) return;
 
-    const [animGltf, femaleGltf, maleGltf] = await Promise.all([
-      this.loader.loadAsync(`${actors.anims}?v=14`),
-      this.loader.loadAsync(`${actors.female}?v=14`),
-      this.loader.loadAsync(`${actors.male}?v=14`)
+    const [animGltf, avaturnGltf, brunetteGltf, avatarsdkGltf, rpm2Gltf, femaleGltf, maleGltf] = await Promise.all([
+      this.loader.loadAsync(`${actors.anims}?v=17`),
+      this.loader.loadAsync(`${actors.avaturn}?v=17`),
+      this.loader.loadAsync(`${actors.brunette}?v=17`),
+      this.loader.loadAsync(`${actors.avatarsdk}?v=17`),
+      this.loader.loadAsync(`${actors.rpm2}?v=17`),
+      this.loader.loadAsync(`${actors.female}?v=17`),
+      this.loader.loadAsync(`${actors.male}?v=17`)
     ]);
 
     const anims = animGltf.animations || [];
     this._walkClipRaw = anims.find((a) => a.name.toLowerCase() === 'walk') || anims[0] || null;
     this._idleClipRaw = anims.find((a) => a.name.toLowerCase() === 'idle') || null;
 
+    // 6 genuinely distinct, photorealistically dressed 3D individuals (ZERO clones or duplicates!)
     this._actorTemplates = {
+      avaturn: {
+        scene: avaturnGltf.scene,
+        targetH: 1.76,
+        armLiftDeg: 0,
+        keepOriginalLook: true,
+        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, avaturnGltf.scene, 0, 'walk_avaturn')
+      },
+      brunette: {
+        scene: brunetteGltf.scene,
+        targetH: 1.68,
+        armLiftDeg: 0,
+        keepOriginalLook: true,
+        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, brunetteGltf.scene, 0, 'walk_brunette')
+      },
+      avatarsdk: {
+        scene: avatarsdkGltf.scene,
+        targetH: 1.78,
+        armLiftDeg: 0,
+        keepOriginalLook: true,
+        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, avatarsdkGltf.scene, 0, 'walk_avatarsdk')
+      },
+      rpm2: {
+        scene: rpm2Gltf.scene,
+        targetH: 1.77,
+        armLiftDeg: 45,
+        keepOriginalLook: true,
+        walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, rpm2Gltf.scene, 45, 'walk_rpm2')
+      },
       female: {
         scene: femaleGltf.scene,
         targetH: 1.66,
         armLiftDeg: 0,
+        keepOriginalLook: false,
         walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, femaleGltf.scene, 0, 'walk_female')
       },
       male: {
         scene: maleGltf.scene,
-        targetH: 1.78,
+        targetH: 1.80,
         armLiftDeg: 45,
+        keepOriginalLook: false,
         walkClip: bakeWorldDeltaClip(animGltf.scene, this._walkClipRaw, maleGltf.scene, 45, 'walk_male')
       }
     };
@@ -276,7 +311,7 @@ export class StudioLiving {
   }
 
   _spawnRiggedActor(kind, seedIdx, isSeated) {
-    const tpl = this._actorTemplates[kind] || this._actorTemplates.female;
+    const tpl = this._actorTemplates[kind] || this._actorTemplates.brunette;
     const model = SkeletonUtils.clone(tpl.scene);
     const dressedMats = new Map();
 
@@ -284,22 +319,21 @@ export class StudioLiving {
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model);
     const rawH = Math.max(0.01, box.max.y - box.min.y);
-    const hVar = 0.96 + ((seedIdx * 17) % 9) * 0.01;
-    const normScale = (tpl.targetH * hVar) / rawH;
+    const normScale = tpl.targetH / rawH;
 
     const pivot = new THREE.Group();
     model.scale.multiplyScalar(normScale);
     model.position.y = -box.min.y * normScale;
     pivot.add(model);
 
-    // Clone materials per actor for authentic, cohesive NC A&T campus attire (zero cartoon hats or neon mannequins!)
+    // Preserve photorealistic baked clothing/hair/skin on unique scanned models;
+    // refine rpm.glb (hide cartoon top-hat + Aggie Navy attire) and softly mute Michelle's neon yellow.
     const femaleTint = FEMALE_WARDROBE_TINTS[seedIdx % FEMALE_WARDROBE_TINTS.length];
-    const maleOutfit = MALE_OUTFITS[seedIdx % MALE_OUTFITS.length];
+    const maleOutfit = MALE_OUTFITS[0]; // Crisp Aggie Navy jacket, dark denim, sneakers
     model.traverse((obj) => {
       if (!obj.isMesh) return;
       const objName = (obj.name || '').toLowerCase();
-      // Hide ReadyPlayerMe's cartoon steampunk top-hat so male campus actors look clean & realistic!
-      if (objName.includes('headwear')) {
+      if (kind === 'male' && objName.includes('headwear')) {
         obj.visible = false;
         return;
       }
@@ -310,7 +344,12 @@ export class StudioLiving {
       const cloned = mats.map((m) => {
         const cm = m.clone();
         const mName = (cm.name || '').toLowerCase();
-        if (kind === 'male') {
+        if (tpl.keepOriginalLook) {
+          // Keep genuine scanned hair, clothing & skin textures with natural daylight roughness
+          cm.roughness = Math.max(0.58, cm.roughness ?? 0.72);
+          cm.envMapIntensity = 0.44;
+          cm.needsUpdate = true;
+        } else if (kind === 'male') {
           if (mName.includes('outfit_top')) {
             cm.map = null;
             cm.emissiveMap = null;
@@ -329,7 +368,6 @@ export class StudioLiving {
             cm.roughness = 0.65;
             cm.metalness = 0.0;
           } else if (mName.includes('skin') || mName.includes('body')) {
-            // Diverse natural campus skin tones while preserving realistic facial texture detail
             cm.color.lerp(new THREE.Color(maleOutfit.skinTint), 0.55);
             cm.roughness = 0.68;
           } else if (mName.includes('beard')) {
@@ -339,10 +377,7 @@ export class StudioLiving {
           cm.envMapIntensity = 0.42;
           cm.needsUpdate = true;
         } else {
-          // Softly desaturate Michelle's athletic outfit into cohesive architectural warm neutrals
-          if (cm.color) {
-            cm.color.setHex(femaleTint);
-          }
+          if (cm.color) cm.color.setHex(femaleTint);
           cm.roughness = Math.max(0.62, cm.roughness ?? 0.74);
           cm.metalness = 0.0;
           cm.envMapIntensity = 0.42;
@@ -388,51 +423,61 @@ export class StudioLiving {
   _buildPeople() {
     const walkPaths = this.assets.meta?.walkPaths || [];
     const seatAnchors = this.assets.meta?.seatingAnchors || [];
-    const kindOrder = ['male', 'female', 'male', 'female', 'male', 'female'];
 
     const curves = walkPaths.map((p) => {
       const pts = p.points.map((v) => new THREE.Vector3(v[0], v[1], v[2]));
       return new THREE.CatmullRomCurve3(pts, false);
     });
 
-    // 10 real skeletally animated walkers distributed across all 5 sidewalk splines
-    for (let i = 0; i < 10 && curves.length > 0; i++) {
-      const curve = curves[i % curves.length];
+    // Strictly ONE instance per unique human model — ZERO duplicate clones!
+    const walkerRoster = [
+      { kind: 'avaturn',   pathIdx: 1, u: 0.34, dir: 1,  speed: 1.12 },
+      { kind: 'brunette',  pathIdx: 2, u: 0.46, dir: -1, speed: 1.06 },
+      { kind: 'avatarsdk', pathIdx: 0, u: 0.40, dir: 1,  speed: 1.15 },
+      { kind: 'female',    pathIdx: 4, u: 0.52, dir: -1, speed: 1.04 }
+    ];
+
+    walkerRoster.forEach((spec, i) => {
+      if (!curves.length) return;
+      const curve = curves[spec.pathIdx % curves.length];
       const len = Math.max(4, curve.getLength());
-      const kind = kindOrder[i % kindOrder.length];
-      const fig = this._spawnRiggedActor(kind, i + 1, false);
+      const fig = this._spawnRiggedActor(spec.kind, i + 1, false);
       this.peopleGroup.add(fig);
-      const speed = 1.02 + (i % 4) * 0.10; // Natural 1.02..1.32 m/s walking velocity
       if (fig.userData.walkAction) {
-        fig.userData.walkAction.timeScale = speed / 1.18; // Sync foot cycle speed to real ground distance!
+        fig.userData.walkAction.timeScale = spec.speed / 1.18;
       }
       this._walkers.push({
         fig,
         curve,
         len,
-        u: ((i * 0.23) % 0.88) + 0.06,
-        dir: i % 2 === 0 ? 1 : -1,
-        speed,
+        u: spec.u,
+        dir: spec.dir,
+        speed: spec.speed,
         phase: i * 1.4
       });
-    }
+    });
 
-    // 8 real skeletally posed seated figures perched naturally along the concrete seat walls
-    for (let i = 0; i < Math.min(8, seatAnchors.length); i++) {
-      const s = seatAnchors[i];
-      const kind = kindOrder[(i + 1) % kindOrder.length];
-      const fig = this._spawnRiggedActor(kind, i + 20, true);
+    // 2 unique seated individuals on prime foreground limestone seat walls (East middle tier & East upper wall)
+    const sitterRoster = [
+      { kind: 'rpm2', anchorIdx: 3 },
+      { kind: 'male', anchorIdx: 1 }
+    ];
+    sitterRoster.forEach((spec, i) => {
+      const s = seatAnchors[spec.anchorIdx] || seatAnchors[i];
+      if (!s) return;
+      const fig = this._spawnRiggedActor(spec.kind, i + 10, true);
       fig.position.set(s.xyz[0], s.xyz[1] + 0.02, s.xyz[2]);
       fig.rotation.y = s.yawRad;
       this.peopleGroup.add(fig);
-      this._sitters.push({ fig, baseYaw: s.yawRad, phase: i * 1.1 });
-    }
+      this._sitters.push({ fig, baseYaw: s.yawRad, phase: i * 1.3 });
+    });
   }
 
   setPeopleDensity(count) {
-    this.peopleDensity = Math.max(0, Math.min(18, Number(count) || 0));
-    const nWalk = Math.ceil(this.peopleDensity * 0.56);
-    const nSit = Math.floor(this.peopleDensity * 0.44);
+    this.peopleDensity = Math.max(0, Math.min(6, Number(count) || 0));
+    // Interleave unique walkers and unique sitters cleanly from 0..6 (ZERO duplicates!)
+    const nSit = this.peopleDensity >= 4 ? 2 : this.peopleDensity >= 2 ? 1 : 0;
+    const nWalk = Math.max(0, this.peopleDensity - nSit);
     this._walkers.forEach((w, idx) => { w.fig.visible = idx < nWalk; });
     this._sitters.forEach((s, idx) => { s.fig.visible = idx < nSit; });
   }

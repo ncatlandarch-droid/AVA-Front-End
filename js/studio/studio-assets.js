@@ -50,6 +50,7 @@ export class StudioAssets {
     this.scene.add(this.courtyardGroup);
     this.scene.add(this.contextGroup);
     this.scene.add(this.bedsGroup);
+    this.bedsGroup.visible = false; // Authentic existing site is clean mowed fescue lawn; proposed concept beds toggleable!
     this.scene.add(this.treesGroup);
     this.scene.add(this.planRingsGroup);
     this.planRingsGroup.visible = false;
@@ -81,8 +82,8 @@ export class StudioAssets {
   async loadAll(onProgress = () => {}) {
     onProgress(8, 'Loading v13 site manifest & Pass 1 terrain metadata...');
     const [metaRes, manRes] = await Promise.all([
-      fetch('data/models/studio/ic-studio-meta.json?v=14'),
-      fetch('data/models/ic-v13-manifest.json?v=14')
+      fetch('data/models/studio/ic-studio-meta.json?v=17'),
+      fetch('data/models/ic-v13-manifest.json?v=17')
     ]);
     this.meta = await metaRes.json();
     this.manifest = await manRes.json();

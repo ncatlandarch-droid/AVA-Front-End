@@ -2,11 +2,11 @@
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
 import { StudioScene } from './studio-scene.js?v=14';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=14';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=17';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
 import { StudioInspector } from './studio-inspector.js?v=14';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=14';
-import { StudioLiving } from './studio-living.js?v=16';
+import { StudioLiving } from './studio-living.js?v=17';
 import { StudioXR } from './studio-xr.js?v=14';
 import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=14';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=14';
@@ -190,6 +190,15 @@ async function initStudio() {
     splat.setOpacity(pct / 100);
   });
 
+  // On Netlify draft branch previews (--see-platform.netlify.app), Google Maps & Google 3D Tiles API keys
+  // are referrer-restricted to thinkava.app — route the "Geoscope" back button cleanly to https://thinkava.app/
+  // so Maps Plan View and Cesium 3D Photorealistic Tiles load with full authorization!
+  const backBtn = $('btnBackGeoscope');
+  if (backBtn && window.location.hostname.includes('--see-platform.netlify.app')) {
+    backBtn.href = 'https://thinkava.app/';
+    backBtn.title = 'Return to Authorized Production AVA Geoscope (thinkava.app)';
+  }
+
   // ── Header Controls ──
   $('btnMode3D')?.addEventListener('click', () => {
     studioScene.setWalkMode(false);
@@ -353,7 +362,7 @@ async function initStudio() {
   $('peopleSlider')?.addEventListener('input', (e) => {
     const count = parseInt(e.target.value, 10);
     living.setPeopleDensity(count);
-    if ($('peopleOut')) $('peopleOut').textContent = count === 0 ? 'Empty' : `${count} Active`;
+    if ($('peopleOut')) $('peopleOut').textContent = count === 0 ? 'Empty' : `${count} Unique`;
   });
 
   document.querySelectorAll('[data-pstyle]').forEach((btn) => {

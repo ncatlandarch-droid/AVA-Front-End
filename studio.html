@@ -25,7 +25,7 @@
   <!-- Top Architectural Studio Bar -->
   <header class="studio-header" role="banner">
     <div class="studio-brand">
-      <a href="index.html" class="brand-back" aria-label="Return to AVA Geoscope">
+      <a href="index.html" id="btnBackGeoscope" class="brand-back" aria-label="Return to AVA Geoscope">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M19 12H5" /><path d="M12 19l-7-7 7-7" />
         </svg>
@@ -285,9 +285,9 @@
             </label>
             <label class="slider-row" for="peopleSlider">
               <span>Animated 3D Campus People</span>
-              <output id="peopleOut">12 Active</output>
+              <output id="peopleOut">6 Unique</output>
             </label>
-            <input type="range" id="peopleSlider" min="0" max="18" step="2" value="12" />
+            <input type="range" id="peopleSlider" min="0" max="6" step="1" value="6" />
             <div class="preset-grid-3" role="group" aria-label="3D People architectural finish">
               <button type="button" class="seg-btn active" data-pstyle="dressed">3D Dressed</button>
               <button type="button" class="seg-btn" data-pstyle="alabaster">Alabaster</button>
@@ -310,10 +310,10 @@
             </label>
             <label class="toggle-row">
               <span>
-                <strong>Monroe &amp; Seat-Wall Beds</strong>
-                <small>True-scale foundation shrubs &amp; rain-garden sedges</small>
+                <strong>Proposed Planting Concept</strong>
+                <small>Optional beds (off by default · existing site is clean lawn)</small>
               </span>
-              <input type="checkbox" id="chkNativePlanting" checked />
+              <input type="checkbox" id="chkNativePlanting" />
             </label>
             <label class="toggle-row">
               <span>
@@ -678,6 +678,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=16"></script>
+  <script type="module" src="js/studio/studio-main.js?v=17"></script>
 </body>
 </html>
