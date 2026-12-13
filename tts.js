@@ -83,6 +83,7 @@ window.AVA_TTS = (() => {
           vt.classList.toggle('muted', muted);
           vt.classList.remove('speaking'); // stop waveform immediately on mute
           vt.title = muted ? 'AVA Voice OFF — click to unmute' : 'AVA Voice ON — click to mute';
+          vt.setAttribute('aria-pressed', String(!muted));
         });
         // Legacy badge support (no-op if no .ava-voice-badge elements present)
         document.querySelectorAll('.ava-voice-badge').forEach(el => {
@@ -92,10 +93,12 @@ window.AVA_TTS = (() => {
       }
     });
 
-    // Set initial voice toggle state across all toggle buttons
+    // Set initial voice toggle icon, tooltip & ARIA state across all toggle buttons
     const isMuted = _engine.isMuted();
     document.querySelectorAll('.ava-voice-toggle').forEach(vt => {
-      if (isMuted) vt.classList.add('muted');
+      vt.classList.toggle('muted', isMuted);
+      vt.title = isMuted ? 'AVA Voice OFF — click to unmute' : 'AVA Voice ON — click to mute';
+      vt.setAttribute('aria-pressed', String(!isMuted));
     });
 
     console.log('[AVA TTS] Initialized via ThinkAvatarTTS v1.1 (Leda voice, server proxy)');

@@ -20,7 +20,7 @@ const COST_MODULE = {
     // ── HARDSCAPE & PAVING ──
     { id: 'permeable-paver', name: 'Commercial Permeable Pavers', cat: 'Hardscape', unit: 'SF', unitCost: 32, keywords: ['permeable paver', 'permeable paving', 'pervious concrete', 'porous paving', 'permeable concrete'], defaultQty: 300, maxQty: 600, minQty: 100, note: '8-12" aggregate sub-base, installation, edge restraint' },
     { id: 'brick-paver', name: 'Reclaimed Brick Pathways', cat: 'Hardscape', unit: 'SF', unitCost: 28, keywords: ['reclaimed brick', 'reclaimed stone', 'salvaged stone', 'salvaged brick', 'herringbone brick', 'brick path', 'brick walkway'], defaultQty: 200, maxQty: 400, minQty: 80, note: 'Salvaged brick, sand-set base' },
-    { id: 'decomposed-granite', name: 'Decomposed Granite Path', cat: 'Hardscape', unit: 'SF', unitCost: 8, keywords: ['decomposed granite', 'gravel path', 'dg path', 'natural path', 'wood chip path'], defaultQty: 250, maxQty: 500, minQty: 100, note: 'Stabilized DG, 4" compacted depth' },
+    { id: 'decomposed-granite', name: 'Decomposed Granite / Crushed Gravel Path', cat: 'Hardscape', unit: 'SF', unitCost: 8, keywords: ['decomposed granite', 'crushed gravel', 'gravel path', 'gravel trail', 'gravel lane', 'gravel access', 'gravel drive', 'gravel farm', 'farm lane', 'access lane', 'dg path', 'natural path', 'wood chip path'], defaultQty: 250, maxQty: 500, minQty: 100, note: 'Stabilized DG or #57 crushed gravel, 4" compacted depth' },
     { id: 'flagstone', name: 'Natural Stone Flagstone', cat: 'Hardscape', unit: 'SF', unitCost: 35, keywords: ['flagstone', 'natural stone', 'stepping stone', 'local stone', 'piedmont granite', 'stone stepping'], defaultQty: 150, maxQty: 350, minQty: 60, note: 'Locally sourced stone, mortar set' },
     { id: 'timber-boardwalk', name: 'Timber Boardwalk', cat: 'Hardscape', unit: 'SF', unitCost: 45, keywords: ['boardwalk', 'elevated walkway', 'timber boardwalk', 'elevated path', 'elevated boardwalk'], defaultQty: 150, maxQty: 350, minQty: 60, note: 'FSC-certified timber over root zones' },
 
@@ -36,7 +36,7 @@ const COST_MODULE = {
     { id: 'canopy-tree', name: 'Specimen Canopy Trees (3-4" cal)', cat: 'Planting', unit: 'EA', unitCost: 950, keywords: ['canopy tree', 'red oak', 'sweetgum', 'eastern redbud', 'willow oak', 'canopy', 'shade tree', 'native tree', 'tree canopy', 'trees', 'shade'], defaultQty: 3, maxQty: 8, minQty: 1, note: 'B&B, planting pit, mulch ring, 1-yr staking' },
     { id: 'understory-tree', name: 'Understory Trees (6-8 ft)', cat: 'Planting', unit: 'EA', unitCost: 400, keywords: ['understory', 'dogwood', 'spicebush', 'serviceberry', 'witch hazel', 'flowering dogwood', 'fringe tree'], defaultQty: 2, maxQty: 6, minQty: 1, note: '6-8 ft B&B, planting pit, mulch ring' },
     { id: 'native-shrub', name: 'Native Shrubs (5-gal)', cat: 'Planting', unit: 'EA', unitCost: 60, keywords: ['shrub', 'beautyberry', 'inkberry', 'winterberry', 'native shrub', 'viburnum', 'wax myrtle', 'holly', 'hydrangea', 'sweetspire', 'plants'], defaultQty: 12, maxQty: 30, minQty: 4, note: '5-gal container, 3 ft o.c.' },
-    { id: 'ornamental-grass', name: 'Native Grasses & Sedges', cat: 'Planting', unit: 'EA', unitCost: 20, keywords: ['native grass', 'ornamental grass', 'carex', 'sedge', 'festuca', 'panicum', 'switchgrass', 'rush'], defaultQty: 25, maxQty: 60, minQty: 10, note: '1-gal container, 18-24 in o.c.' },
+    { id: 'ornamental-grass', name: 'Native Grasses & Sedges', cat: 'Planting', unit: 'EA', unitCost: 20, keywords: ['native grass', 'ornamental grass', 'carex', 'sedge', 'festuca', 'panicum', 'switchgrass', 'soft rush', 'juncus'], defaultQty: 25, maxQty: 60, minQty: 10, note: '1-gal container, 18-24 in o.c.' },
     { id: 'groundcover', name: 'Native Groundcover (Flat of 18)', cat: 'Planting', unit: 'FLAT', unitCost: 95, keywords: ['groundcover', 'ground cover', 'wild ginger', 'pachysandra', 'partridge berry', 'foamflower', 'creeping phlox'], defaultQty: 5, maxQty: 15, minQty: 2, note: '18-count flat, 12 in o.c.' },
     { id: 'wildflower-meadow', name: 'Pollinator Meadow Mix', cat: 'Planting', unit: 'SF', unitCost: 4, keywords: ['wildflower', 'pollinator meadow', 'pollinator', 'meadow', 'native wildflower', 'black-eyed susan', 'purple coneflower', 'goldenrod', 'milkweed'], defaultQty: 250, maxQty: 600, minQty: 80, note: 'Seed mix + plugs, site prep, 3-yr establishment' },
     { id: 'native-fern', name: 'Native Ferns', cat: 'Planting', unit: 'EA', unitCost: 22, keywords: ['fern', 'christmas fern', 'maidenhair fern', 'cinnamon fern', 'wood fern', 'fern grove', 'fern garden'], defaultQty: 12, maxQty: 30, minQty: 5, note: '1-gal container, 18 in o.c.' },
@@ -48,12 +48,14 @@ const COST_MODULE = {
     { id: 'bench', name: 'Commercial Site Bench', cat: 'Structures', unit: 'EA', unitCost: 2200, keywords: ['bench', 'seating', 'ergonomic bench', 'timber bench', 'log bench', 'stone bench', 'study pod', 'shaded seating', 'seating cluster'], defaultQty: 2, maxQty: 6, minQty: 1, note: 'Commercial grade, anchored, ADA compliant' },
     { id: 'picnic-table', name: 'Commercial Picnic Table', cat: 'Structures', unit: 'EA', unitCost: 2800, keywords: ['picnic table', 'outdoor dining', 'dining table'], defaultQty: 1, maxQty: 4, minQty: 1, note: 'Heavy duty steel/wood, surface mount' },
     { id: 'trash-receptacle', name: 'Trash / Recycling Station', cat: 'Structures', unit: 'EA', unitCost: 1200, keywords: ['trash', 'recycling', 'waste receptacle', 'trash can', 'recycling bin'], defaultQty: 1, maxQty: 3, minQty: 1, note: 'Dual stream commercial receptacle' },
-    { id: 'pergola', name: 'Timber Pergola / Shade Structure', cat: 'Structures', unit: 'EA', unitCost: 35000, keywords: ['pergola', 'timber pergola', 'covered walkway'], defaultQty: 1, maxQty: 2, minQty: 1, strictOnly: true, note: 'FSC timber frame, footings, stain finish' },
+    { id: 'pergola', name: 'Timber Pergola / Shade Pavilion', cat: 'Structures', unit: 'EA', unitCost: 35000, keywords: ['pergola', 'timber pergola', 'covered walkway', 'pavilion', 'shade pavilion', 'timber pavilion'], defaultQty: 1, maxQty: 2, minQty: 1, strictOnly: true, note: 'FSC timber frame, footings, stain finish' },
     { id: 'arbor', name: 'Recycled Steel Arbor / Trellis', cat: 'Structures', unit: 'EA', unitCost: 8500, keywords: ['arbor', 'trellis', 'steel arbor', 'recycled steel arbor', 'steel trellis', 'climbing structure'], defaultQty: 1, maxQty: 2, minQty: 1, note: 'Structural steel, powder coat, concrete footings' },
     { id: 'seat-wall', name: 'Stone Seat Wall', cat: 'Structures', unit: 'LF', unitCost: 280, keywords: ['seat wall', 'seating wall', 'stone wall', 'salvaged stone seat'], defaultQty: 20, maxQty: 50, minQty: 10, note: 'Masonry wall, cap stone, 18 in height' },
     { id: 'amphitheater', name: 'Outdoor Classroom Amphitheater', cat: 'Structures', unit: 'EA', unitCost: 65000, keywords: ['amphitheater', 'outdoor classroom', 'tiered seating', 'tiered amphitheater'], defaultQty: 1, maxQty: 1, minQty: 1, strictOnly: true, note: 'Tiered seating 30+, ADA access, presentation surface' },
-    { id: 'high-tunnel', name: 'Gothic-Arch High Tunnel / Hoop House', cat: 'Structures', unit: 'SF', unitCost: 14, keywords: ['high tunnel', 'high tunnels', 'hoop house', 'hoop houses', 'greenhouse', 'polytunnel', 'season extension'], defaultQty: 2160, maxQty: 25000, minQty: 720, note: 'NRCS EQIP-eligible galvanized steel bows, roll-up sides, 6-mil UV poly & end walls (30x72 ft bay = 2,160 SF)' },
-    { id: 'crop-rows', name: 'Contoured Crop / Lavender Production Beds', cat: 'Planting', unit: 'SF', unitCost: 3.50, keywords: ['crop row', 'crop rows', 'production bed', 'lavender row', 'lavender field', 'working farm', 'vegetable bed', 'market garden'], defaultQty: 4000, maxQty: 80000, minQty: 400, note: 'Tillage, compost-amended raised rows, drip irrigation lines, organic mulch' },
+    { id: 'high-tunnel', name: 'Gothic-Arch High Tunnel / Hoop House', cat: 'Structures', unit: 'SF', unitCost: 14, perUnitSF: 2160, keywords: ['high tunnel', 'high tunnels', 'hoop house', 'hoop houses', 'greenhouse', 'polytunnel', 'season extension'], defaultQty: 2160, maxQty: 25000, minQty: 720, note: 'NRCS EQIP-eligible galvanized steel bows, roll-up sides, 6-mil UV poly & end walls (30x72 ft bay = 2,160 SF)' },
+    { id: 'a-frame-cabin', name: 'FSC Timber A-Frame Agrotherapy Cabin', cat: 'Structures', unit: 'EA', unitCost: 42000, keywords: ['a-frame', 'a-frame cabin', 'agrotherapy cabin', 'retreat cabin', 'cabins', 'cabin'], defaultQty: 2, maxQty: 10, minQty: 1, note: 'Elevated FSC timber A-frame shell on helical piers, private cedar deck & utilities stub-in' },
+    { id: 'farm-store-barn', name: 'Adaptive Barn Restoration & Farm Store', cat: 'Structures', unit: 'EA', unitCost: 85000, keywords: ['farm store', 'community market', 'restore the weathered', 'adaptively restore', 'barn store'], defaultQty: 1, maxQty: 1, minQty: 1, note: 'Structural rehab, cedar siding, stone wainscot, ADA entry & market interior buildout' },
+    { id: 'crop-rows', name: 'Contoured Crop / Lavender Production Beds', cat: 'Planting', unit: 'SF', unitCost: 3.50, keywords: ['crop row', 'crop rows', 'production bed', 'lavender row', 'lavender field', 'lavender', 'working farm', 'vegetable bed', 'market garden'], defaultQty: 4000, maxQty: 40000, minQty: 400, note: 'Tillage, compost-amended raised rows, drip irrigation lines, organic mulch' },
     { id: 'orchard-tree', name: 'Productive Orchard / Food Forest Tree', cat: 'Planting', unit: 'EA', unitCost: 325, keywords: ['orchard', 'fruit tree', 'nut tree', 'food forest', 'pecan', 'pawpaw', 'persimmon', 'fig tree'], defaultQty: 12, maxQty: 120, minQty: 4, note: 'Grafted fruit/nut stock, compost pit, staking & wildlife guard' },
 
     // ── TECHNOLOGY & LIGHTING ──
@@ -63,7 +65,7 @@ const COST_MODULE = {
     { id: 'digital-twin-kiosk', name: 'Digital Twin Interactive Kiosk', cat: 'Technology', unit: 'EA', unitCost: 22000, keywords: ['digital twin kiosk', 'monitoring kiosk', 'interactive kiosk'], defaultQty: 1, maxQty: 1, minQty: 1, strictOnly: true, note: 'Outdoor touchscreen kiosk with AVA integration' },
 
     // ── DEMOLITION & SITE PREP ──
-    { id: 'demolition', name: 'Demolition & Removal', cat: 'Site Prep', unit: 'SF', unitCost: 6, keywords: ['demolish', 'remove existing', 'tear out', 'demo', 'replace existing'], defaultQty: 500, maxQty: 5000, minQty: 100, autoCalc: true, note: 'Demo existing hardscape, debris hauling, disposal' },
+    { id: 'demolition', name: 'Demolition & Removal', cat: 'Site Prep', unit: 'SF', unitCost: 6, keywords: ['demolish', 'demolition', 'remove existing', 'tear out', 'replace existing'], defaultQty: 500, maxQty: 5000, minQty: 100, autoCalc: true, note: 'Demo existing hardscape, debris hauling, disposal' },
     { id: 'earthwork', name: 'Earthwork & Fine Grading', cat: 'Site Prep', unit: 'SF', unitCost: 4.50, keywords: ['grading', 'earthwork', 'regrade', 'level', 'contour'], defaultQty: 500, maxQty: 5000, minQty: 200, autoCalc: true, note: 'Cut/fill, rough & fine grading, compaction' },
 
     // ── INFRASTRUCTURE ──
@@ -77,7 +79,7 @@ const COST_MODULE = {
     { id: 'steel-edging', name: 'Steel Landscape Edging', cat: 'Hardscape', unit: 'LF', unitCost: 10, keywords: ['edging', 'steel edge', 'bed edge', 'landscape edging', 'border edge'], defaultQty: 100, maxQty: 500, minQty: 30, autoCalc: true, note: '1/4" steel edging, staked, powder-coated' },
 
     // ── SIGNAGE & ART ──
-    { id: 'interpretive-sign', name: 'Interpretive Signage Panel', cat: 'Structures', unit: 'EA', unitCost: 2800, keywords: ['sign', 'signage', 'wayfinding', 'interpretive', 'informational', 'directory'], defaultQty: 1, maxQty: 6, minQty: 1, note: 'Powder-coated steel frame, UV-resistant panel, concrete footing' },
+    { id: 'interpretive-sign', name: 'Interpretive Signage Panel', cat: 'Structures', unit: 'EA', unitCost: 2800, keywords: ['signage', 'wayfinding', 'interpretive', 'interpretive sign', 'trail sign', 'informational sign', 'directory sign'], defaultQty: 1, maxQty: 6, minQty: 1, note: 'Powder-coated steel frame, UV-resistant panel, concrete footing' },
     { id: 'art-sculpture', name: 'Corten Steel Art Sculpture', cat: 'Structures', unit: 'EA', unitCost: 12000, keywords: ['sculpture', 'art sculpture', 'art installation', 'corten', 'weathering steel', 'public art', 'art piece', 'sculptural'], defaultQty: 1, maxQty: 3, minQty: 1, strictOnly: true, note: '6-8ft weathering Corten steel, concrete base, installation' },
     { id: 'art-wall', name: 'Interactive Mosaic Art Wall', cat: 'Structures', unit: 'EA', unitCost: 18000, keywords: ['mosaic', 'art wall', 'mural wall', 'mosaic wall', 'interactive wall'], defaultQty: 1, maxQty: 2, minQty: 1, strictOnly: true, note: '8x12ft concrete backing, mosaic tile, LED accent lighting' },
 
@@ -174,7 +176,8 @@ const COST_MODULE = {
     const m = config?.metrics || {};
 
     if (!fullText.trim()) {
-      return this._buildFullTakeoff([], siteId, m.totalArea || 15000);
+      const activeArea = m.designAreaSF || Math.min(m.totalArea || 15000, 120000);
+      return this._buildFullTakeoff([], siteId, activeArea);
     }
 
     const expansion = this.expandQuantities(fullText, siteId);
@@ -212,7 +215,8 @@ const COST_MODULE = {
     const rawSiteId = siteId || 'holland-bowl';
     const validSiteId = (siteConfigs && siteConfigs[rawSiteId]) ? rawSiteId : 'holland-bowl';
     const siteConfig = siteConfigs ? siteConfigs[validSiteId] : null;
-    const siteAreaSF = siteConfig?.metrics?.totalAreaAcres ? Math.round(siteConfig.metrics.totalAreaAcres * 43560) : 43560;
+    const siteAreaSF = siteConfig?.metrics?.designAreaSF
+      || Math.min(siteConfig?.metrics?.totalAreaAcres ? Math.round(siteConfig.metrics.totalAreaAcres * 43560) : 43560, 120000);
 
     const items = [];
     (visionElements || []).forEach(v => {
@@ -238,7 +242,10 @@ const COST_MODULE = {
 
   _buildFullTakeoff(items, validSiteId, siteAreaSF) {
     // ── AUTO-INFRASTRUCTURE: add items that contractors always include ──
-    const plantingItems = items.filter(i => i.category === 'Planting');
+    // Exclude seeded native meadows (unmulched/unirrigated), living walls (built-in drip),
+    // and crop rows (drip + organic mulch already included in unit rate) from commercial bed irrigation/mulch.
+    const NON_IRRIGATED_BED_IDS = new Set(['wildflower-meadow', 'living-wall', 'crop-rows', 'mulch', 'irrigation']);
+    const plantingItems = items.filter(i => i.category === 'Planting' && !NON_IRRIGATED_BED_IDS.has(i.id));
     const plantingAreaSF = plantingItems.reduce((s, i) => {
       if (i.unit === 'SF') return s + i.qty;
       if (i.unit === 'FLAT') return s + (i.qty * 50); // ~50 SF per flat
@@ -246,7 +253,7 @@ const COST_MODULE = {
       return s;
     }, 0);
 
-    // Auto-add irrigation for all planted areas
+    // Auto-add irrigation for ornamental/campus planted beds (not seeded meadows or crop rows)
     if (plantingAreaSF > 0 && !items.some(i => i.id === 'irrigation')) {
       const irrTotal = Math.round(plantingAreaSF * 3.25);
       items.push({ id: 'irrigation', category: 'Infrastructure', name: 'Irrigation System',
@@ -254,19 +261,19 @@ const COST_MODULE = {
         note: 'Heads, controllers, mainline, laterals, backflow' });
     }
 
-    // Auto-add mulch for all planted areas
+    // Auto-add mulch for ornamental/campus planted beds (never 3" hardwood mulch over seeded meadows)
     if (plantingAreaSF > 0 && !items.some(i => i.id === 'mulch')) {
       const mulchTotal = Math.round(plantingAreaSF * 0.85);
       items.push({ id: 'mulch', category: 'Planting', name: 'Hardwood Mulch (3" depth)',
         qty: plantingAreaSF, unit: 'SF', unitCost: 0.85, total: mulchTotal,
-        note: '3" shredded hardwood mulch, all planting beds' });
+        note: '3" shredded hardwood mulch, ornamental planting beds' });
     }
 
-    // Auto-add steel edging where hardscape meets planting
+    // Auto-add steel edging where hardscape meets ornamental planting
     const hasHardscape = items.some(i => i.category === 'Hardscape');
     const hasPlanting = plantingAreaSF > 0;
     if (hasHardscape && hasPlanting && !items.some(i => i.id === 'steel-edging')) {
-      const edgingLF = Math.round(Math.sqrt(plantingAreaSF) * 4); // Approximate perimeter
+      const edgingLF = Math.min(450, Math.round(Math.sqrt(plantingAreaSF) * 4)); // Approximate perimeter
       items.push({ id: 'steel-edging', category: 'Hardscape', name: 'Steel Landscape Edging',
         qty: edgingLF, unit: 'LF', unitCost: 10, total: edgingLF * 10,
         note: '1/4" steel edging, staked, powder-coated' });
@@ -282,11 +289,17 @@ const COST_MODULE = {
         note: 'Trenching, PVC conduit, pull wire, backfill' });
     }
 
-    // Auto-add earthwork/grading (always present for institutional projects)
-    const totalDisturbedSF = items.reduce((s, i) => {
+    // Auto-add earthwork/grading based ONLY on unique physical ground-disturbance footprints
+    // (never double-count irrigation/mulch overlays or wall-mounted living walls or light-till meadows)
+    const NON_GRADED_SF_IDS = new Set(['irrigation', 'mulch', 'living-wall', 'wildflower-meadow', 'earthwork', 'erosion-control', 'demolition']);
+    const totalDisturbedSF = Math.round(items.reduce((s, i) => {
+      if (NON_GRADED_SF_IDS.has(i.id)) return s;
+      if (i.id === 'high-tunnel') return s + (i.qty * 0.25); // High tunnels sit on light pad leveling
       if (i.unit === 'SF') return s + i.qty;
+      if (i.id === 'rain-garden') return s + (i.qty * 350);
+      if (i.id === 'bioswale') return s + (i.qty * 8);
       return s;
-    }, 0);
+    }, 0));
     if (totalDisturbedSF > 0 && !items.some(i => i.id === 'earthwork')) {
       const gradingSF = Math.min(totalDisturbedSF, siteAreaSF);
       items.push({ id: 'earthwork', category: 'Site Prep', name: 'Earthwork & Fine Grading',
@@ -302,9 +315,9 @@ const COST_MODULE = {
         note: 'Silt fence, inlet protection, stabilization matting' });
     }
 
-    // Sub-base & Prep (15% of Hardscape + Structures)
+    // Sub-base & Prep (15% of Hardscape + Structures — guarded against duplicate insertion)
     const hardscapeSubtotal = items.filter(i => i.category === 'Hardscape' || i.category === 'Structures').reduce((s, i) => s + i.total, 0);
-    if (hardscapeSubtotal > 0) {
+    if (hardscapeSubtotal > 0 && !items.some(i => i.id === 'civil-prep')) {
       const prepCost = Math.round(hardscapeSubtotal * this.CIVIL_PREP_RATE);
       items.push({
         id: 'civil-prep',
@@ -315,16 +328,18 @@ const COST_MODULE = {
       });
     }
 
-    // Contractor Mobilization (10%)
-    const subtotalBeforeMobil = items.reduce((s, i) => s + i.total, 0);
-    const mobilCost = Math.round(subtotalBeforeMobil * this.MOBILIZATION_RATE);
-    items.push({
-      id: 'mobilization',
-      category: 'Site Prep',
-      name: 'Mobilization, Prevailing Wage & Bonds',
-      qty: 1, unit: 'LS', unitCost: mobilCost, total: mobilCost,
-      note: '10% of construction subtotal'
-    });
+    // Contractor Mobilization (10% — guarded against duplicate insertion)
+    if (!items.some(i => i.id === 'mobilization')) {
+      const subtotalBeforeMobil = items.reduce((s, i) => s + i.total, 0);
+      const mobilCost = Math.round(subtotalBeforeMobil * this.MOBILIZATION_RATE);
+      items.push({
+        id: 'mobilization',
+        category: 'Site Prep',
+        name: 'Mobilization, Prevailing Wage & Bonds',
+        qty: 1, unit: 'LS', unitCost: mobilCost, total: mobilCost,
+        note: '10% of construction subtotal'
+      });
+    }
 
     const constructionTotal = items.reduce((s, i) => s + i.total, 0);
     const softCosts = Math.round(constructionTotal * this.SOFT_COST_RATE);
@@ -357,7 +372,7 @@ const COST_MODULE = {
     'permeable-paver':    ['permeable paver','permeable paving','pervious concrete','porous paving','porous paver','permeable concrete','pervious paver','pervious surface'],
     'brick-paver':        ['brick paver','reclaimed brick','brick path','brick walkway','herringbone brick','brick plaza','clay brick'],
     'flagstone':          ['flagstone','natural stone paver','stepping stone','local stone','piedmont granite','stone plaza','stone patio'],
-    'decomposed-granite': ['decomposed granite','gravel path','dg path','crushed stone path','gravel plaza','stone dust'],
+    'decomposed-granite': ['decomposed granite','crushed gravel','gravel path','gravel trail','gravel lane','gravel access','gravel drive','gravel farm','farm lane','access lane','dg path','crushed stone path','gravel plaza','stone dust'],
     'timber-boardwalk':   ['boardwalk','timber boardwalk','elevated walkway','wood walkway','elevated path'],
   },
 
@@ -385,11 +400,12 @@ const COST_MODULE = {
     const config = siteConfigs ? siteConfigs[siteId] : null;
     const m = config?.metrics || {};
 
-    // ── Real measured surface budget ──
-    const totalSF   = m.totalArea || (m.totalAreaAcres ? Math.round(m.totalAreaAcres * 43560) : 15000);
+    // ── Real measured active design surface budget (capped cleanly for multi-acre estates/farms!) ──
+    const rawTotalSF = m.totalArea || (m.totalAreaAcres ? Math.round(m.totalAreaAcres * 43560) : 15000);
+    const totalSF   = m.designAreaSF || Math.min(rawTotalSF, 120000);
     const unclassSF = m.northStripUnclassifiedSF || 0;
-    let   hardSF    = m.existingHardscapeSF || Math.round((totalSF - unclassSF) * 0.55);
-    let   softSF    = m.existingSoftscapeSF || Math.round((totalSF - unclassSF) * 0.45);
+    let   hardSF    = m.designHardscapeSF || Math.min(m.existingHardscapeSF || Math.round((totalSF - unclassSF) * 0.55), Math.round(totalSF * 0.60));
+    let   softSF    = m.designSoftscapeSF || Math.min(m.existingSoftscapeSF || Math.round((totalSF - unclassSF) * 0.45), Math.round(totalSF * 0.78));
     const wallSF    = m.totalAvailableWallSF || 0;
 
     const lower = (userPrompt || '').toLowerCase();
@@ -436,19 +452,32 @@ const COST_MODULE = {
     const hasPlantingIntent = /\b(?:plant|plants|planting|planted|flower|flowers|tree|trees|shrub|shrubs|garden|gardens|meadow|turf|lawn|grass|sedge|rush|vegetat\w*|soil|mulch|groundcover|fern|bioretention|rain garden)\b|\bgreen(?:\s+(?:space|buffer|infrastructure|landscape))\b/i.test(lower);
 
     // ── STEP 6: Distribute hardscape budget ──
-    // Always sums to hardSF exactly when hardscape or full renovation is requested
+    // Always sums to hardSF cleanly when hardscape or full renovation is requested,
+    // while capping specialty timber boardwalks to a realistic wetland-crossing span (<= 1,200 SF).
     if (detectedHardscape.length > 0) {
-      const sfPerType = Math.floor(hardSF / detectedHardscape.length);
-      detectedHardscape.forEach((id, i) => {
-        const item = this.getItem(id);
-        if (!item) return;
-        // Last type absorbs the remainder so total = hardSF exactly
-        const qty = (i === detectedHardscape.length - 1)
-          ? hardSF - (sfPerType * (detectedHardscape.length - 1))
-          : sfPerType;
-        matchedItems.push({ id, name: item.name, qty, unit: 'SF', cat: 'Hardscape', unitCost: item.unitCost });
-        enrichments.push(`${qty.toLocaleString()} SF ${item.name}`);
-      });
+      let remainingHardSF = hardSF;
+      const nonBoardwalk = detectedHardscape.filter(id => id !== 'timber-boardwalk');
+      if (detectedHardscape.includes('timber-boardwalk')) {
+        const bwItem = this.getItem('timber-boardwalk');
+        if (bwItem) {
+          const bwQty = Math.min(1200, nonBoardwalk.length > 0 ? Math.round(hardSF * 0.35) : hardSF);
+          matchedItems.push({ id: 'timber-boardwalk', name: bwItem.name, qty: bwQty, unit: 'SF', cat: 'Hardscape', unitCost: bwItem.unitCost });
+          enrichments.push(`${bwQty.toLocaleString()} SF ${bwItem.name}`);
+          remainingHardSF = Math.max(0, hardSF - bwQty);
+        }
+      }
+      if (nonBoardwalk.length > 0 && remainingHardSF > 0) {
+        const sfPerType = Math.floor(remainingHardSF / nonBoardwalk.length);
+        nonBoardwalk.forEach((id, i) => {
+          const item = this.getItem(id);
+          if (!item) return;
+          const qty = (i === nonBoardwalk.length - 1)
+            ? remainingHardSF - (sfPerType * (nonBoardwalk.length - 1))
+            : sfPerType;
+          matchedItems.push({ id, name: item.name, qty, unit: 'SF', cat: 'Hardscape', unitCost: item.unitCost });
+          enrichments.push(`${qty.toLocaleString()} SF ${item.name}`);
+        });
+      }
     } else if (hardSF > 0 && (hasPavingIntent || isFullSiteRenovation)) {
       // Default: full hardscape as permeable pavers ONLY when paving or full site redesign was intended
       const defaultItem = this.getItem('permeable-paver');
@@ -482,24 +511,25 @@ const COST_MODULE = {
     }
     remainingSoftSF = Math.max(0, remainingSoftSF);
 
-    // Distribute remaining softscape area across detected softscape types
-    if (detectedSoftscape.length > 0 && remainingSoftSF > 0) {
-      const sfPerType = Math.floor(remainingSoftSF / detectedSoftscape.length);
+    // Distribute remaining softscape area across detected softscape types (cap bulk groundcover on large estates cleanly)
+    const softBudgetSF = Math.min(remainingSoftSF, config?.excludeFromCampusOverview ? 12000 : remainingSoftSF);
+    if (detectedSoftscape.length > 0 && softBudgetSF > 0) {
+      const sfPerType = Math.floor(softBudgetSF / detectedSoftscape.length);
       detectedSoftscape.forEach((id, i) => {
         const item = this.getItem(id);
         if (!item) return;
         const qty = (i === detectedSoftscape.length - 1)
-          ? remainingSoftSF - (sfPerType * (detectedSoftscape.length - 1))
+          ? softBudgetSF - (sfPerType * (detectedSoftscape.length - 1))
           : sfPerType;
         matchedItems.push({ id, name: item.name, qty, unit: 'SF', cat: item.cat, unitCost: item.unitCost });
         enrichments.push(`${qty.toLocaleString()} SF ${item.name}`);
       });
-    } else if (remainingSoftSF > 0 && (hasPlantingIntent || isFullSiteRenovation)) {
+    } else if (softBudgetSF > 0 && (hasPlantingIntent || isFullSiteRenovation)) {
       // Default softscape: topsoil amendment ONLY when planting or full site redesign was intended
       const topo = this.getItem('topsoil-amendment');
       if (topo) {
-        matchedItems.push({ id: 'topsoil-amendment', name: topo.name, qty: remainingSoftSF, unit: 'SF', cat: 'Planting', unitCost: topo.unitCost });
-        enrichments.push(`${remainingSoftSF.toLocaleString()} SF ${topo.name}`);
+        matchedItems.push({ id: 'topsoil-amendment', name: topo.name, qty: softBudgetSF, unit: 'SF', cat: 'Planting', unitCost: topo.unitCost });
+        enrichments.push(`${softBudgetSF.toLocaleString()} SF ${topo.name}`);
       }
     }
 
@@ -533,23 +563,32 @@ const COST_MODULE = {
     const alreadyAdded = new Set(matchedItems.map(mi => mi.id));
     const AREA_HANDLED = new Set(['permeable-paver','brick-paver','flagstone','decomposed-granite','timber-boardwalk','wildflower-meadow','topsoil-amendment','living-wall','rain-garden','bioswale']);
 
+    const kwMatches = (text, kw) => {
+      if (kw.length <= 5 && !kw.includes(' ')) {
+        return new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:e?s)?\\b`).test(text);
+      }
+      return text.includes(kw);
+    };
+
     this.catalog.forEach(item => {
       if (alreadyAdded.has(item.id)) return;
       if (AREA_HANDLED.has(item.id)) return;
 
-      const hit = item.keywords.some(kw => lower.includes(kw));
+      const hit = item.keywords.some(kw => kwMatches(lower, kw));
       if (!hit) return;
 
-      // Parse user-specified quantity ("3 trees", "five benches")
+      // Parse user-specified quantity ("3 trees", "4 commercial gothic-arch high tunnels", "two wooden cabins")
       let userQty = null;
       for (const kw of item.keywords) {
+        if (!kwMatches(lower, kw)) continue;
         const kwIdx = lower.indexOf(kw);
         if (kwIdx === -1) continue;
-        const before = lower.slice(Math.max(0, kwIdx - 20), kwIdx);
-        const digitMatch = before.match(/(\d{1,3})\s*$/);
+        const before = lower.slice(Math.max(0, kwIdx - 44), kwIdx);
+        const cleanBefore = before.replace(/\b\d+(?:\.\d+)?(?:-|\s)?(?:acre|acres|sf|sq\.?\s*ft|ft|feet|lf|gal|gallon|in|inch|inches|cal)\b/gi, '');
+        const digitMatch = cleanBefore.match(/(?:^|[^\d.-])(\d{1,3})\s+(?:[\w-]+\s+){0,3}$/);
         if (digitMatch) { userQty = parseInt(digitMatch[1], 10); break; }
         for (const [word, num] of Object.entries(this.WORD_NUMBERS)) {
-          if (before.includes(word)) { userQty = num; break; }
+          if (new RegExp(`\\b${word}\\b(?:\\s+[\\w-]+){0,3}\\s*$`).test(cleanBefore)) { userQty = num; break; }
         }
         if (userQty) break;
       }
@@ -557,7 +596,8 @@ const COST_MODULE = {
       let qty;
       const scale = COUNT_SCALE[item.id];
       if (userQty && userQty > 0) {
-        qty = Math.min(userQty, (item.maxQty || 100) * 2);
+        const rawQty = item.perUnitSF ? (userQty * item.perUnitSF) : userQty;
+        qty = Math.min(rawQty, (item.maxQty || 100) * 2);
       } else if (scale) {
         qty = Math.max(scale.min, Math.min(Math.round(softSF / scale.perSF), scale.max));
       } else {
@@ -638,8 +678,9 @@ const COST_MODULE = {
       ? `The design requested these species: ${speciesRequested.join(', ')}.`
       : 'The design uses native Piedmont plants.';
 
-    // Build the Vision prompt — targeted, not generic
-    const visionPrompt = `You are a licensed landscape architect analyzing a computer-generated design rendering for ${siteName} at NC A&T State University.
+    // Build the Vision prompt — targeted, site-aware
+    const campusTag = config?.excludeFromCampusOverview ? '' : ' at NC A&T State University';
+    const visionPrompt = `You are a licensed landscape architect analyzing a computer-generated design rendering for ${siteName}${campusTag}.
 
 ${speciesHint}
 
@@ -772,24 +813,31 @@ Rules:
         items.push({ id: 'rain-garden-planting', category: 'Planting', name: 'Bioretention Native Plant Installation', qty: rgPlantSF, unit: 'SF', unitCost: 12, total: rgPlantSF * 12, note: 'Vision AI — rain garden basins contain plant material' });
       }
 
-      // Merge: if base estimate has area-based items (hardscape, soil amendment),
-      // keep them. Add Vision plant counts on top.
+      // Merge: keep non-derived base items (Hardscape, Structures, Stormwater, Technology, soil/meadow/crop beds)
+      // while stripping derived auto-calc lines so _buildFullTakeoff computes them cleanly ONCE (zero duplicates!).
       if (baseEst) {
-        const areaItems = baseEst.items.filter(i =>
-          ['Hardscape', 'Stormwater', 'Site Prep'].includes(i.category) ||
-          ['topsoil-amendment', 'wildflower-meadow'].includes(i.id)
-        );
-        // Don't double-count: remove generic planting items that Vision now covers specifically
+        const DERIVED_IDS = new Set([
+          'mobilization', 'civil-prep', 'earthwork', 'erosion-control',
+          'irrigation', 'mulch', 'steel-edging', 'electrical-conduit'
+        ]);
         const genericPlantIds = new Set(['canopy-tree', 'understory-tree', 'native-shrub', 'ornamental-grass', 'native-fern', 'groundcover']);
-        const visionHasPlants = items.some(i => ['vision-tree','vision-shrub','vision-grass'].includes(i.id));
-        areaItems.forEach(ai => {
-          if (visionHasPlants && genericPlantIds.has(ai.id)) return; // skip generic if Vision provided specifics
-          items.unshift({ ...ai }); // prepend area items
+        const visionHasPlants = items.some(i => ['vision-tree', 'vision-shrub', 'vision-grass'].includes(i.id));
+        const baseKeep = baseEst.items.filter(i => {
+          if (DERIVED_IDS.has(i.id)) return false;
+          if (visionHasPlants && genericPlantIds.has(i.id)) return false;
+          return ['Hardscape', 'Structures', 'Stormwater', 'Technology', 'Infrastructure'].includes(i.category)
+            || ['topsoil-amendment', 'wildflower-meadow', 'crop-rows', 'orchard-tree'].includes(i.id);
+        });
+        baseKeep.forEach(bi => {
+          if (!items.some(existing => existing.id === bi.id)) {
+            items.unshift({ ...bi });
+          }
         });
       }
 
+      const activeAreaSF = m.designAreaSF || Math.min(m.totalArea || 15000, 120000);
       console.log(`[AVA Vision] ✅ ${items.length} line items | Species: ${[...seenSpecies].join(', ')}`);
-      return this._buildFullTakeoff(items, siteId, m.totalArea || 15000);
+      return this._buildFullTakeoff(items, siteId, activeAreaSF);
 
     } catch (e) {
       console.warn('[AVA Vision] Image analysis failed, falling back to prompt-based:', e.message);

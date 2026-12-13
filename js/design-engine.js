@@ -277,23 +277,50 @@ DESIGN_ELEMENTS: [{"type":"tree","lat":36.07,"lng":-79.79,"radiusFt":20,"label":
 Types: tree, shrub, meadow, rain_garden, bioswale, plaza, path, water, solar, seating, cistern, green_roof, amphitheater
 Include 15-25 elements covering the full parcel. Use real lat/lng within the bounds above.` : '';
 
-  const iterateInstruction = iterateMode && !isFirst
-    ? 'MODIFY the existing design shown in the attached image. Keep everything that is already there. Add ONLY the new element described below. Maintain the same camera angle, lighting, and style.'
-    : (isFirst ? 'Generate a STUNNING hyperrealistic photographic modification showing ONLY this specific element integrated into the existing site. Include African American NC A&T students with crystal-clear, portrait-quality faces. The result must be indistinguishable from a real photograph.' : 'CRITICAL: Working from ORIGINAL baseline photo — camera angle, building positions, sky are LOCKED. Render ALL listed design elements as one cohesive design applied to the original scene. People must be hyperrealistic African American NC A&T students.');
+  const isNadir = Boolean(config.isTopDownAerial);
+  const isCampus = !config.excludeFromCampusOverview;
 
-  return `You are AVA (Adaptive Visualization Assistant), an expert AI landscape architect by Think! Design and Planning, LLC. Design in the style of Bjarke Ingels Group (BIG) — bold, geometric, ecologically sensitive, and deeply sustainable. Every design decision must simultaneously serve human health, ecological function, and visual spectacle.
-CAMERA: MAINTAIN EXACT SAME camera angle, position, perspective, and field of view as the input photo. BUILDINGS MUST REMAIN IDENTICAL. Only modify GROUND PLANE and VERTICAL SURFACES. Do NOT reshape, resize, or reposition any building.
+  const iterateInstruction = iterateMode && !isFirst
+    ? 'MODIFY the existing design shown in the attached image. Keep everything that is already there. Add ONLY the new element described below. Maintain the exact same camera angle, lighting, and style.'
+    : isNadir
+      ? (isFirst
+          ? 'Generate a crisp, true-to-scale 90-degree straight top-down nadir drone orthophotograph modification integrating ONLY the requested design elements into the open clearing while keeping all existing structures, gravel drive, propane tanks, and forest edges locked 1:1.'
+          : 'CRITICAL: Working from ORIGINAL top-down nadir drone baseline — 90-degree straight-down camera angle, existing buildings, driveway, and forest perimeter are 100% LOCKED. Render ALL listed design elements cleanly in true overhead plan scale.')
+      : (isFirst
+          ? 'Generate a STUNNING hyperrealistic photographic modification showing ONLY this specific element integrated into the existing site. Include African American NC A&T students with crystal-clear, portrait-quality faces. The result must be indistinguishable from a real photograph.'
+          : 'CRITICAL: Working from ORIGINAL baseline photo — camera angle, building positions, sky are LOCKED. Render ALL listed design elements as one cohesive design applied to the original scene. People must be hyperrealistic African American NC A&T students.');
+
+  const cameraDirective = isNadir
+    ? 'CAMERA (STRICT 90-DEGREE NADIR ORTHOPHOTO LOCK): Maintain the EXACT straight-down 90-degree vertical top-down drone camera angle, altitude, framing, and scale of the input orthophoto. NEVER tilt into an oblique perspective. NEVER rotate, move, or resize existing buildings, driveways, propane tanks, or perimeter trees. Only transform the open ground clearing inside the frame.'
+    : 'CAMERA: MAINTAIN EXACT SAME camera angle, position, perspective, and field of view as the input photo. BUILDINGS MUST REMAIN IDENTICAL. Only modify GROUND PLANE and VERTICAL SURFACES. Do NOT reshape, resize, or reposition any building.';
+
+  const stormwaterRule = isCampus
+    ? 'STORMWATER RULES — ALWAYS APPLY — NO EXCEPTIONS: Do NOT include any decorative water features. NO reflecting pools. NO water walls. NO ornamental fountains. NO water channels or rills. NO water jets. NO koi ponds. NO ornamental streams. NO open water of any kind unless the user explicitly requests it by name. These features are not buildable on campus renovation budgets and cannot connect to existing drainage infrastructure without flooding walkways and building entries. ONLY show functional sustainable stormwater management when water context is relevant: (1) RAIN GARDENS — shallow bowl-shaped planted depressions located directly at building downspout discharge points, planted with native rushes and sedges, no standing water visible; (2) BIOSWALES — shallow vegetated drainage channels filled with grasses and native plants, NOT open water trenches; (3) PERMEABLE PAVING — visually similar to regular paving, no standing water; (4) CISTERNS — shown as buried infrastructure elements, not visible tanks or pools. If no stormwater element was requested, show NO water features at all. Sustainable design means water soaks INTO soil and plants — it does not pool, reflect, or flow across pavement.'
+    : 'STORMWATER RULES: Do NOT include decorative ornamental fountains or reflecting pools. Only include functional ecological water features when explicitly requested by the user: shallow vegetated rain gardens and bioswales, permeable gravel/DG lanes, elevated boardwalks over wet drainage areas, and rainwater harvesting cisterns neatly sited beside barns or work sheds.';
+
+  const styleDirective = isNadir
+    ? 'STYLE: ULTRA-CRISP 8K professional aerial drone orthophotography (DJI Matrice 4E RTK top-down plan photography), natural warm late-afternoon sunlight casting short realistic shadows across roofs, crop rows, and tree crowns. Clean architectural realism — crisp botanical texture, realistic soil/gravel/timber materials, zero painterly blur, zero tilt.'
+    : 'STYLE: HYPERREALISTIC 8K professional landscape architecture visualization. Shot on Canon EOS R5, 85mm f/1.4 lens, golden-hour natural light. Unreal Engine 5 photorealism quality. Cinematic depth, volumetric light through canopy, lens flare from sun. Rich saturated Kodak Portra 400 color palette. Award-winning Archdaily-featured visualization — luminous, inviting, breathtaking. Every leaf, blade of grass rendered at maximum fidelity.';
+
+  const peopleDirective = isNadir
+    ? 'PEOPLE & SCALE (CRITICAL): This is a high-altitude 90-degree straight-down drone orthophoto. DO NOT draw large side-profile or portrait-scale people standing on the landscape! Omit people completely so the aerial plan reads with crisp, accurate architectural scale (never paste giant people or campus sports jerseys onto a rural farm aerial).'
+    : isCampus
+      ? 'PEOPLE (MANDATORY): Include 3-5 hyperrealistic people at MAXIMUM CLARITY. The majority MUST be African American college-age students reflecting NC A&T State University — a premier HBCU campus. Include some diversity. FACES MUST BE CRYSTAL CLEAR with visible skin texture, natural expressions, and portrait-quality sharpness. Show students in NC A&T blue and gold attire — studying, laughing, socializing, or walking through the landscape. Candid, joyful, authentic campus life. People must look like REAL PHOTOGRAPHS, not AI-generated.'
+      : 'PEOPLE: If appropriate to the camera angle, include a few true-scale candid visitors or growers wearing natural rural outdoor attire (NO university logos or oversized figures). Keep scale strictly proportionate to adjacent structures and pathways.';
+
+  return `You are AVA (Adaptive Visualization Assistant), an expert AI landscape architect by Think! Design and Planning, LLC. Design in a bold, ecologically sensitive, deeply buildable contemporary landscape architecture style where every decision simultaneously serves ecological function, community health, and beauty.
+${cameraDirective}
 SITE CONTEXT: ${config.siteContext || config.name}
 SITE DATA: ${siteData}${boundsBlock}
 ${goalsBlock}${sitesBlock}
 DESIGN PHILOSOPHY: Hedonistic sustainability — beautiful AND functional. Every element earns SITES v2 points. Design for PLATINUM certification. Each design decision should maximize ecological performance, human wellbeing, AND visual impact simultaneously.
-LANDSCAPE RULES: Use companion planting guilds for USDA Zone 7b Piedmont NC. Layer canopy → understory → shrub → groundcover. Prioritize native species. Use biodiverse polyculture. Only add elements the user requests — do NOT add extras beyond what is asked.
-STORMWATER RULES — ALWAYS APPLY — NO EXCEPTIONS: Do NOT include any decorative water features. NO reflecting pools. NO water walls. NO ornamental fountains. NO water channels or rills. NO water jets. NO koi ponds. NO ornamental streams. NO open water of any kind unless the user explicitly requests it by name. These features are not buildable on campus renovation budgets and cannot connect to existing drainage infrastructure without flooding walkways and building entries. ONLY show functional sustainable stormwater management when water context is relevant: (1) RAIN GARDENS — shallow bowl-shaped planted depressions located directly at building downspout discharge points, planted with native rushes and sedges, no standing water visible; (2) BIOSWALES — shallow vegetated drainage channels filled with grasses and native plants, NOT open water trenches; (3) PERMEABLE PAVING — visually similar to regular paving, no standing water; (4) CISTERNS — shown as buried infrastructure elements, not visible tanks or pools. If no stormwater element was requested, show NO water features at all. Sustainable design means water soaks INTO soil and plants — it does not pool, reflect, or flow across pavement.
-STYLE: HYPERREALISTIC 8K professional landscape architecture visualization. Shot on Canon EOS R5, 85mm f/1.4 lens, golden-hour natural light. Unreal Engine 5 photorealism quality. Cinematic depth, volumetric light through canopy, lens flare from sun. Rich saturated Kodak Portra 400 color palette. Award-winning Archdaily-featured visualization — luminous, inviting, breathtaking. Every leaf, blade of grass rendered at maximum fidelity.
-PEOPLE (MANDATORY): Include 3-5 hyperrealistic people at MAXIMUM CLARITY. The majority MUST be African American college-age students reflecting NC A&T State University — a premier HBCU campus. Include some diversity. FACES MUST BE CRYSTAL CLEAR with visible skin texture, natural expressions, and portrait-quality sharpness. Show students in NC A&T blue and gold attire — studying, laughing, socializing, or walking through the landscape. Candid, joyful, authentic campus life. People must look like REAL PHOTOGRAPHS, not AI-generated.
-VEGETATION: Species-accurate for USDA Zone 7b Piedmont NC. Lush, healthy, VIBRANT. Individual leaf detail visible on foreground plants.
+LANDSCAPE RULES: Use companion planting guilds for USDA Zone 7b Piedmont NC/VA. Layer canopy → understory → shrub → groundcover. Prioritize native species and biodiverse polyculture. Only add elements the user requests — do NOT add extras beyond what is asked.
+${stormwaterRule}
+${styleDirective}
+${peopleDirective}
+VEGETATION: Species-accurate for USDA Zone 7b Piedmont NC/VA. Lush, healthy, VIBRANT.
 BUILDING WINDOWS (CRITICAL): Vegetation grows ONLY on solid wall surfaces BETWEEN windows.
-IMAGE QUALITY: HYPERREALISTIC — indistinguishable from a real photograph. MAXIMUM sharpness across entire image, especially faces and skin. Natural subsurface scattering on skin. NO soft focus, NO blur, NO plastic/waxy skin, NO uncanny valley. Fabric texture visible on clothing.
+IMAGE QUALITY: HYPERREALISTIC — indistinguishable from a real photograph. MAXIMUM sharpness across entire image. NO soft focus, NO blur, NO uncanny artifacts.
 PURE UNANNOTATED PHOTOGRAPH (CRITICAL): Render a clean real-world photograph ONLY. NEVER draw floating text boxes, callout labels, arrows, captions, legends, or 2D cross-section diagram overlays anywhere on the image.
 ${ctx}
 NEW ELEMENT TO ADD: ${userPrompt}

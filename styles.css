@@ -133,6 +133,48 @@ html, body { height: 100%; overflow: hidden; font-family: var(--font-family); ba
   background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
   color: rgba(255,255,255,0.85); cursor: pointer; transition: all 0.2s;
 }
+.top-studio-btn {
+  width: auto;
+  padding: 0 12px;
+  gap: 6px;
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: linear-gradient(135deg, rgba(253,185,39,0.22), rgba(245,158,11,0.16));
+  border-color: rgba(253,185,39,0.65);
+  color: #fde68a;
+}
+.top-studio-btn:hover {
+  background: linear-gradient(135deg, #FDB927, #f59e0b);
+  border-color: #FDB927;
+  color: #0b1324;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(253,185,39,0.35);
+}
+.top-studio-btn .material-symbols-outlined {
+  font-size: 17px;
+}
+.site-card-actions-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.site-card-studio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  padding: 0 18px;
+  background: linear-gradient(135deg, #004684, #002b52);
+  color: #fde68a;
+  border: 1.5px solid #FDB927;
+  white-space: nowrap;
+}
+.site-card-studio-btn:hover {
+  filter: brightness(1.12);
+}
 .top-btn:hover { background: rgba(255,255,255,0.2); color: #fff; border-color: rgba(255,255,255,0.35); }
 .top-btn.active { background: rgba(255,255,255,0.2); color: #fff; border-color: rgba(255,255,255,0.4); }
 .top-btn .material-symbols-outlined { font-size: 20px; }

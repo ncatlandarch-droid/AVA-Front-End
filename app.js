@@ -1248,8 +1248,15 @@ function getNextTierInfo(score) {
 // ========== CONFETTI CELEBRATIONS ==========
 function celebrateTier(tier) {
   const tierNames = { certified: 'Certified', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
+  const config = SITE_CONFIGS[state.activeSite];
+  const unaddressed = (config?.sections || [])
+    .filter((sec, i) => sec.keywords?.length && !(state.sectionScores?.[i] > 0))
+    .map(sec => sec.name);
+  const platMsg = unaddressed.length === 0
+    ? 'You\'ve earned points across every SITES v2 credit area — your design qualifies for the Sustainable SITES Initiative\u2019s highest recognition!'
+    : `Your design qualifies for SITES v2 Platinum recognition! You can also strengthen ${unaddressed.join(' & ')} for even deeper ecological balance.`;
   showToast(`🏆 ${tierNames[tier]} Tier Achieved!`, 'success');
-  addChatMessage('ava', `🏆 <strong>${tierNames[tier]} Tier Achieved!</strong> ${tier === 'platinum' ? 'You\'ve mastered all ten SITES v2 credit areas — your design qualifies for the Sustainable SITES Initiative\u2019s highest recognition!' : 'Keep going — add more design elements to reach the next tier!'}`);
+  addChatMessage('ava', `🏆 <strong>${tierNames[tier]} Tier Achieved!</strong> ${tier === 'platinum' ? platMsg : 'Keep going — add more design elements to reach the next tier!'}`);
 
   if (typeof confetti !== 'function') return;
   const colors = ['#004684', '#FDB927', '#FFFFFF'];
@@ -1298,6 +1305,10 @@ function openSiteCard(siteId) {
     teamEl.style.display = 'none';
   }
   document.getElementById('siteCardDesignBtn').onclick = () => { closeModal('siteCardModal'); openDesignSheet(siteId); };
+  const studioBtn = document.getElementById('siteCardStudioBtn');
+  if (studioBtn) {
+    studioBtn.style.display = siteId === 'inspiration-courtyard' ? 'inline-flex' : 'none';
+  }
   openModal('siteCardModal');
 }
 window.openSiteCard = openSiteCard;
@@ -2325,6 +2336,7 @@ function setIterateMode(on) {
 function resetDesign() {
   state.workingBaselineBase64 = null;
   state.generatedImageBase64 = null;
+  state.currentCostEstimate = null;
   state.iterationCount = 0;
   state.cumulativePrompts = [];
   state.designHistory = [];
@@ -2338,6 +2350,10 @@ function resetDesign() {
   document.getElementById('iterateBar').style.display = 'none';
   document.getElementById('iterationBadge').textContent = '';
   document.getElementById('canvasActions').style.display = 'none';
+  const costBadge = document.getElementById('costBadge');
+  if (costBadge) costBadge.style.display = 'none';
+  const scoreFeedback = document.getElementById('scoreFeedback');
+  if (scoreFeedback) { scoreFeedback.style.display = 'none'; scoreFeedback.innerHTML = ''; }
   const versionsBar = document.getElementById('versionsBar');
   if (versionsBar) versionsBar.style.display = 'none';
   const timeline = document.getElementById('historyTimeline');

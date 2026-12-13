@@ -433,6 +433,7 @@ const SITE_CONFIGS = {
   'rethinking-the-leaf': {
     id: 'rethinking-the-leaf',
     excludeFromCampusOverview: true,
+    isTopDownAerial: true,
     name: 'ReThinking The Leaf — Agrotherapy & Agritourism Estate',
     shortName: 'ReThinking The Leaf',
     college: 'Prisscise Property Ventures, LLC · Think! Design & Planning (Lawrenceville, VA)',
@@ -441,8 +442,12 @@ const SITE_CONFIGS = {
     metrics: {
       totalArea: 2874960,
       totalAreaAcres: 66.0,
-      existingHardscapeSF: 18500,
-      existingSoftscapeSF: 2856460,
+      // Active Phase 1 barn clearing visible in the April 5 drone baseline (~0.75 ac design zone)
+      designAreaSF: 32000,
+      designHardscapeSF: 3500,
+      designSoftscapeSF: 14000,
+      existingHardscapeSF: 3500,
+      existingSoftscapeSF: 14000,
       elevationDrop: 48,
       soilType: 'Brunswick County Piedmont Sandy Clay Loam & Bottomland Wetlands'
     },
@@ -452,10 +457,10 @@ const SITE_CONFIGS = {
       summary: 'A 66-acre agrotherapy, lavender, and agritourism estate in Lawrenceville, Virginia (Brunswick County) owned by Shardell Gerald (RTTL Holdings) and master-planned with Think! Design and Planning, LLC (USDA TSP) alongside VSU Small Farm Outreach, NBFA, and regional heritage farm partners.'
     },
     projectGoals: {
-      focus: 'working-agrotherapy-farm-high-tunnels-preserve-structures',
-      avoid: ['demolishing existing homes or barns', 'clearing mature bottomland hardwood canopy', 'impervious asphalt lots', 'conventional empty turf sprawl'],
-      prioritize: ['preserve existing home, red-roof barn & outbuildings intact', 'multiple gothic-arch high tunnels (hoop houses)', 'full-site working farm contoured crop & lavender beds', 'food forest & productive orchard rows', 'rainwater harvesting cisterns & drip irrigation', 'wetland education boardwalk', 'IoT soil & microclimate telemetry'],
-      character: 'Full-site working regenerative farm & agrotherapy sanctuary — existing home, barn, driveway, and surrounding forest strictly preserved while the entire open acreage comes alive with parallel gothic-arch high tunnels, contoured purple lavender and specialty crop rows, productive orchards, farm service lanes, and rainwater cisterns.'
+      focus: 'regenerative-agrotherapy-estate-preserve-structures',
+      avoid: ['demolishing existing homes or barns', 'clearing mature bottomland hardwood canopy', 'impervious asphalt lots', 'conventional empty turf sprawl', 'tilting camera away from straight top-down drone ortho view'],
+      prioritize: ['preserve existing home edge, weathered red-roof barn, gravel driveway, white propane tanks & perimeter forest intact', 'implement strictly the specific design elements requested by the user — leave unrequested pasture untouched', 'USDA Zone 7b Virginia Piedmont native ecology & low-impact rural grading', 'crisp true-to-scale 90-degree top-down aerial plan clarity'],
+      character: 'Authentic rural Virginia Piedmont regenerative farm & agrotherapy sanctuary — existing house corner, red-roof barn, gravel drive, white propane tanks, and surrounding forest strictly locked in exact top-down nadir positions while only the user-requested design intervention transforms the open sunlit clearing.'
     },
     suggestedPrompts: [
       {
@@ -497,7 +502,7 @@ const SITE_CONFIGS = {
       { value: '3,023 RTK', label: 'Drone Photos' },
       { value: '84/200', label: 'Baseline' }
     ],
-    siteContext: 'ReThinking The Leaf — a 66-acre rural agrotherapy, lavender, and agritourism estate at 240 Halifax Road, Lawrenceville, VA (Brunswick County). Captured from the April 5, 2026 DJI Matrice 4E RTK drone survey showing the existing weathered red-roof agricultural barn, gravel entrance drive, sunlit open grass clearing, and lush surrounding Virginia Piedmont pine and mixed hardwood forest edge. STRICTLY PRESERVE every existing home, weathered red-roof barn, outbuilding, gravel driveway alignment, and mature perimeter forest tree line in their exact positions and scale—never demolish or overwrite existing structures. Design across the ENTIRE open working acreage around those preserved structures, implementing multiple commercial gothic-arch high tunnels (hoop houses), contoured lavender and specialty vegetable production beds with drip irrigation, productive orchard/food forest alleys, rainwater cisterns, farm service lanes, and wetland education boardwalks.',
+    siteContext: 'ReThinking The Leaf — a 66-acre rural agrotherapy, lavender, and agritourism estate at 240 Halifax Road, Lawrenceville, VA (Brunswick County). Captured from a straight top-down 90-degree nadir DJI Matrice 4E RTK drone survey showing the existing weathered red-roof agricultural barn (lower-right), gravel entrance drive and two white propane tanks (upper-right), corner of existing house (bottom-right), sunlit open clearing (center), and lush surrounding Virginia Piedmont pine and mixed hardwood forest edge (left). STRICTLY PRESERVE the exact 90-degree top-down nadir camera angle AND keep the existing house corner, weathered red-roof barn footprint, gravel driveway alignment, propane tanks, and mature perimeter tree line locked in their exact positions and scale. Implement strictly the specific design elements requested in the user prompt and leave all other pasture, buildings, and forest untouched.',
     team: [
       { name: 'Shardell Gerald', role: 'Owner · RTTL Holdings' },
       { name: 'William "Chris" Harrison', role: 'Principal LA · Think! Design & Planning (USDA TSP)' },

@@ -391,7 +391,7 @@ window.COST_ENGINE = {
     const config = SITE_CONFIGS[siteId];
     if (!config || !prompts.length) return null;
 
-    const areaSF   = (config.metrics?.totalAreaAcres || 1) * 43560;
+    const areaSF   = config.metrics?.designAreaSF || Math.min((config.metrics?.totalAreaAcres || 1) * 43560, 120000);
     const fullText = prompts.join(' ').toLowerCase();
     const items    = [];
 
@@ -446,7 +446,7 @@ window.COST_ENGINE = {
       return null;
     }
 
-    const areaSF = Math.round((config.metrics?.totalAreaAcres || 1) * 43560);
+    const areaSF = config.metrics?.designAreaSF || Math.min(Math.round((config.metrics?.totalAreaAcres || 1) * 43560), 120000);
     const siteName = config.name || siteId;
     const m = config.metrics || {};
 
