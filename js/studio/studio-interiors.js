@@ -552,17 +552,19 @@ export class StudioInteriors {
     const [x0, z0, x1, z1] = room.bounds;
     const cx = (x0 + x1) * 0.5;
     const cz = (z0 + z1) * 0.5;
-    const eyeY = floorSpec.y + 1.65;
+    const eyeY = floorSpec.y + 1.68;
     const dx = Math.abs(x1 - x0);
     const dz = Math.abs(z1 - z0);
-    // Position near one end of the room looking across its center & courtyard windows!
-    const camX = dx >= dz ? (x0 + Math.min(2.2, dx * 0.25)) : cx;
-    const camZ = dx >= dz ? cz : (z0 + Math.min(2.2, dz * 0.25));
-    const lookX = dx >= dz ? x1 - 1.2 : cx;
-    const lookZ = dx >= dz ? (this.activeBuilding === 'monroe' ? z1 + 3.0 : z0 - 3.0) : z1 - 1.2;
+    // Frame diagonally from an inside corner across desks/furniture toward the opposite corner & courtyard glazing!
+    const padX = Math.min(1.4, dx * 0.20);
+    const padZ = Math.min(1.2, dz * 0.22);
+    const camX = x0 + padX;
+    const camZ = this.activeBuilding === 'monroe' ? (z0 + padZ) : (z1 - padZ);
+    const lookX = x1 - padX * 0.8;
+    const lookZ = this.activeBuilding === 'monroe' ? (z1 - padZ * 0.4) : (z0 + padZ * 0.4);
 
     this.studio.setWalkMode(true, { skipFly: true, floorY: floorSpec.y });
-    this.studio.flyToPosition([camX, eyeY, camZ], [lookX, eyeY - 0.12, lookZ], 700);
+    this.studio.flyToPosition([camX, eyeY, camZ], [lookX, eyeY - 0.28, lookZ], 700);
     this.showToast(`Inside ${room.id} · ${room.name} (${room.areaFt2.toLocaleString()} ft²) — WASD to walk`);
     this._emitChange();
   }
@@ -723,6 +725,7 @@ export class StudioInteriors {
       mesh.visible = saved.visible;
     }
     this._shellSaved.clear();
+    this.assets.setInteriorApronCutout?.(null);
   }
 
   _syncVisibilityAndShells() {
@@ -748,6 +751,9 @@ export class StudioInteriors {
     const spec = BUILDING_SPECS[this.activeBuilding];
     const floorSpec = this._getActiveFloorSpec();
     if (!spec || !floorSpec) return;
+
+    // Excavate terrain apron cleanly beneath active building footprint so Floor 1 slabs & furniture never clip!
+    this.assets.setInteriorApronCutout?.(spec.footprint);
 
     // Position warm interior bounce lights above active building floor center
     const fp = spec.footprint;
@@ -1244,8 +1250,8 @@ export class StudioInteriors {
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
     const spr = new THREE.Sprite(mat);
-    spr.scale.set(4.1, 1.18, 1);
-    spr.renderOrder = 25;
+    spr.scale.set(3.7, 1.06, 1);
+    spr.renderOrder = 30;
     return spr;
   }
 

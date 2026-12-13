@@ -402,7 +402,9 @@ export class StudioAssets {
     // When live Google Photorealistic 3D Tiles surround is active, uApronClipEnabled cleanly trims
     // the apron right along the courtyard + East Parking Lot perimeter so zero ground overlaps Google 3D!
     this._apronClipUniform = { value: 0.0 };
+    this._interiorCutoutUniform = { value: new THREE.Vector4(0, 0, 0, 0) };
     const apronClipU = this._apronClipUniform;
+    const interiorCutU = this._interiorCutoutUniform;
     const cleanApronMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.92,
@@ -414,14 +416,20 @@ export class StudioAssets {
     });
     cleanApronMat.onBeforeCompile = (shader) => {
       shader.uniforms.uApronClipEnabled = apronClipU;
+      shader.uniforms.uInteriorCutout = interiorCutU;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vCtxPos;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCtxPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uApronClipEnabled;\nvarying vec3 vCtxPos;')
+        .replace('#include <common>', '#include <common>\nuniform float uApronClipEnabled;\nuniform vec4 uInteriorCutout;\nvarying vec3 vCtxPos;')
         .replace(
           '#include <clipping_planes_fragment>',
           `#include <clipping_planes_fragment>
+          if (uInteriorCutout.z > uInteriorCutout.x &&
+              vCtxPos.x > uInteriorCutout.x && vCtxPos.x < uInteriorCutout.z &&
+              vCtxPos.z > uInteriorCutout.y && vCtxPos.z < uInteriorCutout.w) {
+            discard;
+          }
           if (uApronClipEnabled > 0.5) {
             bool keepMain   = (vCtxPos.x > -49.5 && vCtxPos.x < 20.6 && vCtxPos.z > -35.0 && vCtxPos.z < 15.0);
             bool keepMonroe = (vCtxPos.x > -17.5 && vCtxPos.x < 19.5 && vCtxPos.z > -55.7 && vCtxPos.z <= -33.8);
@@ -477,7 +485,7 @@ export class StudioAssets {
           diffuseColor.rgb *= col;`
         );
     };
-    cleanApronMat.customProgramCacheKey = () => 'ava-clean-arch-context-v3';
+    cleanApronMat.customProgramCacheKey = () => 'ava-clean-arch-context-v4';
 
     // 3. Optional Historical May 30 Pix4D Ortho Photo material (OFF by default — clean twin first!)
     const colorTex = this.texLoader.load(o.jpgUrl);
@@ -628,6 +636,20 @@ export class StudioAssets {
   setArchitecturalPbrFinish(enabled) {
     this.archPbrActive = !!enabled;
     this._applyCurrentCourtyardMaterials();
+  }
+
+  setInteriorApronCutout(footprint) {
+    if (!this._interiorCutoutUniform) return;
+    if (footprint && Number.isFinite(footprint.x0) && Number.isFinite(footprint.x1)) {
+      this._interiorCutoutUniform.value.set(
+        footprint.x0 - 0.55,
+        footprint.z0 - 0.55,
+        footprint.x1 + 0.55,
+        footprint.z1 + 0.55
+      );
+    } else {
+      this._interiorCutoutUniform.value.set(0, 0, 0, 0);
+    }
   }
 
   _mountContextBuildings(root) {

@@ -1770,10 +1770,23 @@ input[type="range"] {
 
 /* ── Navigable Building Interiors & Space Allocation UI ── */
 .interior-banner {
-  bottom: 66px;
-  background: rgba(6, 20, 42, 0.92);
-  border-color: rgba(253, 185, 39, 0.65);
+  top: auto;
+  bottom: 64px;
+  padding: 7px 14px;
+  gap: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  max-width: calc(100% - 28px);
+  background: rgba(6, 20, 42, 0.94);
+  border-color: rgba(253, 185, 39, 0.68);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+
+.interior-banner .banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .interior-hero-panel {
