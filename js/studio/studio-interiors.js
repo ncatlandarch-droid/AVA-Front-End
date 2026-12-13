@@ -25,6 +25,58 @@ export const ASSET_CATEGORIES = {
   iot:   { label: 'IoT Sensor Node',  color: '#c084fc', hex: 0xc084fc }
 };
 
+// Real architectural walk-through exterior doorways punched via GPU shader cutout through outer shells:
+export const EXTERIOR_PORTALS = {
+  monroe: {
+    id: 'monroe_south',
+    buildingId: 'monroe',
+    title: 'MONROE HALL',
+    badge: 'Walk In · Monroe Hall',
+    doorX: 0.0,
+    doorZ: -24.78,
+    floorY: 0.85,
+    width: 2.88,
+    height: 2.42,
+    depth: 0.72,
+    facingZ: 1, // +Z faces South toward Inspiration Courtyard
+    entryRoomId: 'MH-100',
+    // Cutout boxes applied permanently to Monroe shell (bldg_00) so doorway is physically open
+    cutouts: [
+      { min: [-1.46, 0.55, -25.60], max: [1.46, 3.30, -24.15] }
+    ],
+    approachPos: [0.0, 2.48, -20.8],
+    approachTarget: [0.0, 2.36, -28.5],
+    insidePos: [0.0, 2.48, -27.4],
+    insideTarget: [0.0, 2.36, -34.8],
+    addApronPad: true
+  },
+  mcnair: {
+    id: 'mcnair_awning',
+    buildingId: 'mcnair',
+    title: 'MCNAIR HALL',
+    badge: 'Walk In · McNair Hall',
+    doorX: -16.95,
+    doorZ: 7.62,
+    floorY: 0.85,
+    width: 2.18,
+    height: 2.40,
+    depth: 0.68,
+    facingZ: -1, // -Z faces North under blue courtyard awning icv13_awnings_028
+    entryRoomId: 'MC-100',
+    // Cutout boxes applied to McNair shells (bldg_05 outer awning entry + bldg_05/bldg_08 inner Atrium->Concourse portals!)
+    cutouts: [
+      { min: [-18.06, 0.55, 7.12], max: [-15.84, 3.28, 8.20] },
+      { min: [-12.05, 0.65, 12.50], max: [-8.95, 3.22, 13.82] },
+      { min: [1.15, 0.65, 12.50], max: [3.85, 3.22, 13.82] }
+    ],
+    approachPos: [-16.95, 2.48, 3.9],
+    approachTarget: [-16.95, 2.36, 10.8],
+    insidePos: [-16.1, 2.48, 10.3],
+    insideTarget: [-6.5, 2.36, 11.2],
+    addApronPad: false
+  }
+};
+
 // Exact room footprints inset cleanly inside ic-v13-context.glb shells:
 //   Monroe Hall (bldg_00): X [-16.20..17.81], Z [-40.41..-24.78], Y [0.15..14.45]
 //   McNair Hall (bldg_05 + bldg_08): X [-18.48..8.60], Z [7.59..30.27], Y [0.15..26.95]
@@ -304,25 +356,39 @@ export class StudioInteriors {
     this.studio.scene.add(this.highlightGroup);
     this.studio.excludeFromAmbientOcclusion?.(this.highlightGroup);
 
+    // Permanent Exterior Walk-Through Swinging Double Glass Doors + Clickable Door Badges
+    this.portalsGroup = new THREE.Group();
+    this.portalsGroup.name = 'StudioExteriorDoorPortals';
+    this.studio.scene.add(this.portalsGroup);
+
+    this.portalBadgesGroup = new THREE.Group();
+    this.portalBadgesGroup.name = 'StudioExteriorDoorBadges';
+    this.studio.scene.add(this.portalBadgesGroup);
+    this.studio.excludeFromAmbientOcclusion?.(this.portalBadgesGroup);
+
     // Warm interior daylight bounce lights (active only when viewing an interior!)
     this._interiorLights = new THREE.Group();
     this._interiorLights.visible = false;
-    this._bounceA = new THREE.PointLight(0xfff4e0, 1.35, 36, 1.1);
-    this._bounceB = new THREE.PointLight(0xeef6ff, 1.05, 36, 1.1);
+    this._bounceA = new THREE.PointLight(0xfff4e0, 1.55, 38, 1.05);
+    this._bounceB = new THREE.PointLight(0xeef6ff, 1.25, 38, 1.05);
     this._interiorLights.add(this._bounceA, this._bounceB);
     this.studio.scene.add(this._interiorLights);
 
     this.activeBuilding = null; // null | 'monroe' | 'mcnair'
     this.activeFloor = 1;
-    this.shellMode = 'cutaway'; // 'cutaway' | 'xray'
+    this.shellMode = 'cutaway'; // 'enclosed' | 'cutaway' | 'xray'
     this.spaceColorMode = false;
     this.showLabels = true;
     this.showAssets = true;
     this.selectedRoomId = null;
     this.selectedAssetId = null;
     this.isWalkingInside = false;
+    this._autoEnteredBuilding = null;
+    this._forcedDoorOpen = null; // buildingId while click-to-enter tween plays
 
-    this._builtFloors = new Map(); // key `${bldg}_${level}` -> { group, labels, pins, roomMeshes, pinMeshes, floorSlabs }
+    this._portals = new Map(); // buildingId -> { spec, leftPivot, rightPivot, angle, hitMeshes, badge }
+    this._portalHitMeshes = [];
+    this._builtFloors = new Map(); // key `${bldg}_${level}` -> { group, ceilingGroup, labels, pins, roomMeshes, pinMeshes, floorSlabs }
     this._shellSaved = new Map(); // mesh -> { material, visible }
     this._raycaster = new THREE.Raycaster();
     this._pointer = new THREE.Vector2();
@@ -395,15 +461,394 @@ export class StudioInteriors {
     this._matMepBlue = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.42, metalness: 0.45 });
     this._matMepRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.40, metalness: 0.32 });
     this._matMepGrey = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.48, metalness: 0.55 });
+    this._matDoorBronze = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.32, metalness: 0.78 });
+    this._matDoorGlass = new THREE.MeshStandardMaterial({
+      color: 0xd9f0ff,
+      roughness: 0.08,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    this._matCeiling = new THREE.MeshStandardMaterial({ color: 0xf1f3f5, roughness: 0.90, metalness: 0.02, side: THREE.DoubleSide });
+    this._matLedLight = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfff6e0,
+      emissiveIntensity: 1.35,
+      roughness: 0.2,
+      metalness: 0.0
+    });
   }
 
   init() {
+    this._applyPermanentShellDoorCutouts();
+    this._buildExteriorPortals();
     this._bindCanvasPicking();
-    this.studio.onFrame((dt, elapsed) => this._animatePins(elapsed));
+    this.studio.onFrame((dt, elapsed) => {
+      this._animatePins(elapsed);
+      this._updatePortalsAndProximity(dt, elapsed);
+    });
   }
 
   isActive() {
     return Boolean(this.activeBuilding);
+  }
+
+  isPortalClick(event) {
+    if (!this._portalHitMeshes.length || this.isExternalToolActive?.()) return false;
+    const rect = this.studio.canvas.getBoundingClientRect();
+    this._pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    this._pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    this._raycaster.setFromCamera(this._pointer, this.studio.activeCamera);
+    return this._raycaster.intersectObjects(this._portalHitMeshes, false).length > 0;
+  }
+
+  _applyDoorCutoutShaderToMaterial(mat, cutouts, cacheTag) {
+    if (!mat || !cutouts?.length) return mat;
+    const checks = cutouts.map((box) => (
+      `(vDoorWorldPos.x > ${box.min[0].toFixed(2)} && vDoorWorldPos.x < ${box.max[0].toFixed(2)} && ` +
+      `vDoorWorldPos.y > ${box.min[1].toFixed(2)} && vDoorWorldPos.y < ${box.max[1].toFixed(2)} && ` +
+      `vDoorWorldPos.z > ${box.min[2].toFixed(2)} && vDoorWorldPos.z < ${box.max[2].toFixed(2)})`
+    )).join(' || ');
+    const prevCompile = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader, renderer) => {
+      if (typeof prevCompile === 'function') prevCompile(shader, renderer);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vDoorWorldPos;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvDoorWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vDoorWorldPos;')
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (${checks}) { discard; }`);
+    };
+    mat.customProgramCacheKey = () => `ava-door-cutout-${cacheTag}-v30`;
+    mat.needsUpdate = true;
+    return mat;
+  }
+
+  _applyPermanentShellDoorCutouts() {
+    // Punch real walkable architectural doorway openings permanently through Monroe (bldg_00)
+    // and McNair (bldg_05 & bldg_08) exterior shells so our swinging glass doors open cleanly into Floor 1!
+    for (const mesh of (this.assets.contextMeshes || [])) {
+      const bId = mesh.userData.buildingInfo?.id;
+      if (bId === 'bldg_00') {
+        mesh.material = this._applyDoorCutoutShaderToMaterial(mesh.material.clone(), EXTERIOR_PORTALS.monroe.cutouts, 'monroe');
+      } else if (bId === 'bldg_05' || bId === 'bldg_08') {
+        mesh.material = this._applyDoorCutoutShaderToMaterial(mesh.material.clone(), EXTERIOR_PORTALS.mcnair.cutouts, 'mcnair');
+      }
+    }
+  }
+
+  _buildExteriorPortals() {
+    for (const portal of Object.values(EXTERIOR_PORTALS)) {
+      const pGroup = new THREE.Group();
+      pGroup.name = `Portal_${portal.id}`;
+      const { doorX, doorZ, floorY, width, height, depth, facingZ } = portal;
+      const halfW = width * 0.5;
+      const frameT = 0.11;
+
+      // Deep bronze doorway reveal casing (bridges outer brick wall to interior partition cleanly)
+      const leftJamb = new THREE.Mesh(new THREE.BoxGeometry(frameT, height + 0.14, depth), this._matDoorBronze);
+      leftJamb.position.set(doorX - halfW - frameT * 0.5, floorY + height * 0.5, doorZ);
+      const rightJamb = new THREE.Mesh(new THREE.BoxGeometry(frameT, height + 0.14, depth), this._matDoorBronze);
+      rightJamb.position.set(doorX + halfW + frameT * 0.5, floorY + height * 0.5, doorZ);
+      const header = new THREE.Mesh(new THREE.BoxGeometry(width + frameT * 2, 0.34, depth + 0.08), this._matDoorBronze);
+      header.position.set(doorX, floorY + height + 0.17, doorZ);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(width + 0.24, 0.06, depth + 0.24), this._matSteel);
+      sill.position.set(doorX, floorY + 0.02, doorZ);
+      pGroup.add(leftJamb, rightJamb, header, sill);
+
+      // Architectural transom signboard above doors
+      const signTex = this._createTransomTexture(portal.title);
+      const signMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, 0.28),
+        new THREE.MeshBasicMaterial({ map: signTex })
+      );
+      signMesh.position.set(doorX, floorY + height + 0.17, doorZ + facingZ * (depth * 0.5 + 0.05));
+      if (facingZ < 0) signMesh.rotation.y = Math.PI;
+      pGroup.add(signMesh);
+
+      // Optional welcome concrete porch pad connecting Monroe's south entry to Inspiration Courtyard
+      if (portal.addApronPad) {
+        const pad = new THREE.Mesh(
+          new THREE.BoxGeometry(width + 1.4, 0.28, 2.2),
+          new THREE.MeshStandardMaterial({ color: 0xcbd2d9, roughness: 0.85, metalness: 0.02 })
+        );
+        pad.position.set(doorX, floorY - 0.14, doorZ + facingZ * 1.15);
+        pad.receiveShadow = true;
+        pGroup.add(pad);
+      }
+
+      // Subtle Aggie Gold ADA entry threshold indicator mat right outside the door
+      const matMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(width - 0.15, 0.02, 0.85),
+        new THREE.MeshStandardMaterial({ color: 0x0f2544, roughness: 0.88, metalness: 0.05 })
+      );
+      matMesh.position.set(doorX, floorY + 0.015, doorZ + facingZ * 0.72);
+      const matStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(width - 0.25, 0.025, 0.08),
+        this._matAggieGold
+      );
+      matStrip.position.set(doorX, floorY + 0.02, doorZ + facingZ * 1.08);
+      pGroup.add(matMesh, matStrip);
+
+      // Hinged Swinging Architectural Double Glass Doors (Left + Right Pivots)
+      const leafW = width * 0.5 - 0.03;
+      const leafH = height - 0.04;
+      const buildLeaf = (isLeft) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(doorX + (isLeft ? -halfW + 0.02 : halfW - 0.02), floorY + 0.03, doorZ);
+        const dir = isLeft ? 1 : -1;
+
+        const leaf = new THREE.Group();
+        leaf.position.x = dir * (leafW * 0.5);
+
+        // Glass pane
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.12, leafH - 0.22, 0.03), this._matDoorGlass);
+        pane.position.y = leafH * 0.5 + 0.04;
+        // Stile & rail bronze frame around glass
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.10, 0.065), this._matDoorBronze);
+        topRail.position.y = leafH - 0.05;
+        const botRail = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.18, 0.065), this._matDoorBronze);
+        botRail.position.y = 0.09;
+        const outerStile = new THREE.Mesh(new THREE.BoxGeometry(0.08, leafH, 0.065), this._matDoorBronze);
+        outerStile.position.set(-dir * (leafW * 0.5 - 0.04), leafH * 0.5, 0);
+        const innerStile = new THREE.Mesh(new THREE.BoxGeometry(0.07, leafH, 0.065), this._matDoorBronze);
+        innerStile.position.set(dir * (leafW * 0.5 - 0.035), leafH * 0.5, 0);
+        // Brushed stainless push bar on both sides
+        const pushBar = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.18, 0.055, 0.14), this._matSteel);
+        pushBar.position.set(0, 1.02, 0);
+        // Vertical pull handle near meeting stile
+        const pullBar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 8), this._matAggieGold);
+        pullBar.position.set(dir * (leafW * 0.5 - 0.14), 1.06, facingZ * 0.08);
+
+        leaf.add(pane, topRail, botRail, outerStile, innerStile, pushBar, pullBar);
+        pivot.add(leaf);
+        return pivot;
+      };
+
+      const leftPivot = buildLeaf(true);
+      const rightPivot = buildLeaf(false);
+      pGroup.add(leftPivot, rightPivot);
+
+      // Subtle warm architectural lobby glow plane behind doors when Floor 1 is unloaded (>10.5m away)
+      const idleBacking = new THREE.Mesh(
+        new THREE.PlaneGeometry(width + 0.2, height + 0.1),
+        new THREE.MeshStandardMaterial({
+          color: 0xe6decb,
+          emissive: 0xffe8bd,
+          emissiveIntensity: 0.32,
+          roughness: 0.85,
+          side: THREE.DoubleSide
+        })
+      );
+      idleBacking.position.set(doorX, floorY + height * 0.5, doorZ - facingZ * 0.42);
+      pGroup.add(idleBacking);
+
+      // Invisible generous click hitbox covering the exterior doorway so clicking anywhere on the doors enters!
+      const hitMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(width + 0.4, height + 0.4, 1.0),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitMesh.position.set(doorX, floorY + height * 0.5, doorZ + facingZ * 0.15);
+      hitMesh.userData.portalBuildingId = portal.buildingId;
+      pGroup.add(hitMesh);
+
+      // Floating clickable "Walk In · Monroe/McNair Hall" architectural badge above entry
+      const badge = this._createPortalBadgeSprite(portal.badge);
+      badge.position.set(doorX, floorY + height + 1.02, doorZ + facingZ * 0.55);
+      badge.userData.portalBuildingId = portal.buildingId;
+      this.portalBadgesGroup.add(badge);
+
+      this.portalsGroup.add(pGroup);
+      this._portalHitMeshes.push(hitMesh, badge);
+      this._portals.set(portal.buildingId, {
+        spec: portal,
+        group: pGroup,
+        leftPivot,
+        rightPivot,
+        idleBacking,
+        angle: 0,
+        badge
+      });
+    }
+
+    // Crisp bronze portal casings framing McNair's two interior Atrium <-> Concourse openings (Z = 13.22)
+    for (const [px, pw] of [[-10.5, 3.1], [2.5, 2.7]]) {
+      const cGroup = new THREE.Group();
+      const jL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.55, 0.85), this._matDoorBronze);
+      jL.position.set(px - pw * 0.5, 0.85 + 1.275, 13.22);
+      const jR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.55, 0.85), this._matDoorBronze);
+      jR.position.set(px + pw * 0.5, 0.85 + 1.275, 13.22);
+      const hdr = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.24, 0.24, 0.88), this._matDoorBronze);
+      hdr.position.set(px, 0.85 + 2.55, 13.22);
+      cGroup.add(jL, jR, hdr);
+      this.portalsGroup.add(cGroup);
+    }
+  }
+
+  _createTransomTexture(title) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#002855';
+    ctx.fillRect(0, 0, 512, 64);
+    ctx.fillStyle = '#FDB927';
+    ctx.fillRect(0, 56, 512, 8);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 30px Outfit, Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${title}  ·  ENTRY`, 256, 30);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _createPortalBadgeSprite(text) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 360;
+    canvas.height = 76;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(0, 38, 78, 0.92)';
+    this._roundRect(ctx, 4, 4, 352, 68, 34);
+    ctx.fill();
+    ctx.strokeStyle = '#FDB927';
+    ctx.lineWidth = 4;
+    this._roundRect(ctx, 4, 4, 352, 68, 34);
+    ctx.stroke();
+
+    // Door icon pill
+    ctx.fillStyle = '#FDB927';
+    this._roundRect(ctx, 18, 18, 38, 40, 8);
+    ctx.fill();
+    ctx.fillStyle = '#071426';
+    ctx.fillRect(28, 24, 18, 28);
+    ctx.fillStyle = '#FDB927';
+    ctx.beginPath();
+    ctx.arc(41, 38, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 22px Outfit, Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 70, 39);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true });
+    const spr = new THREE.Sprite(mat);
+    spr.scale.set(3.4, 0.72, 1);
+    spr.renderOrder = 22;
+    return spr;
+  }
+
+  _updatePortalsAndProximity(dt, elapsed) {
+    const camPos = this.studio.perspCam.position;
+    let nearestBldg = null;
+    let nearestDist = Infinity;
+
+    for (const [bId, p] of this._portals.entries()) {
+      const s = p.spec;
+      const dist = Math.hypot(camPos.x - s.doorX, camPos.z - s.doorZ);
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearestBldg = bId;
+      }
+
+      // Gently bob exterior Walk-In badge when outdoors
+      if (p.badge) {
+        const showBadge = this.studio.mode === 'perspective' && !(this.activeBuilding === bId && this.isWalkingInside);
+        p.badge.visible = showBadge;
+        p.badge.position.y = s.floorY + s.height + 1.02 + Math.sin(elapsed * 2.1 + s.doorX) * 0.08;
+      }
+
+      // Auto-swing double glass doors smoothly open when approaching from outside OR inside!
+      const shouldOpen = (dist < 4.6 && camPos.y < 5.5) || this._forcedDoorOpen === bId;
+      const targetAngle = shouldOpen ? 1.56 : 0.0; // ~90 deg open!
+      p.angle += (targetAngle - p.angle) * Math.min(1, dt * 6.5);
+
+      // Swing doors cleanly outward/inward in the travel direction
+      const swingDir = s.facingZ;
+      p.leftPivot.rotation.y = -swingDir * p.angle;
+      p.rightPivot.rotation.y = swingDir * p.angle;
+    }
+
+    // Seamless Zero-Click Walk-Through Detection (when user walks right up to a door from outside!)
+    if (this.studio.mode === 'perspective' && camPos.y < 5.2) {
+      if (!this.activeBuilding && nearestBldg && nearestDist < 10.5) {
+        // Pre-mount Floor 1 in Enclosed (Doors) mode right behind the clear glass doors as you approach!
+        this._autoEnteredBuilding = nearestBldg;
+        this.activeBuilding = nearestBldg;
+        this.activeFloor = 1;
+        this.shellMode = 'enclosed';
+        this.isWalkingInside = this.studio.walkMode;
+        this._ensureFloorBuilt(nearestBldg, 1);
+        this._syncVisibilityAndShells();
+        const fl = this._getActiveFloorSpec();
+        if (fl) this.selectedRoomId = EXTERIOR_PORTALS[nearestBldg].entryRoomId;
+        this._emitChange();
+      } else if (this.activeBuilding && this.shellMode === 'enclosed' && this.activeFloor === 1) {
+        // Check whether user walked back outside into Inspiration Courtyard!
+        const fp = BUILDING_SPECS[this.activeBuilding].footprint;
+        const pSpec = EXTERIOR_PORTALS[this.activeBuilding];
+        const insideFootprint = (
+          camPos.x >= fp.x0 - 0.8 && camPos.x <= fp.x1 + 0.8 &&
+          camPos.z >= fp.z0 - 0.8 && camPos.z <= fp.z1 + 0.8
+        );
+        const doorDist = Math.hypot(camPos.x - pSpec.doorX, camPos.z - pSpec.doorZ);
+        if (!insideFootprint && doorDist > 12.0 && !this._forcedDoorOpen) {
+          this._autoEnteredBuilding = null;
+          this.exitInterior({ flyHero: false, keepWalk: true });
+        } else if (insideFootprint && this.studio.walkMode) {
+          this.isWalkingInside = true;
+        }
+      }
+    }
+  }
+
+  walkThroughExteriorDoor(buildingId) {
+    const portal = EXTERIOR_PORTALS[buildingId];
+    const spec = BUILDING_SPECS[buildingId];
+    if (!portal || !spec) return;
+
+    this._forcedDoorOpen = buildingId;
+    this._autoEnteredBuilding = null;
+    this.activeBuilding = buildingId;
+    this.activeFloor = 1;
+    this.shellMode = 'enclosed';
+    this.isWalkingInside = true;
+    this.selectedAssetId = null;
+    this.selectedRoomId = portal.entryRoomId;
+
+    this._ensureFloorBuilt(buildingId, 1);
+    this._syncVisibilityAndShells();
+    this._updateSelectionHighlight();
+
+    const floorSpec = this._getActiveFloorSpec();
+    this.studio.setWalkMode(true, { skipFly: true, floorY: floorSpec?.y ?? 0.85 });
+
+    // Smooth 2-stage architectural entry: walk up to exterior doors -> swing doors wide open -> glide straight inside!
+    this.studio.flyWaypoints([
+      {
+        pos: portal.approachPos,
+        target: portal.approachTarget,
+        durationMs: 750
+      },
+      {
+        pos: portal.insidePos,
+        target: portal.insideTarget,
+        durationMs: 950,
+        onArrive: () => {
+          this._forcedDoorOpen = null;
+        }
+      }
+    ]);
+
+    this.showToast(`Walking through ${spec.name} Courtyard Doors — use W/A/S/D to explore or walk right back outside!`);
+    this._emitChange();
   }
 
   _bindCanvasPicking() {
@@ -412,7 +857,7 @@ export class StudioInteriors {
       this._pointerDown = [e.clientX, e.clientY];
     });
     canvas.addEventListener('pointerup', (e) => {
-      if (e.button !== 0 || !this.activeBuilding) return;
+      if (e.button !== 0) return;
       if (this.isExternalToolActive?.()) return;
       const dist = Math.hypot(e.clientX - this._pointerDown[0], e.clientY - this._pointerDown[1]);
       if (dist > 5) return;
@@ -422,6 +867,19 @@ export class StudioInteriors {
       this._pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       this._raycaster.setFromCamera(this._pointer, this.studio.activeCamera);
 
+      // Priority 0: Clicking an Exterior Walk-Through Courtyard Door / Badge from outside!
+      if (this._portalHitMeshes.length > 0 && !(this.activeBuilding && this.isWalkingInside)) {
+        const doorHits = this._raycaster.intersectObjects(this._portalHitMeshes, false);
+        if (doorHits.length > 0) {
+          const bId = doorHits[0].object.userData.portalBuildingId;
+          if (bId) {
+            this.walkThroughExteriorDoor(bId);
+            return;
+          }
+        }
+      }
+
+      if (!this.activeBuilding) return;
       const entry = this._builtFloors.get(`${this.activeBuilding}_${this.activeFloor}`);
       if (!entry) return;
 
@@ -498,7 +956,7 @@ export class StudioInteriors {
   }
 
   setShellMode(mode) {
-    if (!['cutaway', 'xray'].includes(mode)) return;
+    if (!['enclosed', 'cutaway', 'xray'].includes(mode)) return;
     this.shellMode = mode;
     if (this.activeBuilding) {
       this._syncVisibilityAndShells();
@@ -547,6 +1005,11 @@ export class StudioInteriors {
     this.selectedRoomId = room.id;
     this.selectedAssetId = null;
     this.isWalkingInside = true;
+    // Switch to Enclosed (Doors + Acoustic Lit Ceiling) when walking inside Floor 1/2 so there is a real roof above!
+    if (this.shellMode !== 'enclosed') {
+      this.shellMode = 'enclosed';
+      this._syncVisibilityAndShells();
+    }
     this._updateSelectionHighlight();
 
     const [x0, z0, x1, z1] = room.bounds;
@@ -574,6 +1037,10 @@ export class StudioInteriors {
     const spec = BUILDING_SPECS[this.activeBuilding];
     const cam = spec?.dollhouseCam[this.activeFloor];
     this.isWalkingInside = false;
+    if (this.shellMode === 'enclosed') {
+      this.shellMode = 'cutaway';
+      this._syncVisibilityAndShells();
+    }
     this.studio.setWalkMode(false, { skipFly: true, floorY: 0.25 });
     if (cam) this.studio.flyToPosition(cam.pos, cam.target, 750);
     this._emitChange();
@@ -613,9 +1080,11 @@ export class StudioInteriors {
     this.onSelect?.({ kind: 'asset', data: asset, room: this.getSelectedRoom() });
   }
 
-  exitInterior({ flyHero = false } = {}) {
+  exitInterior({ flyHero = false, keepWalk = false } = {}) {
     if (!this.activeBuilding) return;
     this.activeBuilding = null;
+    this._autoEnteredBuilding = null;
+    this._forcedDoorOpen = null;
     this.isWalkingInside = false;
     this.selectedRoomId = null;
     this.selectedAssetId = null;
@@ -625,7 +1094,11 @@ export class StudioInteriors {
     this.assetsPinGroup.visible = false;
     this._interiorLights.visible = false;
     this._clearHighlight();
-    this.studio.setWalkMode(false, { skipFly: true, floorY: 0.25 });
+    if (!keepWalk) {
+      this.studio.setWalkMode(false, { skipFly: true, floorY: 0.25 });
+    } else {
+      this.studio.walkFloorY = 0.25;
+    }
     if (flyHero) this.studio.flyToPreset('hero', 850);
     this._emitChange();
   }
@@ -732,16 +1205,23 @@ export class StudioInteriors {
     this._restoreAllShells();
 
     const activeKey = `${this.activeBuilding}_${this.activeFloor}`;
+    const showCeiling = this.shellMode === 'enclosed';
     for (const [k, entry] of this._builtFloors.entries()) {
       const show = (k === activeKey);
       entry.group.visible = show;
-      entry.labels.visible = show;
+      if (entry.ceilingGroup) entry.ceilingGroup.visible = show && showCeiling;
+      entry.labels.visible = show && !showCeiling; // Hide overhead floating labels while walking under acoustic ceiling!
       entry.pins.visible = show;
     }
 
     this.rootGroup.visible = Boolean(this.activeBuilding);
-    this.labelsGroup.visible = Boolean(this.activeBuilding) && this.showLabels;
+    this.labelsGroup.visible = Boolean(this.activeBuilding) && this.showLabels && !showCeiling;
     this.assetsPinGroup.visible = Boolean(this.activeBuilding) && this.showAssets;
+
+    // Show subtle warm lobby backing behind closed doors ONLY when that building's real Floor 1 is unloaded
+    for (const [bId, p] of this._portals.entries()) {
+      if (p.idleBacking) p.idleBacking.visible = (this.activeBuilding !== bId);
+    }
 
     if (!this.activeBuilding) {
       this._interiorLights.visible = false;
@@ -752,21 +1232,18 @@ export class StudioInteriors {
     const floorSpec = this._getActiveFloorSpec();
     if (!spec || !floorSpec) return;
 
-    // Excavate terrain apron cleanly beneath active building footprint so Floor 1 slabs & furniture never clip!
-    this.assets.setInteriorApronCutout?.(spec.footprint);
-
-    // Position warm interior bounce lights above active building floor center
+    // Position warm interior bounce lights inside active building floor
     const fp = spec.footprint;
     const cx = (fp.x0 + fp.x1) * 0.5;
     const cz = (fp.z0 + fp.z1) * 0.5;
-    const lightY = floorSpec.y + 3.4;
+    const lightY = floorSpec.y + (showCeiling ? floorSpec.wallH - 0.35 : 3.4);
     this._bounceA.position.set(cx - 7.5, lightY, cz);
     this._bounceB.position.set(cx + 7.5, lightY, cz);
     this._interiorLights.visible = true;
 
     const cutPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), floorSpec.cutY);
     const shellSet = new Set(spec.shellIds);
-    const hideInF1 = new Set(this.activeFloor === 1 ? (spec.hideShellInCutawayIds || []) : []);
+    const hideInF1 = new Set(this.activeFloor === 1 && this.shellMode !== 'enclosed' ? (spec.hideShellInCutawayIds || []) : []);
 
     for (const mesh of (this.assets.contextMeshes || [])) {
       const bId = mesh.userData.buildingInfo?.id;
@@ -774,7 +1251,7 @@ export class StudioInteriors {
 
       this._shellSaved.set(mesh, { material: mesh.material, visible: mesh.visible });
 
-      // Hide McNair's simple 1-story awning shell box on F1 so our crisp glass atrium walls bridge seamlessly!
+      // Hide McNair's simple 1-story awning shell box ONLY in Dollhouse Cutaway (keep intact in Enclosed Walk-Through!)
       if (hideInF1.has(bId)) {
         mesh.visible = false;
         continue;
@@ -783,17 +1260,36 @@ export class StudioInteriors {
       const rawName = (mesh.name || '').toLowerCase();
       const isGlazing = rawName.includes('glazing') || rawName.includes('glass');
       const isRoof = rawName.includes('roof');
+      const cutoutSpec = (bId === 'bldg_00') ? EXTERIOR_PORTALS.monroe : ((bId === 'bldg_05' || bId === 'bldg_08') ? EXTERIOR_PORTALS.mcnair : null);
 
-      if (this.shellMode === 'cutaway') {
+      const cloneWithDoorCutout = (tagSuffix) => {
+        const cloned = mesh.material.clone();
+        if (cutoutSpec) {
+          this._applyDoorCutoutShaderToMaterial(cloned, cutoutSpec.cutouts, `${cutoutSpec.buildingId}-${tagSuffix}`);
+        }
+        return cloned;
+      };
+
+      if (this.shellMode === 'enclosed') {
+        // Keep full exterior walls & roof 100% intact (doorways are permanently cut via shader!)
+        // and make courtyard window glass transparent so indoor walkers see Inspiration Courtyard outside!
+        if (isGlazing) {
+          const cloned = cloneWithDoorCutout('enc-glass');
+          cloned.transparent = true;
+          cloned.opacity = 0.20;
+          cloned.depthWrite = false;
+          cloned.needsUpdate = true;
+          mesh.material = cloned;
+        }
+      } else if (this.shellMode === 'cutaway') {
         if (isRoof) {
           mesh.visible = false;
           continue;
         }
-        const cloned = mesh.material.clone();
+        const cloned = cloneWithDoorCutout('cut');
         cloned.clippingPlanes = [cutPlane];
         cloned.clipShadows = true;
         if (isGlazing) {
-          // Make courtyard glazing translucent so indoor walkers see Inspiration Courtyard outside!
           cloned.transparent = true;
           cloned.opacity = 0.22;
           cloned.depthWrite = false;
@@ -802,7 +1298,7 @@ export class StudioInteriors {
         mesh.material = cloned;
       } else {
         // X-Ray Architectural Glass Mode — ghost entire exterior shell to show interior inside full silhouette
-        const cloned = mesh.material.clone();
+        const cloned = cloneWithDoorCutout('xray');
         cloned.transparent = true;
         cloned.opacity = isRoof ? 0.08 : (isGlazing ? 0.14 : 0.18);
         cloned.depthWrite = false;
@@ -855,6 +1351,32 @@ export class StudioInteriors {
     plateMesh.position.set((fp.x0 + fp.x1) * 0.5, y - 0.10, (minZ + fp.z1) * 0.5);
     plateMesh.receiveShadow = true;
     group.add(plateMesh);
+
+    // 1B. Enclosed Acoustic Ceiling Slab + Glowing Linear LED Troffers (visible ONLY in Enclosed Walk-Through mode!)
+    const ceilingGroup = new THREE.Group();
+    ceilingGroup.visible = false;
+    const ceilSlab = new THREE.Mesh(
+      new THREE.BoxGeometry(plateW - 0.15, 0.12, plateD - 0.15),
+      this._matCeiling
+    );
+    ceilSlab.position.set((fp.x0 + fp.x1) * 0.5, y + wallH + 0.08, (minZ + fp.z1) * 0.5);
+    ceilingGroup.add(ceilSlab);
+    // Warm architectural recessed LED light bars inside every room
+    for (const room of floorSpec.rooms) {
+      const [rx0, rz0, rx1, rz1] = room.bounds;
+      const rcx = (rx0 + rx1) * 0.5;
+      const rcz = (rz0 + rz1) * 0.5;
+      const rw = rx1 - rx0;
+      const rd = rz1 - rz0;
+      const barLen = Math.max(1.2, Math.min(4.2, (rw >= rd ? rw : rd) * 0.55));
+      const barGeo = rw >= rd
+        ? new THREE.BoxGeometry(barLen, 0.04, 0.28)
+        : new THREE.BoxGeometry(0.28, 0.04, barLen);
+      const led = new THREE.Mesh(barGeo, this._matLedLight);
+      led.position.set(rcx, y + wallH + 0.01, rcz);
+      ceilingGroup.add(led);
+    }
+    group.add(ceilingGroup);
 
     // 2. Rooms: Floor finishes, partitioned walls with real door openings, glazing & custom furniture
     for (const room of floorSpec.rooms) {
@@ -911,7 +1433,7 @@ export class StudioInteriors {
     this.labelsGroup.add(labels);
     this.assetsPinGroup.add(pins);
 
-    const entry = { group, labels, pins, roomMeshes, floorSlabs, pinMeshes };
+    const entry = { group, ceilingGroup, labels, pins, roomMeshes, floorSlabs, pinMeshes };
     this._builtFloors.set(key, entry);
     return entry;
   }

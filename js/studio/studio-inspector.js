@@ -55,6 +55,7 @@ export class StudioInspector {
     canvas.addEventListener('pointerup', (e) => {
       if (e.button !== 0) return;
       if (this.isInteractionBlocked?.()) return;
+      if (this.interiors?.isPortalClick?.(e)) return;
       const dist = Math.hypot(e.clientX - this._pointerDownXY[0], e.clientY - this._pointerDownXY[1]);
       if (dist > 5) return; // Drag orbit, not click
       this._updatePointerNDC(e);
@@ -212,7 +213,10 @@ export class StudioInspector {
       const lowName = (b.name || '').toLowerCase();
       const interiorTarget = lowName.includes('monroe') ? 'monroe' : (lowName.includes('mcnair') ? 'mcnair' : null);
       const interiorBtn = interiorTarget
-        ? `<button type="button" class="ava-cta-btn full-width" data-open-interior="${interiorTarget}" style="margin-top:8px;">Open ${interiorTarget === 'monroe' ? 'Monroe Hall' : 'McNair Hall'} Cutaway Interior</button>`
+        ? `<div class="interior-card-actions" style="margin-top:8px;">
+             <button type="button" class="ava-cta-btn" data-walk-door="${interiorTarget}">Walk In Door</button>
+             <button type="button" class="secondary-btn" data-open-interior="${interiorTarget}">Cutaway</button>
+           </div>`
         : '';
       card.innerHTML = `
         <span class="mini-badge">Architectural Facade Context</span>
@@ -224,6 +228,10 @@ export class StudioInspector {
         <div class="inspect-sites">Context Lock · Fixed Architectural Envelope</div>
         ${interiorBtn}
       `;
+      const walkBtn = card.querySelector('[data-walk-door]');
+      if (walkBtn && typeof this.onWalkThroughDoor === 'function') {
+        walkBtn.addEventListener('click', () => this.onWalkThroughDoor(walkBtn.dataset.walkDoor));
+      }
       const btn = card.querySelector('[data-open-interior]');
       if (btn && typeof this.onOpenInterior === 'function') {
         btn.addEventListener('click', () => this.onOpenInterior(btn.dataset.openInterior));

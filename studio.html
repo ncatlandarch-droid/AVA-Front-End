@@ -514,9 +514,14 @@
               <span class="mini-badge gold">Concept Mockup</span>
             </div>
             <p class="panel-note">
-              Slice open our modeled Monroe Hall &amp; McNair Hall shells to explore room numbers, measured space allocation, and Facilities MEP pins. <strong>Placeholder rooms — ready for Scaniverse LiDAR or BIM swap.</strong>
+              Click the glowing courtyard double doors on Monroe Hall or McNair Hall — or walk right up to them in <strong>Walk</strong> mode — to swing them open and step straight inside! <strong>Concept mockup ready for Scaniverse LiDAR / BIM swap.</strong>
             </p>
-            <div class="sub-label">Select Campus Building</div>
+            <div class="sub-label">Walk Through Courtyard Doors (Auto-Open)</div>
+            <div class="preset-grid-2" role="group" aria-label="Walk through exterior doors">
+              <button type="button" id="btnWalkInMonroeDoor" class="ava-cta-btn">Walk In Monroe</button>
+              <button type="button" id="btnWalkInMcNairDoor" class="ava-cta-btn">Walk In McNair</button>
+            </div>
+            <div class="sub-label" style="margin-top:4px;">Or Open Bird's-Eye Cutaway</div>
             <div class="preset-grid-3" role="group" aria-label="Select building interior">
               <button type="button" id="btnInteriorOff" class="seg-btn active" data-interior-bldg="off">Exterior</button>
               <button type="button" id="btnInteriorMonroe" class="seg-btn" data-interior-bldg="monroe">Monroe Hall</button>
@@ -530,8 +535,9 @@
                 <button type="button" class="seg-btn" data-interior-floor="2">Floor 2 · Upper</button>
               </div>
 
-              <div class="sub-label" style="margin-top:4px;">Shell Cutaway &amp; Navigation</div>
-              <div class="preset-grid-2" role="group" aria-label="Exterior shell cutaway style">
+              <div class="sub-label" style="margin-top:4px;">Shell Mode &amp; Navigation</div>
+              <div class="preset-grid-3" role="group" aria-label="Exterior shell cutaway style">
+                <button type="button" class="seg-btn" data-shell-mode="enclosed">Enclosed (Doors)</button>
                 <button type="button" class="seg-btn active" data-shell-mode="cutaway">Dollhouse Cut</button>
                 <button type="button" class="seg-btn" data-shell-mode="xray">X-Ray Glass</button>
               </div>
@@ -1121,6 +1127,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=29"></script>
+  <script type="module" src="js/studio/studio-main.js?v=30"></script>
 </body>
 </html>

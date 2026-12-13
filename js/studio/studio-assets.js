@@ -402,9 +402,11 @@ export class StudioAssets {
     // When live Google Photorealistic 3D Tiles surround is active, uApronClipEnabled cleanly trims
     // the apron right along the courtyard + East Parking Lot perimeter so zero ground overlaps Google 3D!
     this._apronClipUniform = { value: 0.0 };
-    this._interiorCutoutUniform = { value: new THREE.Vector4(0, 0, 0, 0) };
+    this._interiorCutoutA = { value: new THREE.Vector4(-15.9, -40.1, 17.5, -25.0) }; // Monroe Hall interior footprint
+    this._interiorCutoutB = { value: new THREE.Vector4(-18.2, 7.85, 8.8, 29.9) };   // McNair Hall interior footprint
     const apronClipU = this._apronClipUniform;
-    const interiorCutU = this._interiorCutoutUniform;
+    const cutA = this._interiorCutoutA;
+    const cutB = this._interiorCutoutB;
     const cleanApronMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.92,
@@ -416,18 +418,22 @@ export class StudioAssets {
     });
     cleanApronMat.onBeforeCompile = (shader) => {
       shader.uniforms.uApronClipEnabled = apronClipU;
-      shader.uniforms.uInteriorCutout = interiorCutU;
+      shader.uniforms.uInteriorCutA = cutA;
+      shader.uniforms.uInteriorCutB = cutB;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vCtxPos;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCtxPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uApronClipEnabled;\nuniform vec4 uInteriorCutout;\nvarying vec3 vCtxPos;')
+        .replace('#include <common>', '#include <common>\nuniform float uApronClipEnabled;\nuniform vec4 uInteriorCutA;\nuniform vec4 uInteriorCutB;\nvarying vec3 vCtxPos;')
         .replace(
           '#include <clipping_planes_fragment>',
           `#include <clipping_planes_fragment>
-          if (uInteriorCutout.z > uInteriorCutout.x &&
-              vCtxPos.x > uInteriorCutout.x && vCtxPos.x < uInteriorCutout.z &&
-              vCtxPos.z > uInteriorCutout.y && vCtxPos.z < uInteriorCutout.w) {
+          if ((uInteriorCutA.z > uInteriorCutA.x &&
+               vCtxPos.x > uInteriorCutA.x && vCtxPos.x < uInteriorCutA.z &&
+               vCtxPos.z > uInteriorCutA.y && vCtxPos.z < uInteriorCutA.w) ||
+              (uInteriorCutB.z > uInteriorCutB.x &&
+               vCtxPos.x > uInteriorCutB.x && vCtxPos.x < uInteriorCutB.z &&
+               vCtxPos.z > uInteriorCutB.y && vCtxPos.z < uInteriorCutB.w)) {
             discard;
           }
           if (uApronClipEnabled > 0.5) {
@@ -485,7 +491,7 @@ export class StudioAssets {
           diffuseColor.rgb *= col;`
         );
     };
-    cleanApronMat.customProgramCacheKey = () => 'ava-clean-arch-context-v4';
+    cleanApronMat.customProgramCacheKey = () => 'ava-clean-arch-context-v5';
 
     // 3. Optional Historical May 30 Pix4D Ortho Photo material (OFF by default — clean twin first!)
     const colorTex = this.texLoader.load(o.jpgUrl);
@@ -638,18 +644,9 @@ export class StudioAssets {
     this._applyCurrentCourtyardMaterials();
   }
 
-  setInteriorApronCutout(footprint) {
-    if (!this._interiorCutoutUniform) return;
-    if (footprint && Number.isFinite(footprint.x0) && Number.isFinite(footprint.x1)) {
-      this._interiorCutoutUniform.value.set(
-        footprint.x0 - 0.55,
-        footprint.z0 - 0.55,
-        footprint.x1 + 0.55,
-        footprint.z1 + 0.55
-      );
-    } else {
-      this._interiorCutoutUniform.value.set(0, 0, 0, 0);
-    }
+  setInteriorApronCutout() {
+    // Both Monroe Hall & McNair Hall interior footprints are cleanly excavated inside their outer walls
+    // so seamless walk-through doors never encounter terrain slab clipping from outside or inside.
   }
 
   _mountContextBuildings(root) {

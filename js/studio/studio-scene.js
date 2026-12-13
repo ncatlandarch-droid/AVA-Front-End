@@ -508,9 +508,25 @@ export class StudioScene {
     if (this.walkMode && !skipFly) this.flyToPreset('canopy', 650);
   }
 
-  flyToPosition(posArr, targetArr, durationMs = 800) {
+  flyToPosition(posArr, targetArr, durationMs = 800, onDone = null) {
     if (this.mode === 'ortho') this.setProjectionMode('perspective');
-    this._startTween(new THREE.Vector3(...posArr), new THREE.Vector3(...targetArr), durationMs);
+    this._startTween(new THREE.Vector3(...posArr), new THREE.Vector3(...targetArr), durationMs, onDone);
+  }
+
+  flyWaypoints(waypoints, onAllDone = null) {
+    if (!Array.isArray(waypoints) || waypoints.length === 0) {
+      onAllDone?.();
+      return;
+    }
+    const step = (idx) => {
+      const wp = waypoints[idx];
+      this.flyToPosition(wp.pos, wp.target, wp.durationMs ?? 750, () => {
+        wp.onArrive?.();
+        if (idx + 1 < waypoints.length) step(idx + 1);
+        else onAllDone?.();
+      });
+    };
+    step(0);
   }
 
   alignNorth() {
@@ -539,14 +555,15 @@ export class StudioScene {
     this._startTween(new THREE.Vector3(...p.pos), new THREE.Vector3(...p.target), durationMs);
   }
 
-  _startTween(endPos, endTarget, durationMs) {
+  _startTween(endPos, endTarget, durationMs, onDone = null) {
     this._tween = {
       startPos: this.perspCam.position.clone(),
       startTarget: this.controls.target.clone(),
       endPos,
       endTarget,
       elapsed: 0,
-      duration: Math.max(120, durationMs) / 1000
+      duration: Math.max(120, durationMs) / 1000,
+      onDone
     };
   }
 
@@ -622,7 +639,11 @@ export class StudioScene {
         const ease = 1 - Math.pow(1 - t, 3);
         this.perspCam.position.lerpVectors(this._tween.startPos, this._tween.endPos, ease);
         this.controls.target.lerpVectors(this._tween.startTarget, this._tween.endTarget, ease);
-        if (t >= 1) this._tween = null;
+        if (t >= 1) {
+          const cb = this._tween.onDone;
+          this._tween = null;
+          cb?.();
+        }
       }
 
       if (this.mode === 'perspective' && this.keys.size > 0) {

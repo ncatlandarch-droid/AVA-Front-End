@@ -1,10 +1,10 @@
 // js/studio/studio-main.js
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
-import { StudioScene } from './studio-scene.js?v=28';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=29';
+import { StudioScene } from './studio-scene.js?v=30';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=30';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
-import { StudioInspector } from './studio-inspector.js?v=28';
+import { StudioInspector } from './studio-inspector.js?v=30';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=22';
 import { StudioLiving } from './studio-living.js?v=24';
 import { StudioGrass } from './studio-grass.js?v=22';
@@ -15,7 +15,7 @@ import { StudioGrading } from './studio-grading.js?v=26';
 import { StudioKit, KIT_CATALOG } from './studio-kit.js?v=26';
 import { StudioPathsPlanting, PATH_MATERIALS, PLANT_GUILDS } from './studio-paths-planting.js?v=27';
 import { StudioMissions } from './studio-missions.js?v=27';
-import { StudioInteriors, BUILDING_SPECS, SPACE_TYPES, ASSET_CATEGORIES } from './studio-interiors.js?v=29';
+import { StudioInteriors, BUILDING_SPECS, SPACE_TYPES, ASSET_CATEGORIES } from './studio-interiors.js?v=30';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=14';
 import { StudioSheets } from './studio-sheets.js?v=14';
 import { StudioSplat } from './studio-splat.js?v=14';
@@ -135,7 +135,8 @@ async function initStudio() {
         ppHelper: pathsPlanting.helperGroup.visible,
         intLabels: interiors.labelsGroup.visible,
         intPins: interiors.assetsPinGroup.visible,
-        intHi: interiors.highlightGroup.visible
+        intHi: interiors.highlightGroup.visible,
+        intDoorBadges: interiors.portalBadgesGroup.visible
       };
       drafting.contoursGroup.visible = false;
       living.waterFlowGroup.visible = false;
@@ -146,6 +147,7 @@ async function initStudio() {
       interiors.labelsGroup.visible = false;
       interiors.assetsPinGroup.visible = false;
       interiors.highlightGroup.visible = false;
+      interiors.portalBadgesGroup.visible = false;
       return prev;
     },
     restoreAnalyticalOverlays: (prev) => {
@@ -159,6 +161,7 @@ async function initStudio() {
       interiors.labelsGroup.visible = prev.intLabels;
       interiors.assetsPinGroup.visible = prev.intPins;
       interiors.highlightGroup.visible = prev.intHi;
+      interiors.portalBadgesGroup.visible = prev.intDoorBadges;
     }
   });
 
@@ -166,6 +169,7 @@ async function initStudio() {
   inspector.grading = grading;
   inspector.kit = kit;
   inspector.pathsPlanting = pathsPlanting;
+  inspector.interiors = interiors;
   inspector.isInteractionBlocked = () => drafting.isActive() || grading.isActive() || kit.isActive() || pathsPlanting.isActive() || interiors.isActive();
   kit.isExternalToolActive = () => drafting.isActive() || grading.isActive() || pathsPlanting.isActive() || inspector.plantMode || interiors.isActive();
   interiors.isExternalToolActive = () => drafting.isActive() || grading.isActive() || kit.isActive() || pathsPlanting.isActive() || inspector.plantMode;
@@ -249,6 +253,11 @@ async function initStudio() {
   inspector.onOpenInterior = (bldgId) => {
     switchTab('interiors');
     interiors.enterBuilding(bldgId, 1, { mode: 'cutaway', walk: false });
+  };
+
+  inspector.onWalkThroughDoor = (bldgId) => {
+    switchTab('interiors');
+    interiors.walkThroughExteriorDoor(bldgId);
   };
 
   // ── Navigable Building Interiors & Space Allocation UI Sync ──
@@ -404,6 +413,18 @@ async function initStudio() {
     const drawer = $('studioDrawer');
     if (drawer && !drawer.classList.contains('collapsed')) switchTab('interiors');
   };
+
+  const launchWalkThroughDoor = (bldgId) => {
+    if (drafting.isActive()) drafting.cancelDraft();
+    if (grading.isActive()) grading.setTool(null);
+    if (kit.isActive()) kit.cancelModes();
+    if (pathsPlanting.isActive()) pathsPlanting.cancelMode();
+    switchTab('interiors');
+    interiors.walkThroughExteriorDoor(bldgId);
+  };
+
+  $('btnWalkInMonroeDoor')?.addEventListener('click', () => launchWalkThroughDoor('monroe'));
+  $('btnWalkInMcNairDoor')?.addEventListener('click', () => launchWalkThroughDoor('mcnair'));
 
   document.querySelectorAll('[data-interior-bldg]').forEach((btn) => {
     btn.addEventListener('click', () => {
