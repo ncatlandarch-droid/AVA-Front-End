@@ -1,12 +1,12 @@
 // js/studio/studio-main.js
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
-import { StudioScene } from './studio-scene.js?v=30';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=30';
+import { StudioScene } from './studio-scene.js?v=32';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=32';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
 import { StudioInspector } from './studio-inspector.js?v=30';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=22';
-import { StudioLiving } from './studio-living.js?v=24';
+import { StudioLiving } from './studio-living.js?v=32';
 import { StudioGrass } from './studio-grass.js?v=22';
 import { StudioCampusTiles } from './studio-campus-tiles.js?v=23';
 import { StudioXR } from './studio-xr.js?v=14';
@@ -123,7 +123,10 @@ async function initStudio() {
       const intNote = interiors.isActive()
         ? `, architectural interior ${interiors.isWalkingInside ? 'walkthrough' : 'cutaway'} of ${BUILDING_SPECS[interiors.activeBuilding]?.name} Floor ${interiors.activeFloor} (preserve all modeled interior walls, studios, labs, furnishings & courtyard window views faithfully!)`
         : '';
-      return `${tStr}, ${dp.label}, sky=${studioScene.skyPreset}, weather=${living.weatherMode}, walkways=${activeWalkMaterialLabel}, ground=${bedsText}${gradeNote}${kitNote}${ppNote}${intNote}, ${stats.treeCount} mature trees, ${living.peopleDensity} campus people (${living.peopleStyle}).`;
+      const weatherDesc = living.weatherMode === 'snow'
+        ? `active winter snowfall with ${living.snowDepthIn.toFixed(1)} inches of fresh powdery snow across lawns, seat-wall tops, roofs, and bare winter branches (sheltered paving under blue awnings stays dry)`
+        : living.weatherMode;
+      return `${tStr}, ${dp.label}, sky=${studioScene.skyPreset}, weather=${weatherDesc}, walkways=${activeWalkMaterialLabel}, ground=${bedsText}${gradeNote}${kitNote}${ppNote}${intNote}, ${stats.treeCount} mature trees, ${living.peopleDensity} campus people (${living.peopleStyle}).`;
     },
     hideAnalyticalOverlays: () => {
       const prev = {
@@ -669,17 +672,37 @@ async function initStudio() {
   $('chkShadows')?.addEventListener('change', (e) => studioScene.setShadowsEnabled(e.target.checked));
 
   // ── Living Campus: Weather, Topographic Stormwater Flow & Architectural People ──
+  living.onSnowDepthChanged = (depthIn) => {
+    const val = Number(depthIn || 0).toFixed(1);
+    if ($('snowDepthOut')) $('snowDepthOut').textContent = `${val} in`;
+    if ($('snowDepthSlider')) $('snowDepthSlider').value = val;
+  };
+
+  $('snowDepthSlider')?.addEventListener('input', (e) => {
+    const d = parseFloat(e.target.value) || 0;
+    living.setSnowDepth(d, { userManual: true });
+  });
+
   document.querySelectorAll('[data-weather]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-weather]').forEach((b) => b.classList.toggle('active', b === btn));
       const mode = btn.dataset.weather;
+      if (mode === 'snow' && studioAssets.dayOfYear > 65 && studioAssets.dayOfYear < 320) {
+        // Automatically shift deciduous trees to authentic Greensboro winter (Jan 18) when Snow starts!
+        playingYear = false;
+        if ($('btnPlayYear')) $('btnPlayYear').textContent = 'Play Year Cycle';
+        dayFloat = 18;
+        applyCalendarDay(18, true);
+      }
       living.setWeather(mode);
       grass.setWeatherWind(mode);
+      $('snowDepthWrap')?.classList.toggle('hidden', mode !== 'snow');
       const labels = {
         clear: 'Clear Carolina sky & dry paving',
         mist: 'Overcast Piedmont mist',
         rain: 'Light rain · glistening wet paving reflections',
-        storm: 'Piedmont 10-Yr Storm · heavy rain & wet reflective paving'
+        storm: 'Piedmont 10-Yr Storm · heavy rain & wet reflective paving',
+        snow: 'Winter snowfall · powdery snow accumulation (dry sheltered awnings)'
       };
       showToast(labels[mode] || mode);
     });

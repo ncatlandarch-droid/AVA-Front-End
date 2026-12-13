@@ -219,21 +219,28 @@ export class StudioLiving {
 
     this.peopleGroup = new THREE.Group();
     this.weatherGroup = new THREE.Group();
+    this.snowGroup = new THREE.Group();
+    this.snowBlanketGroup = new THREE.Group();
     this.waterFlowGroup = new THREE.Group();
     this.circulationGroup = new THREE.Group();
     this.scene.add(this.peopleGroup);
     this.scene.add(this.weatherGroup);
+    this.scene.add(this.snowGroup);
+    this.scene.add(this.snowBlanketGroup);
     this.scene.add(this.waterFlowGroup);
     this.scene.add(this.circulationGroup);
 
     // Exclude thin particles & flow ribbons from GTAO; real 3D skeletal people KEEP real contact AO shadows!
     this.studio.excludeFromAmbientOcclusion?.(this.weatherGroup);
+    this.studio.excludeFromAmbientOcclusion?.(this.snowGroup);
     this.studio.excludeFromAmbientOcclusion?.(this.waterFlowGroup);
     this.studio.excludeFromAmbientOcclusion?.(this.circulationGroup);
 
     this.peopleDensity = 6;
     this.peopleStyle = 'dressed'; // 'dressed' | 'alabaster' | 'bronze'
-    this.weatherMode = 'clear';   // 'clear' | 'mist' | 'rain' | 'storm'
+    this.weatherMode = 'clear';   // 'clear' | 'mist' | 'rain' | 'storm' | 'snow'
+    this.snowDepthIn = 0.0;       // 0.0 .. 6.0 inches snow accumulation
+    this.snowAutoAccum = true;
     this.waterFlowVisible = false;
     this.circulationVisible = false;
 
@@ -246,6 +253,11 @@ export class StudioLiving {
     this._rainLines = null;
     this._rainPositions = null;
     this._rainSpeeds = null;
+    this._snowPoints = null;
+    this._snowPositions = null;
+    this._snowMeta = null;
+    this._snowLawnOverlays = [];
+    this._snowSavedMats = new WeakMap();
     this._rippleRingPool = [];
     this._flowPulses = [];
     this._drainRings = [];
@@ -257,12 +269,16 @@ export class StudioLiving {
 
     this.waterFlowGroup.visible = false;
     this.weatherGroup.visible = false;
+    this.snowGroup.visible = false;
+    this.snowBlanketGroup.visible = false;
     this.circulationGroup.visible = false;
     this._pinchRings = [];
+    this.onSnowDepthChanged = null;
   }
 
   init() {
     this._buildRainSystem();
+    this._buildSnowSystem();
     this._buildStormwaterFlow();
     this._buildCirculationOverlay();
     this._loadAndBuildRiggedPeople().catch((err) => {
@@ -599,6 +615,155 @@ export class StudioLiving {
     }
   }
 
+  _createSnowflakeTexture() {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    g.addColorStop(0.35, 'rgba(244, 250, 255, 0.92)');
+    g.addColorStop(0.72, 'rgba(218, 236, 255, 0.38)');
+    g.addColorStop(1.0, 'rgba(200, 226, 255, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _buildSnowSystem() {
+    // 1. 2,800 soft bokeh swirling 3D snowflakes across Inspiration Courtyard, Monroe & McNair
+    const N = 2800;
+    const positions = new Float32Array(N * 3);
+    const meta = new Float32Array(N * 4); // [fallSpeed, swayAmp, swayFreq, phase]
+    for (let i = 0; i < N; i++) {
+      positions[i * 3]     = -38 + Math.random() * 76;
+      positions[i * 3 + 1] = 0.4 + Math.random() * 27.6;
+      positions[i * 3 + 2] = -44 + Math.random() * 78;
+      meta[i * 4]     = 1.15 + Math.random() * 1.35; // gentle terminal velocity (m/s)
+      meta[i * 4 + 1] = 0.25 + Math.random() * 0.55; // horizontal wind flutter amplitude
+      meta[i * 4 + 2] = 0.55 + Math.random() * 0.95; // flutter frequency
+      meta[i * 4 + 3] = Math.random() * Math.PI * 2; // phase offset
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const snowTex = this._createSnowflakeTexture();
+    const mat = new THREE.PointsMaterial({
+      map: snowTex,
+      color: 0xffffff,
+      size: 0.21,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.90,
+      depthWrite: false
+    });
+    this._snowPoints = new THREE.Points(geo, mat);
+    this._snowPoints.frustumCulled = false;
+    this._snowPositions = positions;
+    this._snowMeta = meta;
+    this.snowGroup.add(this._snowPoints);
+
+    // 2. Volumetric Snow Blanket Overlay on courtyard lawns (conforms to terrain + Wave 1 sculpting!)
+    this._snowBlanketMat = new THREE.MeshStandardMaterial({
+      color: 0xf1f6fc,
+      roughness: 0.80,
+      metalness: 0.02,
+      envMapIntensity: 0.62,
+      transparent: true,
+      opacity: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      side: THREE.DoubleSide
+    });
+    for (const lawnMesh of (this.assets.lawnMeshes || [])) {
+      const overlay = new THREE.Mesh(lawnMesh.geometry, this._snowBlanketMat);
+      overlay.position.copy(lawnMesh.position);
+      overlay.rotation.copy(lawnMesh.rotation);
+      overlay.scale.copy(lawnMesh.scale);
+      overlay.receiveShadow = true;
+      overlay.castShadow = false;
+      this.snowBlanketGroup.add(overlay);
+      this._snowLawnOverlays.push({ overlay, src: lawnMesh });
+    }
+  }
+
+  _applySnowAccumulation(depthIn) {
+    const dIn = THREE.MathUtils.clamp(Number(depthIn) || 0, 0, 6.0);
+    this.snowDepthIn = dIn;
+    const norm = Math.min(1, dIn / 4.0); // 4 in = full lush white blanket
+
+    // Update volumetric lawn snow blanket (rises physically with depth in meters!)
+    const hasSnow = dIn > 0.05;
+    this.snowBlanketGroup.visible = hasSnow;
+    if (this._snowBlanketMat) {
+      this._snowBlanketMat.opacity = hasSnow ? THREE.MathUtils.clamp(0.28 + norm * 0.72, 0, 0.98) : 0.0;
+      this._snowBlanketMat.needsUpdate = true;
+    }
+    const liftM = hasSnow ? (0.025 + Math.min(0.11, dIn * 0.017)) : 0;
+    for (const item of this._snowLawnOverlays) {
+      item.overlay.position.y = item.src.position.y + liftM;
+    }
+
+    // Frost walks, seat walls, stairs, awnings & building roofs — keeping 'covered' paving under awnings DRY!
+    const frostColor = new THREE.Color(0xdce8f6);
+    const applyFrost = (mesh, factor) => {
+      const mat = mesh.material;
+      if (!mat || !mat.isMeshStandardMaterial) return;
+      if (!this._snowSavedMats.has(mat)) {
+        this._snowSavedMats.set(mat, {
+          colorHex: mat.color.getHex(),
+          emissiveHex: mat.emissive ? mat.emissive.getHex() : 0x000000,
+          emissiveIntensity: mat.emissiveIntensity ?? 1.0,
+          roughness: mat.roughness
+        });
+      }
+      const orig = this._snowSavedMats.get(mat);
+      const amt = norm * factor;
+      if (amt > 0.01) {
+        mat.color.setHex(orig.colorHex).lerp(new THREE.Color(0xf6faff), amt * 0.85);
+        if (mat.emissive) {
+          mat.emissive.setHex(orig.emissiveHex).lerp(frostColor, amt * 0.42);
+          mat.emissiveIntensity = THREE.MathUtils.lerp(orig.emissiveIntensity, 0.48, amt);
+        }
+        mat.roughness = THREE.MathUtils.lerp(orig.roughness, 0.82, amt);
+      } else {
+        mat.color.setHex(orig.colorHex);
+        if (mat.emissive) {
+          mat.emissive.setHex(orig.emissiveHex);
+          mat.emissiveIntensity = orig.emissiveIntensity;
+        }
+        mat.roughness = orig.roughness;
+      }
+      mat.needsUpdate = true;
+    };
+
+    for (const mesh of (this.assets.partMeshes || [])) {
+      const cat = mesh.userData.partInfo?.category;
+      if (cat === 'covered') continue; // Sheltered beneath blue awnings -> stays dry & snow-free!
+      if (cat === 'walks') applyFrost(mesh, 0.58);
+      else if (cat === 'seating' || cat === 'stairs') applyFrost(mesh, 0.72);
+      else if (cat === 'awnings') applyFrost(mesh, 0.52);
+    }
+
+    // Lightly frost building rooftops (Monroe & McNair roofs) while keeping brick facades crisp!
+    for (const mesh of (this.assets.contextMeshes || [])) {
+      if ((mesh.name || '').toLowerCase().includes('roof')) {
+        applyFrost(mesh, 0.92);
+      }
+    }
+
+    // Update surrounding terrain apron snow cover smoothly
+    this.assets.setApronSnowCover?.(norm);
+  }
+
+  setSnowDepth(depthIn, { userManual = false } = {}) {
+    if (userManual) this.snowAutoAccum = false;
+    this._applySnowAccumulation(depthIn);
+    this.onSnowDepthChanged?.(this.snowDepthIn);
+  }
+
   _applyWetPaving(wetness) {
     for (const mesh of this.assets.partMeshes) {
       const cat = mesh.userData.partInfo?.category;
@@ -631,11 +796,13 @@ export class StudioLiving {
     const isRain = mode === 'rain' || mode === 'storm';
     const isStorm = mode === 'storm';
     const isMist = mode === 'mist';
+    const isSnow = mode === 'snow';
 
     this.weatherGroup.visible = isRain;
+    this.snowGroup.visible = isSnow;
     if (this._rainLines) this._rainLines.material.opacity = isStorm ? 0.58 : 0.34;
 
-    if (isRain || isMist) {
+    if (isRain || isMist || isSnow) {
       this.studio.setSkyAndSun(this.studio.solarHour, this.studio.dayOfYear, 'overcast');
       this.studio.setCloudWeather?.(mode);
       if (isStorm) {
@@ -647,6 +814,14 @@ export class StudioLiving {
         this.studio.sunLight.intensity = 0.95;
         this.studio.scene.fog.color.setHex(0xb4c4d4);
         this.studio.scene.fog.density = 0.0038;
+      } else if (isSnow) {
+        this.studio.sunLight.intensity = 1.15;
+        this.studio.sunLight.color.setHex(0xe8f2ff);
+        this.studio.hemiLight.intensity = 1.05;
+        this.studio.hemiLight.color.setHex(0xe2eef8);
+        this.studio.hemiLight.groundColor.setHex(0x9fb0c2);
+        this.studio.scene.fog.color.setHex(0xd6e3f0);
+        this.studio.scene.fog.density = 0.0042;
       } else {
         this.studio.scene.fog.color.setHex(0xcbd7e3);
         this.studio.scene.fog.density = 0.0044;
@@ -657,6 +832,16 @@ export class StudioLiving {
     }
 
     this._applyWetPaving(isStorm ? 1.0 : isRain ? 0.72 : 0.0);
+
+    if (isSnow) {
+      this.snowAutoAccum = true;
+      const startDepth = this.snowDepthIn >= 1.5 ? this.snowDepthIn : 2.5;
+      this._applySnowAccumulation(startDepth);
+    } else {
+      this.snowAutoAccum = false;
+      this._applySnowAccumulation(0.0);
+    }
+    this.onSnowDepthChanged?.(this.snowDepthIn);
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -1063,6 +1248,43 @@ export class StudioLiving {
         }
         r.mesh.scale.setScalar(0.5 + r.age * 2.8);
         r.mesh.material.opacity = (1.0 - r.age) * 0.42;
+      }
+    }
+
+    // 2B. Animate swirling 3D winter snowflakes + gentle real-time accumulation build-up
+    if (this.snowGroup.visible && this._snowPoints && this._snowPositions && this._snowMeta) {
+      const sp = this._snowPositions;
+      const sm = this._snowMeta;
+      const n = sm.length / 4;
+      for (let i = 0; i < n; i++) {
+        const b3 = i * 3;
+        const b4 = i * 4;
+        const fallSpd = sm[b4];
+        const amp = sm[b4 + 1];
+        const freq = sm[b4 + 2];
+        const ph = sm[b4 + 3];
+
+        sp[b3]     += (-0.42 + Math.sin(elapsed * freq + ph) * amp) * dt;
+        sp[b3 + 1] -= fallSpd * dt;
+        sp[b3 + 2] += (0.18 + Math.cos(elapsed * freq * 0.8 + ph) * amp * 0.75) * dt;
+
+        if (sp[b3 + 1] < 0.25) {
+          sp[b3]     = -38 + Math.random() * 76;
+          sp[b3 + 1] = 22 + Math.random() * 6;
+          sp[b3 + 2] = -44 + Math.random() * 78;
+        }
+      }
+      this._snowPoints.geometry.attributes.position.needsUpdate = true;
+
+      // Gently accumulate snow from 2.5 -> 4.5 in over ~40s unless user manually scrubbed slider
+      if (this.snowAutoAccum && this.snowDepthIn < 4.5) {
+        const nextD = Math.min(4.5, this.snowDepthIn + dt * 0.05);
+        if (Math.floor(nextD * 10) !== Math.floor(this.snowDepthIn * 10)) {
+          this._applySnowAccumulation(nextD);
+          this.onSnowDepthChanged?.(this.snowDepthIn);
+        } else {
+          this.snowDepthIn = nextD;
+        }
       }
     }
 

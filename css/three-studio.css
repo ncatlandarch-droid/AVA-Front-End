@@ -1808,6 +1808,27 @@ input[type="range"] {
   gap: 5px;
 }
 
+.preset-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.preset-grid-5 .seg-btn {
+  padding: 6px 2px;
+  font-size: 11px;
+}
+
+.snow-depth-wrap {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(219, 234, 254, 0.08);
+  border: 1px solid rgba(186, 230, 253, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .interior-rooms-list {
   display: flex;
   flex-direction: column;

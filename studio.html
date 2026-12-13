@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/three-studio.css?v=29" />
+  <link rel="stylesheet" href="css/three-studio.css?v=32" />
 
   <script type="importmap">
     {
@@ -328,12 +328,20 @@
               <h3>Living Campus · Weather · Water</h3>
               <span class="mini-badge green">Live Sim</span>
             </div>
-            <div class="sub-label">Weather &amp; Wet Paving</div>
-            <div class="preset-grid-4" role="group" aria-label="Weather modes">
+            <div class="sub-label">Weather · Wet Paving · Snow</div>
+            <div class="preset-grid-5" role="group" aria-label="Weather modes">
               <button type="button" class="seg-btn active" data-weather="clear">Clear</button>
               <button type="button" class="seg-btn" data-weather="mist">Mist</button>
               <button type="button" class="seg-btn" data-weather="rain">Rain</button>
               <button type="button" class="seg-btn" data-weather="storm">Storm</button>
+              <button type="button" class="seg-btn" data-weather="snow">Snow</button>
+            </div>
+            <div id="snowDepthWrap" class="snow-depth-wrap hidden">
+              <label class="slider-row" for="snowDepthSlider">
+                <span>Snow Accumulation (Dry Under Awnings)</span>
+                <output id="snowDepthOut">2.5 in</output>
+              </label>
+              <input type="range" id="snowDepthSlider" min="0" max="6" step="0.2" value="2.5" />
             </div>
             <label class="toggle-row">
               <span>
@@ -1127,6 +1135,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=31"></script>
+  <script type="module" src="js/studio/studio-main.js?v=32"></script>
 </body>
 </html>

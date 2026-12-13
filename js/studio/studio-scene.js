@@ -382,6 +382,9 @@ export class StudioScene {
     } else if (this._cloudWeather === 'rain') {
       this.cloudMat.color.setHex(0x8899ad);
       this.cloudMat.opacity = 0.92;
+    } else if (this._cloudWeather === 'snow') {
+      this.cloudMat.color.setHex(0xe2ecf5);
+      this.cloudMat.opacity = 0.92;
     } else if (this._cloudWeather === 'mist' || this.skyPreset === 'overcast') {
       this.cloudMat.color.setHex(0xcbd5e1);
       this.cloudMat.opacity = 0.85;
@@ -414,7 +417,7 @@ export class StudioScene {
 
   _applyActiveSkyEnvironment() {
     if (this.mode === 'ortho') return;
-    const isStormy = this._cloudWeather === 'rain' || this._cloudWeather === 'storm' || this._cloudWeather === 'mist';
+    const isStormy = this._cloudWeather === 'rain' || this._cloudWeather === 'storm' || this._cloudWeather === 'mist' || this._cloudWeather === 'snow';
     const isGolden = this.skyPreset === 'golden' && !isStormy;
     const isOvercast = this.skyPreset === 'overcast' || isStormy;
     const hdrKey = isGolden ? 'golden' : 'clear';
@@ -436,7 +439,7 @@ export class StudioScene {
   }
 
   _updateSkyEnvMap() {
-    const isStormy = this._cloudWeather === 'rain' || this._cloudWeather === 'storm' || this._cloudWeather === 'mist';
+    const isStormy = this._cloudWeather === 'rain' || this._cloudWeather === 'storm' || this._cloudWeather === 'mist' || this._cloudWeather === 'snow';
     const isGolden = this.skyPreset === 'golden' && !isStormy;
     const isOvercast = this.skyPreset === 'overcast' || isStormy;
     const hdrKey = isGolden ? 'golden' : 'clear';
