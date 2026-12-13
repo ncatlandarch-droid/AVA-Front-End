@@ -1,10 +1,10 @@
 // js/studio/studio-main.js
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
-import { StudioScene } from './studio-scene.js?v=22';
+import { StudioScene } from './studio-scene.js?v=28';
 import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=24';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
-import { StudioInspector } from './studio-inspector.js?v=26';
+import { StudioInspector } from './studio-inspector.js?v=28';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=22';
 import { StudioLiving } from './studio-living.js?v=24';
 import { StudioGrass } from './studio-grass.js?v=22';
@@ -15,6 +15,7 @@ import { StudioGrading } from './studio-grading.js?v=26';
 import { StudioKit, KIT_CATALOG } from './studio-kit.js?v=26';
 import { StudioPathsPlanting, PATH_MATERIALS, PLANT_GUILDS } from './studio-paths-planting.js?v=27';
 import { StudioMissions } from './studio-missions.js?v=27';
+import { StudioInteriors, BUILDING_SPECS, SPACE_TYPES, ASSET_CATEGORIES } from './studio-interiors.js?v=28';
 import { downloadCourtyardDXF } from './studio-dxf.js?v=14';
 import { StudioSheets } from './studio-sheets.js?v=14';
 import { StudioSplat } from './studio-splat.js?v=14';
@@ -98,6 +99,7 @@ async function initStudio() {
   const kit = new StudioKit(studioScene, studioAssets, grading, showToast);
   const pathsPlanting = new StudioPathsPlanting(studioScene, studioAssets, grading, showToast);
   const missions = new StudioMissions({ assets: studioAssets, grading, kit, pathsPlanting, drafting, inspector }, showToast);
+  const interiors = new StudioInteriors(studioScene, studioAssets, showToast);
   const sheets = new StudioSheets(studioAssets, drafting, TREE_SPECIES_META, showToast);
   const splat = new StudioSplat(studioScene, studioAssets, showToast);
   const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast, {
@@ -118,7 +120,10 @@ async function initStudio() {
         ? `, ${pp.pathCount} proposed 3D walkways and ${pp.plantAreaFt2} ft² native Piedmont rain-garden/pollinator planting beds faithfully preserved`
         : '';
       const bedsText = (studioAssets.bedsGroup.visible || pp.plantCount > 0) ? 'native Piedmont rain-garden & pollinator planting beds visible' : 'clean mowed fescue lawn (no added flower beds)';
-      return `${tStr}, ${dp.label}, sky=${studioScene.skyPreset}, weather=${living.weatherMode}, walkways=${activeWalkMaterialLabel}, ground=${bedsText}${gradeNote}${kitNote}${ppNote}, ${stats.treeCount} mature trees, ${living.peopleDensity} campus people (${living.peopleStyle}).`;
+      const intNote = interiors.isActive()
+        ? `, architectural interior ${interiors.isWalkingInside ? 'walkthrough' : 'cutaway'} of ${BUILDING_SPECS[interiors.activeBuilding]?.name} Floor ${interiors.activeFloor} (preserve all modeled interior walls, studios, labs, furnishings & courtyard window views faithfully!)`
+        : '';
+      return `${tStr}, ${dp.label}, sky=${studioScene.skyPreset}, weather=${living.weatherMode}, walkways=${activeWalkMaterialLabel}, ground=${bedsText}${gradeNote}${kitNote}${ppNote}${intNote}, ${stats.treeCount} mature trees, ${living.peopleDensity} campus people (${living.peopleStyle}).`;
     },
     hideAnalyticalOverlays: () => {
       const prev = {
@@ -127,7 +132,10 @@ async function initStudio() {
         circ: living.circulationGroup.visible,
         gradingOverlay: grading.overlayGroup.visible,
         kitHelper: kit.helperGroup.visible,
-        ppHelper: pathsPlanting.helperGroup.visible
+        ppHelper: pathsPlanting.helperGroup.visible,
+        intLabels: interiors.labelsGroup.visible,
+        intPins: interiors.assetsPinGroup.visible,
+        intHi: interiors.highlightGroup.visible
       };
       drafting.contoursGroup.visible = false;
       living.waterFlowGroup.visible = false;
@@ -135,6 +143,9 @@ async function initStudio() {
       grading.overlayGroup.visible = false;
       kit.helperGroup.visible = false;
       pathsPlanting.helperGroup.visible = false;
+      interiors.labelsGroup.visible = false;
+      interiors.assetsPinGroup.visible = false;
+      interiors.highlightGroup.visible = false;
       return prev;
     },
     restoreAnalyticalOverlays: (prev) => {
@@ -145,6 +156,9 @@ async function initStudio() {
       grading.overlayGroup.visible = prev.gradingOverlay;
       kit.helperGroup.visible = prev.kitHelper;
       pathsPlanting.helperGroup.visible = prev.ppHelper;
+      interiors.labelsGroup.visible = prev.intLabels;
+      interiors.assetsPinGroup.visible = prev.intPins;
+      interiors.highlightGroup.visible = prev.intHi;
     }
   });
 
@@ -152,10 +166,11 @@ async function initStudio() {
   inspector.grading = grading;
   inspector.kit = kit;
   inspector.pathsPlanting = pathsPlanting;
-  inspector.isInteractionBlocked = () => drafting.isActive() || grading.isActive() || kit.isActive() || pathsPlanting.isActive();
-  kit.isExternalToolActive = () => drafting.isActive() || grading.isActive() || pathsPlanting.isActive() || inspector.plantMode;
+  inspector.isInteractionBlocked = () => drafting.isActive() || grading.isActive() || kit.isActive() || pathsPlanting.isActive() || interiors.isActive();
+  kit.isExternalToolActive = () => drafting.isActive() || grading.isActive() || pathsPlanting.isActive() || inspector.plantMode || interiors.isActive();
+  interiors.isExternalToolActive = () => drafting.isActive() || grading.isActive() || kit.isActive() || pathsPlanting.isActive() || inspector.plantMode;
 
-  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, campusTiles, xr, drafting, grading, kit, pathsPlanting, missions, sheets, splat };
+  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, campusTiles, xr, drafting, grading, kit, pathsPlanting, missions, interiors, sheets, splat };
   studioScene.start();
 
   const setProgress = (pct, msg) => {
@@ -177,6 +192,7 @@ async function initStudio() {
     grading.init();
     kit.init();
     pathsPlanting.init();
+    interiors.init();
     campusTiles.init().catch((err) => console.warn('[StudioCampusTiles] init warning:', err.message));
     xr.init($('btnEnterVR'), $('btnExportUSDZ')).catch(() => {});
     inspector.renderDashboardMetrics();
@@ -229,6 +245,206 @@ async function initStudio() {
     const drawer = $('studioDrawer');
     if (drawer && !drawer.classList.contains('collapsed')) switchTab('takeoff');
   };
+
+  inspector.onOpenInterior = (bldgId) => {
+    switchTab('interiors');
+    interiors.enterBuilding(bldgId, 1, { mode: 'cutaway', walk: false });
+  };
+
+  // ── Navigable Building Interiors & Space Allocation UI Sync ──
+  const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const renderInteriorUI = () => {
+    const sum = interiors.getSummary();
+    const activeBldg = sum.activeBuilding;
+    const isOn = Boolean(activeBldg);
+
+    document.querySelectorAll('[data-interior-bldg]').forEach((b) => {
+      const target = b.dataset.interiorBldg;
+      b.classList.toggle('active', (!isOn && target === 'off') || (isOn && target === activeBldg));
+    });
+    $('interiorControlsWrap')?.classList.toggle('hidden', !isOn);
+    $('interiorDirectoryPanel')?.classList.toggle('hidden', !isOn);
+    $('interiorAssetsPanel')?.classList.toggle('hidden', !isOn);
+    $('interiorModeBanner')?.classList.toggle('hidden', !isOn);
+
+    if (!isOn) {
+      $('interiorSelectedCard')?.classList.add('hidden');
+      syncModeUI();
+      return;
+    }
+
+    const spec = BUILDING_SPECS[activeBldg];
+    const floorSpec = spec.floors.find((f) => f.level === sum.activeFloor) || spec.floors[0];
+    const bStats = sum.buildings[activeBldg];
+
+    document.querySelectorAll('[data-interior-floor]').forEach((b) => {
+      const lvl = Number(b.dataset.interiorFloor);
+      const fl = spec.floors.find((f) => f.level === lvl);
+      b.classList.toggle('active', lvl === sum.activeFloor);
+      if (fl) b.textContent = fl.shortLabel;
+    });
+    document.querySelectorAll('[data-shell-mode]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.shellMode === sum.shellMode);
+    });
+    if ($('chkSpaceColors')) $('chkSpaceColors').checked = sum.spaceColorMode;
+    if ($('chkInteriorLabels')) $('chkInteriorLabels').checked = sum.showLabels;
+    if ($('chkInteriorAssets')) $('chkInteriorAssets').checked = sum.showAssets;
+
+    if ($('interiorBannerText')) {
+      $('interiorBannerText').textContent = `CONCEPT INTERIOR MOCKUP · ${spec.name} (${floorSpec.shortLabel}) · Ready for LiDAR / BIM Swap`;
+    }
+    if ($('interiorDirTitle')) {
+      $('interiorDirTitle').textContent = `${spec.name} · ${floorSpec.shortLabel} Rooms`;
+    }
+    if ($('kpiBldgFt2')) $('kpiBldgFt2').textContent = `${bStats.totalFt2.toLocaleString()} ft²`;
+    if ($('kpiBldgSeats')) $('kpiBldgSeats').textContent = `${bStats.totalSeats} Seats`;
+
+    // Room Directory List
+    const roomsList = $('interiorRoomsList');
+    if (roomsList) {
+      roomsList.innerHTML = floorSpec.rooms.map((r) => {
+        const st = SPACE_TYPES[r.type] || SPACE_TYPES.commons;
+        const activeCls = r.id === interiors.selectedRoomId ? ' active' : '';
+        return `
+          <button type="button" class="room-row${activeCls}" data-select-room="${escHtml(r.id)}">
+            <div class="room-row-main">
+              <strong><span class="room-dot" style="background:${st.color}"></span>${escHtml(r.id)} · ${escHtml(r.name)}</strong>
+              <small>${escHtml(st.label)} · ${escHtml(r.dept)}</small>
+            </div>
+            <div class="room-row-right">
+              <span>${r.areaFt2.toLocaleString()} ft²</span>
+              <small>${r.seats > 0 ? `${r.seats} seats` : 'Support'}</small>
+            </div>
+          </button>
+        `;
+      }).join('');
+      roomsList.querySelectorAll('[data-select-room]').forEach((btn) => {
+        btn.addEventListener('click', () => interiors.selectRoom(btn.dataset.selectRoom, { flyTo: true }));
+      });
+    }
+
+    // Facilities & IoT Assets List
+    const assetsList = $('interiorAssetsList');
+    if (assetsList) {
+      assetsList.innerHTML = floorSpec.assets.map((a) => {
+        const cat = ASSET_CATEGORIES[a.cat] || ASSET_CATEGORIES.iot;
+        const activeCls = a.id === interiors.selectedAssetId ? ' active' : '';
+        return `
+          <button type="button" class="room-row${activeCls}" data-select-asset="${escHtml(a.id)}">
+            <div class="room-row-main">
+              <strong><span class="room-dot" style="background:${cat.color}"></span>${escHtml(a.id)} · ${escHtml(a.label)}</strong>
+              <small>${escHtml(a.status)}</small>
+            </div>
+            <div class="room-row-right">
+              <span>${escHtml(a.roomId)}</span>
+              <small>${escHtml(cat.label)}</small>
+            </div>
+          </button>
+        `;
+      }).join('');
+      assetsList.querySelectorAll('[data-select-asset]').forEach((btn) => {
+        btn.addEventListener('click', () => interiors.selectAsset(btn.dataset.selectAsset));
+      });
+    }
+
+    // Selected Room / Asset Inspector Card
+    const card = $('interiorSelectedCard');
+    if (card) {
+      const selAsset = interiors.getSelectedAsset();
+      const selRoom = interiors.getSelectedRoom();
+      if (selAsset) {
+        const cat = ASSET_CATEGORIES[selAsset.cat] || ASSET_CATEGORIES.iot;
+        card.classList.remove('hidden');
+        card.innerHTML = `
+          <span class="mini-badge gold">${escHtml(cat.label)} · ${escHtml(selAsset.id)}</span>
+          <div class="inspect-title">${escHtml(selAsset.label)}</div>
+          <div class="inspect-grid">
+            <div class="inspect-stat"><span>Location</span><strong>${escHtml(selAsset.roomId)}</strong></div>
+            <div class="inspect-stat"><span>Live Status</span><strong>${escHtml(selAsset.status)}</strong></div>
+          </div>
+          <div class="inspect-sites">${escHtml(selAsset.notes)}</div>
+          <div class="interior-card-actions">
+            <button type="button" id="btnCardWalkAssetRoom" class="ava-cta-btn">Walk to ${escHtml(selAsset.roomId)}</button>
+            <button type="button" id="btnCardAssetDollhouse" class="secondary-btn">Dollhouse</button>
+          </div>
+        `;
+        card.querySelector('#btnCardWalkAssetRoom')?.addEventListener('click', () => interiors.walkInsideRoom(selAsset.roomId));
+        card.querySelector('#btnCardAssetDollhouse')?.addEventListener('click', () => interiors.zoomDollhouse());
+      } else if (selRoom) {
+        const st = SPACE_TYPES[selRoom.type] || SPACE_TYPES.commons;
+        card.classList.remove('hidden');
+        card.innerHTML = `
+          <span class="mini-badge gold">${escHtml(selRoom.id)} · ${escHtml(st.label)}</span>
+          <div class="inspect-title">${escHtml(selRoom.name)}</div>
+          <div class="inspect-grid">
+            <div class="inspect-stat"><span>Measured Area</span><strong>${selRoom.areaFt2.toLocaleString()} ft² (${selRoom.areaM2.toFixed(0)} m²)</strong></div>
+            <div class="inspect-stat"><span>Capacity / Occ</span><strong>${selRoom.seats > 0 ? `${selRoom.seats} seats · ${escHtml(selRoom.telemetry.occ)}` : escHtml(selRoom.telemetry.occ)}</strong></div>
+            <div class="inspect-stat"><span>Temp / CO₂</span><strong>${selRoom.telemetry.tempF}°F · ${selRoom.telemetry.co2} ppm</strong></div>
+            <div class="inspect-stat"><span>Mockup EUI</span><strong>${selRoom.telemetry.eui} kBtu/ft²</strong></div>
+          </div>
+          <div class="inspect-sites">${escHtml(selRoom.dept)} · ${escHtml(selRoom.telemetry.hvac)} · Concept Mockup</div>
+          <div class="interior-card-actions">
+            <button type="button" id="btnCardWalkRoom" class="ava-cta-btn">Walk Inside ${escHtml(selRoom.id)}</button>
+            <button type="button" id="btnCardRoomDollhouse" class="secondary-btn">Dollhouse</button>
+          </div>
+        `;
+        card.querySelector('#btnCardWalkRoom')?.addEventListener('click', () => interiors.walkInsideRoom(selRoom.id));
+        card.querySelector('#btnCardRoomDollhouse')?.addEventListener('click', () => interiors.zoomDollhouse());
+      } else {
+        card.classList.add('hidden');
+      }
+    }
+
+    syncModeUI();
+  };
+
+  interiors.onChange = renderInteriorUI;
+  interiors.onSelect = () => {
+    const drawer = $('studioDrawer');
+    if (drawer && !drawer.classList.contains('collapsed')) switchTab('interiors');
+  };
+
+  document.querySelectorAll('[data-interior-bldg]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.interiorBldg;
+      if (target === 'off') {
+        interiors.exitInterior({ flyHero: true });
+      } else {
+        // Cancel conflicting outdoor design tools cleanly
+        if (drafting.isActive()) drafting.cancelDraft();
+        if (grading.isActive()) grading.setTool(null);
+        if (kit.isActive()) kit.cancelModes();
+        if (pathsPlanting.isActive()) pathsPlanting.cancelMode();
+        interiors.enterBuilding(target, 1, { mode: interiors.shellMode, walk: false });
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-interior-floor]').forEach((btn) => {
+    btn.addEventListener('click', () => interiors.setFloor(Number(btn.dataset.interiorFloor)));
+  });
+
+  document.querySelectorAll('[data-shell-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => interiors.setShellMode(btn.dataset.shellMode));
+  });
+
+  $('btnInteriorWalk')?.addEventListener('click', () => {
+    const targetRoom = interiors.selectedRoomId || BUILDING_SPECS[interiors.activeBuilding]?.floors.find((f) => f.level === interiors.activeFloor)?.rooms[0]?.id;
+    if (targetRoom) interiors.walkInsideRoom(targetRoom);
+  });
+  $('btnBannerInteriorWalk')?.addEventListener('click', () => {
+    const targetRoom = interiors.selectedRoomId || BUILDING_SPECS[interiors.activeBuilding]?.floors.find((f) => f.level === interiors.activeFloor)?.rooms[0]?.id;
+    if (targetRoom) interiors.walkInsideRoom(targetRoom);
+  });
+  $('btnInteriorDollhouse')?.addEventListener('click', () => interiors.zoomDollhouse());
+  $('btnBannerInteriorDollhouse')?.addEventListener('click', () => interiors.zoomDollhouse());
+  $('btnBannerExitInterior')?.addEventListener('click', () => interiors.exitInterior({ flyHero: true }));
+
+  $('chkSpaceColors')?.addEventListener('change', (e) => interiors.setSpaceColorMode(e.target.checked));
+  $('chkInteriorLabels')?.addEventListener('change', (e) => interiors.setLabelsVisible(e.target.checked));
+  $('chkInteriorAssets')?.addEventListener('change', (e) => interiors.setAssetsVisible(e.target.checked));
+  $('btnExportSpaceCsv')?.addEventListener('click', () => interiors.exportSpaceAllocationCSV());
 
   // ── Phase C: 3DGS Photorealistic Reality Mode Controls ──
   const syncSplatUI = (st = {}) => {
@@ -1103,6 +1319,8 @@ async function initStudio() {
       }
       if (pathsPlanting.isActive()) {
         pathsPlanting.cancelMode();
+      } else if (interiors.isActive()) {
+        interiors.exitInterior({ flyHero: true });
       }
       avaBridge.closeCompareModal();
       sheets.closeSheetPreviewModal();

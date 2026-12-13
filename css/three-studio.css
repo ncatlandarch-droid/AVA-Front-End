@@ -648,9 +648,9 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 
 .drawer-tabs {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 2px;
-  padding: 10px 6px 8px;
+  padding: 10px 5px 8px;
   border-bottom: 1px solid var(--glass-border);
   background: rgba(0, 22, 46, 0.55);
 }
@@ -661,7 +661,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -1766,4 +1766,122 @@ input[type="range"] {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* ── Navigable Building Interiors & Space Allocation UI ── */
+.interior-banner {
+  bottom: 66px;
+  background: rgba(6, 20, 42, 0.92);
+  border-color: rgba(253, 185, 39, 0.65);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+
+.interior-hero-panel {
+  border-color: rgba(56, 189, 248, 0.35);
+  background: linear-gradient(160deg, rgba(0, 70, 132, 0.25), rgba(8, 17, 32, 0.62));
+}
+
+.interior-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.preset-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.interior-rooms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.room-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.room-row:hover {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.room-row.active {
+  background: rgba(253, 185, 39, 0.16);
+  border-color: rgba(253, 185, 39, 0.62);
+}
+
+.room-row-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.room-row-main strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.room-row-main small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+.room-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.room-row-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.room-row-right span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-row-right small {
+  display: block;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.interior-card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.interior-card-actions button {
+  flex: 1;
 }

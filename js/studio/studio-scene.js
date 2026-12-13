@@ -61,6 +61,7 @@ export class StudioScene {
     this.container = container;
     this.mode = 'perspective'; // 'perspective' | 'ortho'
     this.walkMode = false;
+    this.walkFloorY = 0.25;
     this.skyPreset = 'clear';
     this.dayOfYear = 172; // June 21 Summer Solstice
     this.solarHour = 11.5;
@@ -101,6 +102,7 @@ export class StudioScene {
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.localClippingEnabled = true;
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.pmrem.compileEquirectangularShader();
   }
@@ -497,10 +499,18 @@ export class StudioScene {
     }
   }
 
-  setWalkMode(enabled) {
+  setWalkMode(enabled, { skipFly = false, floorY = 0.25 } = {}) {
     if (enabled && this.mode === 'ortho') this.setProjectionMode('perspective');
     this.walkMode = !!enabled;
-    if (this.walkMode) this.flyToPreset('canopy', 650);
+    this.walkFloorY = Number.isFinite(floorY) ? floorY : 0.25;
+    this.controls.minDistance = this.walkMode ? 0.45 : 2.0;
+    this.controls.maxPolarAngle = this.walkMode ? Math.PI * 0.64 : Math.PI * 0.492;
+    if (this.walkMode && !skipFly) this.flyToPreset('canopy', 650);
+  }
+
+  flyToPosition(posArr, targetArr, durationMs = 800) {
+    if (this.mode === 'ortho') this.setProjectionMode('perspective');
+    this._startTween(new THREE.Vector3(...posArr), new THREE.Vector3(...targetArr), durationMs);
   }
 
   alignNorth() {
@@ -633,7 +643,9 @@ export class StudioScene {
           this.perspCam.position.add(delta);
           this.controls.target.add(delta);
           if (this.walkMode) {
-            this.perspCam.position.y = Math.max(1.85, Math.min(2.6, this.perspCam.position.y));
+            const minEye = this.walkFloorY + 1.58;
+            const maxEye = this.walkFloorY + 2.35;
+            this.perspCam.position.y = Math.max(minEye, Math.min(maxEye, this.perspCam.position.y));
           }
         }
       }

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/three-studio.css?v=26" />
+  <link rel="stylesheet" href="css/three-studio.css?v=28" />
 
   <script type="importmap">
     {
@@ -190,6 +190,16 @@
         </div>
       </div>
 
+      <!-- Building Interior Cutaway / Walkthrough HUD Banner -->
+      <div id="interiorModeBanner" class="plant-banner interior-banner hidden" role="status" aria-live="polite">
+        <span id="interiorBannerText">CONCEPT INTERIOR MOCKUP · Monroe Hall Floor 1 · Ready for LiDAR / BIM Swap</span>
+        <div class="banner-actions">
+          <button type="button" id="btnBannerInteriorDollhouse" class="banner-finish">Dollhouse</button>
+          <button type="button" id="btnBannerInteriorWalk" class="banner-finish">Walk Inside</button>
+          <button type="button" id="btnBannerExitInterior" class="banner-cancel">Exit Exterior (Esc)</button>
+        </div>
+      </div>
+
       <!-- Plant Mode Banner (shown only while planting) -->
       <div id="plantModeBanner" class="plant-banner hidden" role="status">
         <span>Click any courtyard planting bed to place <strong id="plantSpeciesLabel">Eastern Redbud</strong></span>
@@ -268,6 +278,7 @@
     <aside id="studioDrawer" class="studio-drawer" aria-label="Architectural Studio Controls">
       <div class="drawer-tabs" role="tablist">
         <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="env">Scene</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="interiors">Inside</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="design">Design</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="trees">Trees</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="takeoff">Takeoff</button>
@@ -492,6 +503,93 @@
               <li><span>Toggle 2D Ortho Plan</span><kbd>O</kbd></li>
               <li><span>Hide / Show HUD</span><kbd>H</kbd></li>
             </ul>
+          </div>
+        </div>
+
+        <!-- TAB 1B: NAVIGABLE BUILDING INTERIORS & SPACE ALLOCATION (MONROE + MCNAIR) -->
+        <div id="tab-interiors" class="tab-pane" role="tabpanel">
+          <div class="panel-group interior-hero-panel">
+            <div class="group-head">
+              <h3>Monroe &amp; McNair Interiors</h3>
+              <span class="mini-badge gold">Concept Mockup</span>
+            </div>
+            <p class="panel-note">
+              Slice open our modeled Monroe Hall &amp; McNair Hall shells to explore room numbers, measured space allocation, and Facilities MEP pins. <strong>Placeholder rooms — ready for Scaniverse LiDAR or BIM swap.</strong>
+            </p>
+            <div class="sub-label">Select Campus Building</div>
+            <div class="preset-grid-3" role="group" aria-label="Select building interior">
+              <button type="button" id="btnInteriorOff" class="seg-btn active" data-interior-bldg="off">Exterior</button>
+              <button type="button" id="btnInteriorMonroe" class="seg-btn" data-interior-bldg="monroe">Monroe Hall</button>
+              <button type="button" id="btnInteriorMcNair" class="seg-btn" data-interior-bldg="mcnair">McNair Hall</button>
+            </div>
+
+            <div id="interiorControlsWrap" class="interior-controls hidden">
+              <div class="sub-label">Floor Level Slicer</div>
+              <div class="preset-grid-2" role="group" aria-label="Floor level">
+                <button type="button" class="seg-btn active" data-interior-floor="1">Floor 1 · Ground</button>
+                <button type="button" class="seg-btn" data-interior-floor="2">Floor 2 · Upper</button>
+              </div>
+
+              <div class="sub-label" style="margin-top:4px;">Shell Cutaway &amp; Navigation</div>
+              <div class="preset-grid-2" role="group" aria-label="Exterior shell cutaway style">
+                <button type="button" class="seg-btn active" data-shell-mode="cutaway">Dollhouse Cut</button>
+                <button type="button" class="seg-btn" data-shell-mode="xray">X-Ray Glass</button>
+              </div>
+              <div class="btn-row" style="margin-top:4px;">
+                <button type="button" id="btnInteriorWalk" class="ava-cta-btn" style="flex:1;">Walk Inside (1st Person)</button>
+                <button type="button" id="btnInteriorDollhouse" class="secondary-btn" style="flex:1;">Dollhouse View</button>
+              </div>
+
+              <label class="toggle-row" style="margin-top:4px;">
+                <span>
+                  <strong>FICM Space Type Colors</strong>
+                  <small>Color-code rooms by Studio, Lab, Class, Commons &amp; MEP</small>
+                </span>
+                <input type="checkbox" id="chkSpaceColors" />
+              </label>
+              <label class="toggle-row">
+                <span>
+                  <strong>3D Room Number Tags</strong>
+                  <small>Floating room IDs &amp; measured ft² labels</small>
+                </span>
+                <input type="checkbox" id="chkInteriorLabels" checked />
+              </label>
+              <label class="toggle-row">
+                <span>
+                  <strong>Facilities Asset &amp; IoT Pins</strong>
+                  <small>Clickable HVAC/AHU, Chilled Water, Fire, ADA &amp; sensors</small>
+                </span>
+                <input type="checkbox" id="chkInteriorAssets" checked />
+              </label>
+            </div>
+          </div>
+
+          <div id="interiorSelectedCard" class="part-inspect-card hidden" aria-live="polite"></div>
+
+          <div id="interiorDirectoryPanel" class="panel-group hidden">
+            <div class="group-head">
+              <h3 id="interiorDirTitle">Room Directory &amp; Space Allocation</h3>
+              <button type="button" id="btnExportSpaceCsv" class="link-btn">Export CSV</button>
+            </div>
+            <div class="kpi-strip">
+              <div class="kpi-box">
+                <span>Floor Area (2 Floors)</span>
+                <strong id="kpiBldgFt2">0 ft²</strong>
+              </div>
+              <div class="kpi-box">
+                <span>Mapped Capacity</span>
+                <strong id="kpiBldgSeats">0 Seats</strong>
+              </div>
+            </div>
+            <div id="interiorRoomsList" class="interior-rooms-list" aria-live="polite"></div>
+          </div>
+
+          <div id="interiorAssetsPanel" class="panel-group hidden">
+            <div class="group-head">
+              <h3>Facilities &amp; IoT Assets (Floor)</h3>
+              <span class="mini-badge green">Mockup Feed</span>
+            </div>
+            <div id="interiorAssetsList" class="interior-rooms-list" aria-live="polite"></div>
           </div>
         </div>
 
@@ -1023,6 +1121,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=27"></script>
+  <script type="module" src="js/studio/studio-main.js?v=28"></script>
 </body>
 </html>

@@ -209,6 +209,11 @@ export class StudioInspector {
       `;
     } else if (b) {
       const hFt = Math.round(b.heightM * 3.28084);
+      const lowName = (b.name || '').toLowerCase();
+      const interiorTarget = lowName.includes('monroe') ? 'monroe' : (lowName.includes('mcnair') ? 'mcnair' : null);
+      const interiorBtn = interiorTarget
+        ? `<button type="button" class="ava-cta-btn full-width" data-open-interior="${interiorTarget}" style="margin-top:8px;">Open ${interiorTarget === 'monroe' ? 'Monroe Hall' : 'McNair Hall'} Cutaway Interior</button>`
+        : '';
       card.innerHTML = `
         <span class="mini-badge">Architectural Facade Context</span>
         <div class="inspect-title">${this._esc(b.name)}</div>
@@ -216,8 +221,13 @@ export class StudioInspector {
           <div class="inspect-stat"><span>Building Height</span><strong>${hFt} ft (${b.heightM} m)</strong></div>
           <div class="inspect-stat"><span>Mesh Fidelity</span><strong>${b.triangles.toLocaleString()} tris</strong></div>
         </div>
-        <div class="inspect-sites">SITES S1 Context Lock · Fixed Architectural Envelope</div>
+        <div class="inspect-sites">Context Lock · Fixed Architectural Envelope</div>
+        ${interiorBtn}
       `;
+      const btn = card.querySelector('[data-open-interior]');
+      if (btn && typeof this.onOpenInterior === 'function') {
+        btn.addEventListener('click', () => this.onOpenInterior(btn.dataset.openInterior));
+      }
     }
   }
 
