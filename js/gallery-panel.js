@@ -479,6 +479,9 @@ const GALLERY = {
     const modBtn = isAdmin
       ? `<button class="gallery-sort-btn" id="btnOpenModeration" onclick="window.MODERATION && MODERATION.open()" title="Open Studio Review Queue &amp; Private Cultural Research Archive" style="background:rgba(0,70,132,0.85);color:#fef08a;border-color:rgba(253,185,39,0.7);font-weight:700;"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:middle;">shield_person</span> Review &amp; Archive <span id="avaModerationBadge" style="display:none;margin-left:4px;padding:1px 6px;border-radius:999px;background:#ef4444;color:#fff;font-size:11px;">0</span></button>`
       : '';
+    const rubricBtn = isAdmin
+      ? `<button class="gallery-sort-btn" onclick="window.SCORING_CALIBRATION && SCORING_CALIBRATION.openRulesManager()" title="Manage self-improving SITES v2 scoring rules &amp; batch Vision re-audit" style="background:rgba(16,185,129,0.18);color:#86efac;border-color:rgba(16,185,129,0.55);font-weight:700;"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:middle;">tune</span> Scoring Rubric</button>`
+      : '';
     return `<div class="gallery-toolbar">
       <div class="gallery-filters">
         <button class="gallery-filter-btn ${this.currentFilter === 'all' ? 'active' : ''}" data-site="all" onclick="GALLERY.setFilter('all')">All Sites</button>
@@ -490,6 +493,7 @@ const GALLERY = {
         <button class="gallery-sort-btn ${this.currentSort === 'score' ? 'active' : ''}" data-sort="score" onclick="GALLERY.setSort('score')">Highest Score</button>
         <button class="gallery-sort-btn gallery-report-btn" onclick="GALLERY.downloadCommunityReport()" title="Download Community Synthesis Report with all descriptions, keywords, ideas, and images" style="background:rgba(253,185,39,0.18);color:#FDB927;border-color:rgba(253,185,39,0.5);font-weight:700;"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:middle;">description</span> Report</button>
         ${modBtn}
+        ${rubricBtn}
         ${syncBtn}
       </div>
     </div>`;
@@ -533,7 +537,9 @@ const GALLERY = {
       const hasVoted = voted.includes(d.id);
       const costDisplay = this.getCalculatedCostDisplay(d);
       const deleteBtn = isAdmin
-        ? `<div style="position:absolute;top:8px;right:8px;z-index:5;display:flex;gap:6px;">
+        ? `<div style="position:absolute;top:8px;right:8px;z-index:5;display:flex;gap:5px;">
+            <button class="admin-delete-btn" style="position:static;background:rgba(15,118,110,0.92);border:1px solid rgba(94,234,212,0.7);color:#ccfbf1;" onclick="event.stopPropagation();window.SCORING_CALIBRATION && SCORING_CALIBRATION.reAuditDesignWithVision('${d.id}','designs')" title="Vision AI Re-Score: inspect image &amp; update true SITES v2 score"><span class="material-symbols-outlined">fact_check</span></button>
+            <button class="admin-delete-btn" style="position:static;background:rgba(124,45,18,0.92);border:1px solid rgba(253,185,39,0.75);color:#fef08a;" onclick="event.stopPropagation();window.SCORING_CALIBRATION && SCORING_CALIBRATION.openCalibrateModal('${d.id}','designs')" title="Calibrate Score &amp; Teach AVA Scoring Rubric"><span class="material-symbols-outlined">tune</span></button>
             <button class="admin-delete-btn" style="position:static;background:rgba(0,70,132,0.9);border:1px solid rgba(253,185,39,0.65);color:#fde68a;" onclick="event.stopPropagation();COMMUNITY.archiveDesign('${d.id}')" title="Hide from public gallery &amp; keep in Private Cultural Research Archive"><span class="material-symbols-outlined">inventory_2</span></button>
             <button class="admin-delete-btn" style="position:static;" onclick="event.stopPropagation();COMMUNITY.deleteDesign('${d.id}')" title="Permanently delete design (Admin)"><span class="material-symbols-outlined">delete</span></button>
           </div>`
@@ -552,8 +558,17 @@ const GALLERY = {
             </span>
             <span class="community-card-site">${escapeHTML(siteName)}</span>
           </div>
-          <div class="community-card-score" style="display:flex;align-items:center;justify-content:space-between;">
-            <span>${d.sitesScore || 0}/200 pts</span>
+          <div class="community-card-score" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <span>
+              ${d.sitesScore || 0}/200 pts
+              ${d.visionAudit?.integrityStatus === 'destroyed' || d.visionAudit?.integrityStatus === 'off_topic'
+                ? '<span style="margin-left:5px;font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(220,38,38,0.22);color:#fca5a5;border:1px solid rgba(239,68,68,0.55);font-weight:700;" title="Flagged by Vision SITES Audit">Integrity Flag</span>'
+                : d.facultyCalibrated
+                  ? '<span style="margin-left:5px;font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(253,185,39,0.18);color:#fde68a;border:1px solid rgba(253,185,39,0.5);font-weight:700;" title="Faculty calibrated SITES v2 score">Calibrated</span>'
+                  : d.visionAudit
+                    ? '<span style="margin-left:5px;font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(16,185,129,0.18);color:#86efac;border:1px solid rgba(16,185,129,0.5);font-weight:700;" title="Verified by Gemini Vision SITES v2 Audit">Vision Verified</span>'
+                    : ''}
+            </span>
             <span style="color:#FFC107;font-weight:700;font-size:12px;">EST. COST: ${costDisplay}</span>
           </div>
           <div class="community-card-prompts"><div class="prompts-label">Design Elements:</div><ul>${promptList}</ul></div>

@@ -12,6 +12,21 @@
     X-Frame-Options = "SAMEORIGIN"
     X-Content-Type-Options = "nosniff"
 
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/studio.html"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
 [functions."gis-proxy"]
   timeout = 26
 
@@ -28,6 +43,9 @@
   timeout = 26
 
 [functions."gemini-tts-proxy"]
+  timeout = 26
+
+[functions."score-audit"]
   timeout = 26
 
 [[headers]]

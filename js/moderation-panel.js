@@ -189,6 +189,7 @@ const MODERATION = {
       const recCount = this.pendingDocs.filter((d) => d.aiVerdict === 'recommended_approve').length;
       actions.innerHTML = `
         ${recCount > 0 ? `<button class="gallery-sort-btn" onclick="MODERATION.approveAllRecommended()" style="background:#166534;color:#ecfdf5;border-color:#22c55e;font-weight:700;">Approve All Recommended (${recCount})</button>` : ''}
+        <button class="gallery-sort-btn" onclick="window.SCORING_CALIBRATION && SCORING_CALIBRATION.openRulesManager()" style="background:rgba(16,185,129,0.18);color:#86efac;border-color:rgba(16,185,129,0.55);font-weight:700;">Scoring Rubric</button>
         <button class="gallery-sort-btn" onclick="MODERATION.exportArchiveCSV()" style="background:rgba(253,185,39,0.18);color:#fde68a;border-color:rgba(253,185,39,0.5);font-weight:700;">Export Queue CSV</button>
       `;
       if (!this.pendingDocs.length) {
@@ -208,9 +209,11 @@ const MODERATION = {
             </div>
             <div style="font-size:12.5px;color:#e2e8f0;line-height:1.45;">${esc(promptText.slice(0, 320))}</div>
             <div style="font-size:11.5px;color:#94a3b8;">AI Triage (${esc(d.aiCategory || 'pending')}): ${esc(d.aiNotes || '')}</div>
-            <div style="display:flex;gap:8px;margin-top:4px;">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
               <button class="gallery-sort-btn" onclick="COMMUNITY.publishSubmission('${esc(d.id)}')" style="background:#166534;color:#ecfdf5;border-color:#22c55e;font-weight:700;">Approve &amp; Publish Publicly</button>
               <button class="gallery-sort-btn" onclick="COMMUNITY.archiveSubmission('${esc(d.id)}')" style="background:rgba(253,185,39,0.16);color:#fde68a;border-color:rgba(253,185,39,0.5);font-weight:600;">Keep in Private Archive</button>
+              <button class="gallery-sort-btn" onclick="window.SCORING_CALIBRATION && SCORING_CALIBRATION.reAuditDesignWithVision('${esc(d.id)}','design_submissions')" style="background:rgba(15,118,110,0.28);color:#99f6e4;border-color:rgba(45,212,191,0.55);font-weight:600;">Vision Re-Score (${d.sitesScore ?? 0}/200)</button>
+              <button class="gallery-sort-btn" onclick="window.SCORING_CALIBRATION && SCORING_CALIBRATION.openCalibrateModal('${esc(d.id)}','design_submissions')" style="background:rgba(124,45,18,0.3);color:#fde68a;border-color:rgba(253,185,39,0.55);font-weight:600;">Calibrate &amp; Teach AVA</button>
             </div>
           </div>
         </div>`;

@@ -67,6 +67,9 @@ const COMMUNITY = {
           GALLERY._started = true;
           GALLERY.init();
         }
+        if (typeof SCORING_CALIBRATION !== 'undefined') {
+          SCORING_CALIBRATION.init();
+        }
         // A save that failed earlier (poor signal, tab discarded) is offered again
         setTimeout(() => this.offerPendingSave(), 2500);
       });
@@ -471,6 +474,7 @@ const COMMUNITY = {
         sectionScores: metadata.sectionScores || [],
         iterationCount: metadata.iterationCount || 0,
         cumulativePrompts: metadata.cumulativePrompts || [],
+        visionAudit: metadata.visionAudit || null,
         gps: { lat: config?.lat || 0, lng: config?.lng || 0 },
         votes: 0,
         grandTotal,
@@ -848,7 +852,9 @@ const COMMUNITY = {
       .orderBy('name', 'asc')
       .onSnapshot(snapshot => {
         const projects = [];
-        snapshot.forEach(doc => projects.push({ id: doc.id, ...doc.data() }));
+        snapshot.forEach(doc => {
+          if (!doc.id.startsWith('_')) projects.push({ id: doc.id, ...doc.data() });
+        });
         callback(projects);
       }, err => console.warn('[AVA] Projects listener error:', err));
   },

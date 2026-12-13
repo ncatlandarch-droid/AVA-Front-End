@@ -256,9 +256,12 @@ function buildProjectsGallery() {
           <div class="project-card-team">
             ${(c.team || []).map(t => `<div class="project-card-avatar" title="${esc(t.name)} — ${esc(t.role)}">${esc(t.name.charAt(0))}</div>`).join('')}
           </div>
-          <button type="button" class="project-card-btn" onclick="event.stopPropagation(); openDesignSheet('${c.id}'); switchView('map');">
-            <span class="material-symbols-outlined" aria-hidden="true">brush</span> Start Design with AVA
-          </button>
+          <div class="project-card-actions">
+            <button type="button" class="project-card-btn" onclick="event.stopPropagation(); openDesignSheet('${c.id}'); switchView('map');">
+              <span class="material-symbols-outlined" aria-hidden="true">brush</span> Start Design with AVA
+            </button>
+            ${c.id === 'inspiration-courtyard' ? `<a href="studio.html" class="project-card-studio-btn" onclick="event.stopPropagation()" title="Open Interactive 3D Architectural Studio"><span class="material-symbols-outlined" aria-hidden="true">view_in_ar</span> 3D Studio</a>` : ''}
+          </div>
         </div>
       </div>`);
   });
@@ -696,13 +699,16 @@ async function handleDesign(override) {
       }
 
       const fullPrompt = state.cumulativePrompts.join('. ');
-      let scores = isAutoDesign
-        ? activeSections.map(s => s.maxPts)
+      const parcelDestruction = DE.detectSiteDestruction ? DE.detectSiteDestruction(fullPrompt) : { destructive: false };
+      let scores = parcelDestruction.destructive
+        ? activeSections.map(() => 0)
         : scoreParcelDesign(elements, activeSections, fullPrompt);
 
       const oldTier    = state.currentTier;
       const oldScores  = [...(state.sectionScores || new Array(scores.length).fill(0))];
-      scores = scores.map((s, i) => Math.max(s, oldScores[i] || 0));
+      if (!parcelDestruction.destructive) {
+        scores = scores.map((s, i) => Math.max(s, oldScores[i] || 0));
+      }
       const totalScore = scores.reduce((a, b) => a + b, 0);
       state.sectionScores = scores; state.currentScore = totalScore;
       sessionStorage.setItem(`ava_score_${state.activeSite}`, totalScore);
@@ -742,26 +748,38 @@ async function handleDesign(override) {
       displayGeneratedImage(result.imageBase64);
       addChatMessage('ava', `✅ Design updated! I ${useIterate ? 'built on your design and' : ''} added: <em>${escapeHTML(finalPrompt)}</em>`);
 
-      if (isAutoDesign) {
-        const narration = `I've created a comprehensive platinum-level sustainable design for ${config.name}. This design achieves SITES v2 Platinum certification at 200 out of 200 points!`;
-        addChatMessage('ava', narration);
-        if (window.AVA_TTS) AVA_TTS.speak(narration);
-      }
-
       const fullPrompt = state.cumulativePrompts.join('. ');
-      let scores = isAutoDesign
-        ? activeSections.map(s => s.maxPts)
-        : (DE.scoreSITESv2 ? DE.scoreSITESv2(fullPrompt) : new Array(activeSections.length).fill(0));
+      const destruction = DE.detectSiteDestruction
+        ? DE.detectSiteDestruction(finalPrompt)
+        : { destructive: false, severity: 'none', matches: [] };
+      const fullDestruction = (!destruction.destructive && DE.detectSiteDestruction)
+        ? DE.detectSiteDestruction(fullPrompt)
+        : destruction;
+
+      // Score honestly through SITES v2 engine (never hand out a fake 200/200 bypass)
+      let scores = DE.scoreSITESv2
+        ? DE.scoreSITESv2(fullPrompt)
+        : new Array(activeSections.length).fill(0);
 
       const oldTier   = state.currentTier;
       const oldScores = [...(state.sectionScores || new Array(scores.length).fill(0))];
-      scores = scores.map((s, i) => Math.max(s, oldScores[i] || 0));
-      if (!isAutoDesign) {
-        const penalties = DE.computePenalties ? DE.computePenalties(finalPrompt, config) : new Array(scores.length).fill(0);
-        scores = scores.map((s, i) => Math.max(0, s - penalties[i]));
+      const penalties = DE.computePenalties ? DE.computePenalties(finalPrompt, config) : new Array(scores.length).fill(0);
+      const hasPenalty = penalties.some(p => p > 0);
+
+      if (destruction.destructive || fullDestruction.destructive) {
+        // Catastrophic site destruction wipes ecological & baseline credits (no score ratchet!)
+        scores = activeSections.map(() => 0);
+      } else if (hasPenalty) {
+        // Negative ecological impacts reduce scores honestly — allow drops below previous score & baseline
+        scores = scores.map((s, i) => Math.max(0, Math.min(s, oldScores[i] || s) - penalties[i]));
+      } else if (useIterate) {
+        // Healthy additive iteration preserves previously earned credits while letting new ones grow
+        scores = scores.map((s, i) => Math.max(s, oldScores[i] || 0));
       }
+
       const totalScore = scores.reduce((a, b) => a + b, 0);
       state.sectionScores = scores; state.currentScore = totalScore;
+      state.lastVisionAudit = null;
       sessionStorage.setItem(`ava_score_${state.activeSite}`, totalScore);
       updateScoreboard();
       const newTier = DE.getTier(totalScore);
@@ -770,6 +788,99 @@ async function handleDesign(override) {
       generateMission(scores, totalScore);
       generateScoreFeedback(oldScores, scores, totalScore, finalPrompt);
       pushHistory();
+
+      if (destruction.destructive) {
+        addChatMessage('ava', `<div style="padding:10px 12px;border-radius:10px;background:rgba(220,38,38,0.14);border:1px solid rgba(239,68,68,0.55);color:#fecaca;"><strong>Ecological Integrity Alert (0/200):</strong> Destructive action detected (${escapeHTML(destruction.matches.join(', '))}). Baseline canopy, soil, hydrology, and site credits have been lost. Use <em>Reset</em> or restore ecological function to recover SITES v2 points.</div>`);
+      } else if (isAutoDesign) {
+        const tierLabel = newTier === 'none' ? 'Pre-Certification' : (newTier.charAt(0).toUpperCase() + newTier.slice(1));
+        const narration = `I've created a comprehensive sustainable concept for ${config.name} — scoring ${totalScore} out of 200 points (${tierLabel}) pending visual SITES v2 verification.`;
+        addChatMessage('ava', narration);
+        if (window.AVA_TTS) AVA_TTS.speak(narration);
+      }
+
+      // ── Live Gemini Vision SITES v2 Visual Audit (async, non-blocking) ──
+      // Verifies what is ACTUALLY depicted in the rendered image against site context & faculty calibration rules
+      if (DE.auditRenderedDesignWithVision) {
+        state._visionAuditSeq = (state._visionAuditSeq || 0) + 1;
+        const auditSeq = state._visionAuditSeq;
+        const auditedSite = state.activeSite;
+        const auditedSections = activeSections.map(s => ({ ...s }));
+        const preAuditScores = [...scores];
+        const historyIdx = state.designHistory.length - 1;
+        DE.auditRenderedDesignWithVision(result.imageBase64, auditedSite, {
+          prompt: finalPrompt,
+          cumulativePrompts: [...state.cumulativePrompts],
+          sections: auditedSections
+        }).then(audit => {
+          if (!audit || auditSeq !== state._visionAuditSeq || state.activeSite !== auditedSite) return;
+          const vScores = Array.isArray(audit.sectionScores) && audit.sectionScores.length === auditedSections.length
+            ? audit.sectionScores
+            : null;
+          if (!vScores) return;
+
+          let finalScores;
+          if (audit.integrityStatus === 'destroyed' || audit.integrityStatus === 'off_topic') {
+            finalScores = vScores;
+          } else if (audit.integrityStatus === 'degraded' || audit.promptFidelity === 'mismatch') {
+            finalScores = vScores;
+          } else {
+            // Healthy design: blend 65% visual evidence + 35% prompt intent, respecting preserved baseline
+            const presFactor = Math.max(0, Math.min(1, (audit.sitePreservationPct || 100) / 100));
+            finalScores = auditedSections.map((sec, i) => {
+              const blended = Math.round((vScores[i] * 0.65) + ((preAuditScores[i] || 0) * 0.35));
+              const preservedFloor = (sec.assumed && sec.assumedPts && presFactor >= 0.85)
+                ? Math.round(sec.assumedPts * presFactor)
+                : 0;
+              return Math.max(preservedFloor, Math.min(sec.maxPts, blended));
+            });
+          }
+
+          const auditedTotal = finalScores.reduce((a, b) => a + b, 0);
+          const auditedTier = DE.getTier(auditedTotal);
+          const prevTier = state.currentTier;
+          state.sectionScores = finalScores;
+          state.currentScore = auditedTotal;
+          state.currentTier = auditedTier;
+          state.lastVisionAudit = {
+            integrityStatus: audit.integrityStatus,
+            sitePreservationPct: audit.sitePreservationPct,
+            promptFidelity: audit.promptFidelity,
+            totalScore: auditedTotal,
+            auditSummary: audit.auditSummary,
+            redFlags: audit.redFlags || [],
+            matchedRuleIds: audit.matchedRuleIds || [],
+            auditedAt: new Date().toISOString()
+          };
+          if (historyIdx >= 0 && state.designHistory[historyIdx]) {
+            state.designHistory[historyIdx].score = auditedTotal;
+            state.designHistory[historyIdx].scores = [...finalScores];
+            state.designHistory[historyIdx].tier = auditedTier;
+            state.designHistory[historyIdx].visionAudit = state.lastVisionAudit;
+          }
+          sessionStorage.setItem(`ava_score_${auditedSite}`, auditedTotal);
+          updateScoreboard();
+          updateScoreDisplay(auditedTotal, finalScores);
+          generateMission(finalScores, auditedTotal);
+          if (typeof renderVersionsBar === 'function') renderVersionsBar();
+
+          const isBad = audit.integrityStatus === 'destroyed' || audit.integrityStatus === 'off_topic';
+          const isWarn = audit.integrityStatus === 'degraded' || audit.promptFidelity === 'mismatch';
+          const boxBg = isBad ? 'rgba(220,38,38,0.15)' : isWarn ? 'rgba(245,158,11,0.14)' : 'rgba(16,185,129,0.12)';
+          const boxBorder = isBad ? 'rgba(239,68,68,0.55)' : isWarn ? 'rgba(245,158,11,0.5)' : 'rgba(16,185,129,0.45)';
+          const labelTxt = isBad
+            ? `Vision SITES Audit · Site ${audit.integrityStatus.replace('_', ' ').toUpperCase()} (${auditedTotal}/200)`
+            : isWarn
+              ? `Vision SITES Audit · Adjusted to ${auditedTotal}/200`
+              : `Vision-Verified SITES v2 Audit · ${auditedTotal}/200`;
+          const flagsHtml = (audit.redFlags && audit.redFlags.length)
+            ? `<div style="margin-top:4px;font-size:11.5px;opacity:0.9;">Flags: ${audit.redFlags.map(f => escapeHTML(f)).join(' · ')}</div>`
+            : '';
+          addChatMessage('ava', `<div style="padding:9px 11px;border-radius:10px;background:${boxBg};border:1px solid ${boxBorder};font-size:12.5px;"><strong>${labelTxt}</strong><div style="margin-top:3px;line-height:1.4;">${escapeHTML(audit.auditSummary || '')}</div>${flagsHtml}</div>`);
+          if (!isBad && !isWarn && auditedTier !== prevTier && auditedTier !== 'none' && auditedTotal > totalScore) {
+            celebrateTier(auditedTier);
+          }
+        }).catch(err => console.warn('[AVA Vision Audit] Skipped:', err.message));
+      }
 
       // Auto-scroll on phone/tablet so user immediately sees their generated design and version strip
       if (window.innerWidth <= 900) {
@@ -780,7 +891,7 @@ async function handleDesign(override) {
       }
 
       // ── Ecological Fit Score — runs async, non-blocking ──
-      if (window.ECO_FIT && window.AVA_PLANTS) {
+      if (window.ECO_FIT && window.AVA_PLANTS && !destruction.destructive) {
         const _ecoText = [finalPrompt, result?.text || '', state.cumulativePrompts.join('. ')].join(' ');
         ECO_FIT.scoreDesign(_ecoText, state.activeSite)
           .then(ecoResult => { if (ecoResult?.scores?.length > 0) _displayEcoFit(ecoResult); })
@@ -792,7 +903,7 @@ async function handleDesign(override) {
       if (seasonBtn) seasonBtn.style.display = '';
       const editRegionBtn = document.getElementById('btnEditRegion');
       if (editRegionBtn) editRegionBtn.style.display = '';
-      if (newTier !== oldTier && newTier !== 'none') celebrateTier(newTier);
+      if (!destruction.destructive && !hasPenalty && newTier !== oldTier && newTier !== 'none') celebrateTier(newTier);
       if (result.text && window.DESIGN_CANVAS) {
         const elements = DESIGN_CANVAS.parseFromText(result.text);
         if (elements.length) { DESIGN_CANVAS.show('beforeAfterView'); DESIGN_CANVAS.addElements(elements); }
@@ -2337,6 +2448,8 @@ function resetDesign() {
   state.workingBaselineBase64 = null;
   state.generatedImageBase64 = null;
   state.currentCostEstimate = null;
+  state.lastVisionAudit = null;
+  state._visionAuditSeq = (state._visionAuditSeq || 0) + 1;
   state.iterationCount = 0;
   state.cumulativePrompts = [];
   state.designHistory = [];
@@ -2375,6 +2488,7 @@ async function saveToCloud() {
     score: state.currentScore, tier: state.currentTier,
     sectionScores: state.sectionScores, iterationCount: state.iterationCount,
     cumulativePrompts: state.cumulativePrompts,
+    visionAudit: state.lastVisionAudit || null,
     costEstimate: est ? {
       grandTotal: est.grandTotal,
       constructionTotal: est.constructionTotal,

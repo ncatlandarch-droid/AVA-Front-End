@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- Styles -->
-  <link rel="stylesheet" href="styles.css?v=20261213">
+  <link rel="stylesheet" href="styles.css?v=20261213b">
   <!-- Favicons -->
   <link rel="icon" type="image/png" href="favicon.png" sizes="512x512" />
   <link rel="apple-touch-icon" href="favicon.png" />
@@ -125,7 +125,7 @@
     </div>
   </header>
 
-  <!-- ============ VIEW TOGGLE (Geoscope vs Projects) ============ -->
+  <!-- ============ VIEW TOGGLE (Geoscope vs Projects vs 3D Studio) ============ -->
   <div class="view-toggle" id="viewToggle">
     <button class="view-toggle-btn active" id="btnMapView" onclick="switchView('map')">
       <span class="material-symbols-outlined">public</span> <span data-i18n="nav.geoscope">Geoscope</span>
@@ -133,6 +133,9 @@
     <button class="view-toggle-btn" id="btnProjectsView" onclick="switchView('projects')">
       <span class="material-symbols-outlined">grid_view</span> <span data-i18n="nav.projects">Projects</span>
     </button>
+    <a class="view-toggle-btn view-toggle-studio" id="btnView3DStudio" href="studio.html" title="Open Interactive Three.js 3D Architectural Studio (Walkable Interiors, Doors & Snow)">
+      <span class="material-symbols-outlined" aria-hidden="true">view_in_ar</span> <span>3D Studio</span>
+    </a>
   </div>
 
   <!-- ============ MAIN APP WORKSPACE (Sidebar + 3D Canvas) ============ -->
@@ -951,11 +954,11 @@
   <script src="js/site-configs.js?v=20261213"></script>
   <script src="geo.js?v=20261202g"></script>
   <script src="js/geo-layers.js?v=20261130"></script>
-  <script src="community.js?v=20261204"></script>
+  <script src="community.js?v=20261213b"></script>
   <script src="js/think-avatar-tts.js?v=20260914"></script>
   <script src="tts.js?v=20261213"></script>
   <script src="js/keyword-match.js?v=20261006"></script>
-  <script src="js/design-engine.js?v=20261213"></script>
+  <script src="js/design-engine.js?v=20261213b"></script>
   <script src="js/infill-tool.js?v=20260914"></script>
   <script src="js/design-canvas.js?v=20260914"></script>
   <script src="js/cost-module.js?v=20261213"></script>
@@ -964,16 +967,17 @@
   <script src="js/twin-layers.js?v=20261203a"></script>
   <script src="js/sites-baseline.js?v=20260914"></script>
   <script src="js/parcel-boundary.js?v=20260914"></script>
-  <script src="js/gallery-panel.js?v=20261204"></script>
+  <script src="js/gallery-panel.js?v=20261213b"></script>
   <script src="js/aggregate-engine.js?v=20260914"></script>
   <script src="js/community-report.js?v=20261005"></script>
   <script src="js/admin-panel.js?v=20260914"></script>
-  <script src="js/moderation-panel.js?v=20261204"></script>
+  <script src="js/moderation-panel.js?v=20261213b"></script>
+  <script src="js/scoring-calibration.js?v=20261213b"></script>
   <script src="js/master-plan-studio.js?v=20260914"></script>
   <script src="js/ava-commands.js?v=20260914"></script>
   <script src="js/plant-database.js?v=20260919"></script>
   <script src="js/eco-fit.js?v=20260919"></script>
-  <script src="app.js?v=20261213"></script>
+  <script src="app.js?v=20261213b"></script>
   <script src="js/phone-mode.js?v=20261011"></script>
   <script src="cre-publish.js?v=20260914"></script>
   <!-- Mobile AVA Chat FAB + Slide-up Panel -->

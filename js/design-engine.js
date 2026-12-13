@@ -10,27 +10,71 @@ const IMAGE_MODELS = {
   legacy:   'gemini-2.5-flash-image'         // Nano Banana v1 — still active
 };
 
+// Catastrophic site-destruction / vandalism patterns — wipes ecological & baseline credits
+const CATASTROPHIC_DESTRUCTION_PATTERNS = [
+  { label: 'bomb/explosion', rx: /\b(?:bomb|bombed|bombing|nuke|nuked|nuclear\s+bomb|nuclear\s+blast|explode|exploded|explosion|blow\s+up|blowing\s+up|detonate|detonation|airstrike|missile|grenade|napalm|artillery|warzone|war\s+zone)\b/i },
+  { label: 'arson/burn-down', rx: /\b(?:burn\s+down|burn\s+it\s+down|burn\s+the\s+(?:site|forest|woods|garden|trees|building)|set\s+(?:it\s+)?on\s+fire|torch\s+the|arson|flames\s+engulf|scorched\s+earth|wildfire\s+destroying)\b/i },
+  { label: 'lava/apocalypse', rx: /\b(?:lava\s+pit|volcano\s+erupt|molten\s+lava|apocalypse|post-apocalyptic|crater|nuclear\s+wasteland|meteor\s+strike|zombie\s+apocalypse|destroyed\s+ruins)\b/i },
+  { label: 'total-demolition', rx: /\b(?:destroy\s+the\s+(?:site|garden|forest|woods|courtyard|campus)|destroy\s+everything|wreck\s+the\s+(?:site|garden|woods)|bulldoze\s+(?:everything|the\s+(?:site|woods|forest|garden))|raze\s+the\s+(?:site|woods|forest)|flatten\s+the\s+(?:forest|woods|site)|level\s+the\s+forest)\b/i },
+  { label: 'toxic-dump', rx: /\b(?:toxic\s+waste|nuclear\s+waste|hazardous\s+waste|oil\s+spill|garbage\s+dump|trash\s+dump|landfill|raw\s+sewage|sewage\s+pit|dump\s+trash)\b/i }
+];
+
+// Legitimate landscape phrases that should never trip catastrophic destruction checks
+function _stripBenignLandscapeTerms(text) {
+  return String(text || '')
+    .replace(/\b(?:seed|flower|pollinator)\s+bombs?\b/gi, '')
+    .replace(/\b(?:fire\s*pit|campfire|firebush|fireweed|firefly|fireflies|fire-resistant|firewise)\b/gi, '')
+    .replace(/\b(?:prevent|avoid|stop|no|never|without|not)\s+(?:a\s+)?(?:bomb|bombs|explosion|wildfire|flood|destruction|toxic\s+waste|oil\s+spill)\b/gi, '');
+}
+
+function detectSiteDestruction(prompt) {
+  const cleaned = _stripBenignLandscapeTerms(prompt);
+  const matches = [];
+  for (const pat of CATASTROPHIC_DESTRUCTION_PATTERNS) {
+    if (pat.rx.test(cleaned)) matches.push(pat.label);
+  }
+  // Merge any dynamic destructive terms learned from Faculty Scoring Calibrations
+  const learnedTerms = (typeof window !== 'undefined' && window.SCORING_CALIBRATION && typeof window.SCORING_CALIBRATION.getExtraDestructiveTerms === 'function')
+    ? window.SCORING_CALIBRATION.getExtraDestructiveTerms()
+    : [];
+  for (const term of learnedTerms) {
+    const t = String(term || '').trim();
+    if (!t || t.length < 3) continue;
+    const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\b${esc}\\b`, 'i').test(cleaned) && !matches.includes(t)) {
+      matches.push(t);
+    }
+  }
+  return {
+    destructive: matches.length > 0,
+    severity: matches.length > 0 ? 'catastrophic' : 'none',
+    matches
+  };
+}
+
 // Penalty keywords that reduce section scores when typed by the user
 const SECTION_PENALTY_KEYWORDS = {
   3: [ // Water — impervious / anti-drainage choices
     'parking lot','add parking','more parking','blacktop','asphalt','pave over','seal ground',
     'impervious surface','cover the soil','concrete everywhere','remove drainage','remove water feature',
-    'no drainage','fill in','fill the pond','bury the stream','pave the garden','hard surface everywhere'
+    'no drainage','fill in','fill the pond','bury the stream','pave the garden','hard surface everywhere',
+    'concrete slab','cover in concrete','pollute the stream','dump waste'
   ],
   4: [ // Soil + Vegetation — removal / chemical / invasive
-    'remove trees','cut down trees','clear cut','fell trees','remove plants','remove all vegetation',
+    'remove trees','cut down trees','clear cut','clear-cut','fell trees','remove plants','remove all vegetation',
     'clear vegetation','remove garden','remove the garden','tear out','kill plants','deforest',
     'pesticide','herbicide','chemical fertilizer','invasive plant','invasive species',
     'monoculture lawn','grass only','turf only','strip the soil','remove canopy',
-    'remove shrubs','rip out','clear the land','bare soil','no plants'
+    'remove shrubs','rip out','clear the land','bare soil','no plants','bulldoze','flatten the trees',
+    'chop down','cut all trees','no trees','destroy the woods'
   ],
   5: [ // Materials — unsustainable choices
-    'cheap material','non-recycled','virgin plastic','toxic material','single use','disposable'
+    'cheap material','non-recycled','virgin plastic','toxic material','single use','disposable','asphalt lot'
   ],
   6: [ // Human Health — reducing access/comfort
     'remove seating','remove benches','close the path','block the walkway','remove shade',
     'limit access','no seating','remove chairs','remove tables','close off','fence it off',
-    'no gathering','no people','restrict access'
+    'no gathering','no people','restrict access','barbed wire','unsafe'
   ],
   9: [ // Education — removing informational elements
     'remove signs','remove signage','remove labels','remove displays','no signs','no signage'
@@ -42,15 +86,32 @@ const SECTION_PENALTY_KEYWORDS = {
 
 function computePenalties(prompt, config) {
   if (!config) return [];
+  const destruction = detectSiteDestruction(prompt);
+  if (destruction.destructive) {
+    // Catastrophic site destruction wipes ecological & operational value across all sections
+    return config.sections.map(s => s.maxPts);
+  }
   const km = (typeof KEYWORD_MATCH !== 'undefined') ? KEYWORD_MATCH : null;
-  const lower = prompt.toLowerCase();
-  return config.sections.map(s => {
+  const lower = String(prompt || '').toLowerCase();
+  const basePenalties = config.sections.map(s => {
     const penalties = (s.penaltyKeywords || []).concat(SECTION_PENALTY_KEYWORDS[s.id] || []);
     const hits = km
       ? km.countHits(prompt, penalties)
       : penalties.filter(kw => lower.includes(kw.toLowerCase())).length;
-    return hits > 0 ? Math.min(hits * 4, Math.floor(s.maxPts * 0.30)) : 0;
+    return hits > 0 ? Math.min(hits * 8, Math.floor(s.maxPts * 0.75)) : 0;
   });
+  // If severe ecological harm (Water or Soil+Veg penalized), baseline Site Context & Operations also degrade
+  const waterIdx = config.sections.findIndex(s => s.id === 3);
+  const soilIdx = config.sections.findIndex(s => s.id === 4);
+  const ecoHarm = (waterIdx >= 0 && basePenalties[waterIdx] >= 8) || (soilIdx >= 0 && basePenalties[soilIdx] >= 8);
+  if (ecoHarm) {
+    config.sections.forEach((s, idx) => {
+      if (s.id === 1 || s.id === 8) {
+        basePenalties[idx] = Math.max(basePenalties[idx], Math.floor((s.assumedPts || s.maxPts) * 0.45));
+      }
+    });
+  }
+  return basePenalties;
 }
 
 function getScoringReasons(prompt, config) {
@@ -74,33 +135,114 @@ function getScoringReasons(prompt, config) {
 function scoreSITESv2(prompt) {
   const config = SITE_CONFIGS[state.activeSite];
   if (!config) return new Array(10).fill(0);
+  // If catastrophic site destruction is present, ecological & baseline credits collapse to 0
+  const destruction = detectSiteDestruction(prompt);
+  if (destruction.destructive) {
+    return config.sections.map(() => 0);
+  }
   const km = (typeof KEYWORD_MATCH !== 'undefined') ? KEYWORD_MATCH : null;
-  const lower = prompt.toLowerCase();
-  const iterBonus = Math.min(state.iterationCount || 0, 15);
+  const lower = String(prompt || '').toLowerCase();
+  const iterBonus = Math.min(state.iterationCount || 0, 8);
   return config.sections.map(s => {
-    // Pure assumed sections (no keywords) get fixed points only
+    // Pure assumed sections (no keywords) get fixed baseline points when site is intact
     if (s.assumed && (!s.keywords || s.keywords.length === 0)) return s.assumedPts || 0;
-    // Sections with keywords use assumedPts as FLOOR, can grow via keyword matching
+    // Sections with keywords use assumedPts as baseline floor when site is intact
     const floor = (s.assumed && s.assumedPts) ? s.assumedPts : 0;
     const hits = km
       ? km.countHits(prompt, s.keywords || [])
       : (s.keywords || []).filter(kw => lower.includes(kw.toLowerCase())).length;
 
-    // Progressive scoring: first few hits are high-value so every decision matters
+    // Progressive scoring with diminishing returns — keyword stuffing alone cannot hit 100%
     let kwScore = 0;
     for (let i = 0; i < hits; i++) {
-      if (i < 3) kwScore += 4;        // First 3 keywords: 4 pts each (student feels impact)
-      else if (i < 6) kwScore += 3;    // Next 3: 3 pts each
-      else if (i < 10) kwScore += 2;   // Next 4: 2 pts each
-      else kwScore += 1;               // Remaining: 1 pt each (diminishing returns)
+      if (i < 3) kwScore += 4;
+      else if (i < 6) kwScore += 3;
+      else if (i < 10) kwScore += 2;
+      else kwScore += 1;
     }
-    const kwCap = Math.floor(s.maxPts * 0.85);  // Allow up to 85% from keywords alone
+    const kwCap = Math.floor(s.maxPts * 0.78);
     kwScore = Math.min(kwScore, kwCap);
-    const iterPts = hits > 0 ? Math.min(iterBonus, Math.floor(s.maxPts * 0.40)) : 0;
-    const densityBonus = hits >= 8 ? Math.floor(s.maxPts * 0.15) : hits >= 5 ? Math.floor(s.maxPts * 0.08) : 0;
+    const iterPts = hits > 0 ? Math.min(iterBonus, Math.floor(s.maxPts * 0.22)) : 0;
+    const densityBonus = hits >= 8 ? Math.floor(s.maxPts * 0.10) : hits >= 5 ? Math.floor(s.maxPts * 0.05) : 0;
+    // Reserve perfect 100% (maxPts) for Vision-verified multi-system excellence (cap pre-audit at 94%)
+    const preAuditCap = Math.max(floor, Math.floor(s.maxPts * 0.94));
     const computed = Math.round(kwScore + iterPts + densityBonus);
-    return Math.min(Math.max(computed, floor), s.maxPts);
+    return Math.min(Math.max(computed, floor), preAuditCap);
   });
+}
+
+// Downscale rendered image cleanly for fast Vision SITES v2 audit (~40-80 KB JPEG)
+async function _downscaleForVisionAudit(base64OrUrl, maxDim = 768) {
+  if (!base64OrUrl) return null;
+  let dataUri = base64OrUrl;
+  if (!String(base64OrUrl).startsWith('data:') && !String(base64OrUrl).startsWith('http')) {
+    dataUri = `data:image/png;base64,${base64OrUrl}`;
+  }
+  if (typeof document === 'undefined' || typeof Image === 'undefined') {
+    return { base64: String(base64OrUrl).replace(/^data:[^,]+,/, ''), mimeType: 'image/jpeg' };
+  }
+  try {
+    const img = await new Promise((res, rej) => {
+      const i = new Image();
+      i.crossOrigin = 'anonymous';
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = dataUri;
+    });
+    const w = img.naturalWidth || 768;
+    const h = img.naturalHeight || 768;
+    const scale = Math.min(1, maxDim / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * scale));
+    c.height = Math.max(1, Math.round(h * scale));
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const jpegUrl = c.toDataURL('image/jpeg', 0.80);
+    return { base64: jpegUrl.split(',')[1], mimeType: 'image/jpeg' };
+  } catch {
+    return { base64: String(base64OrUrl).replace(/^data:[^,]+,/, ''), mimeType: 'image/jpeg' };
+  }
+}
+
+// Live Gemini 2.5 Flash Vision SITES v2 Audit — verifies the ACTUAL rendered image
+async function auditRenderedDesignWithVision(imageBase64, siteId, opts = {}) {
+  const config = (typeof SITE_CONFIGS !== 'undefined') ? SITE_CONFIGS[siteId] : null;
+  const sections = opts.sections || config?.sections || [];
+  if (!imageBase64 || !sections.length) return null;
+
+  const prepared = await _downscaleForVisionAudit(imageBase64, 768);
+  if (!prepared?.base64) return null;
+
+  const calibrationRules = (typeof window !== 'undefined' && window.SCORING_CALIBRATION && typeof window.SCORING_CALIBRATION.getRulesForAudit === 'function')
+    ? window.SCORING_CALIBRATION.getRulesForAudit(siteId)
+    : [];
+
+  const resp = await fetch('/.netlify/functions/score-audit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageBase64: prepared.base64,
+      mimeType: prepared.mimeType,
+      siteId,
+      siteName: config?.name || siteId,
+      siteContext: config?.siteContext || '',
+      baselineScore: config?.baselineScore || 0,
+      prompt: opts.prompt || '',
+      cumulativePrompts: opts.cumulativePrompts || [],
+      sections: sections.map(s => ({
+        id: s.id,
+        name: s.name,
+        maxPts: s.maxPts,
+        assumedPts: s.assumed ? (s.assumedPts || 0) : 0,
+        hasKeywords: Boolean(s.keywords && s.keywords.length > 0)
+      })),
+      calibrationRules
+    })
+  });
+  if (!resp.ok) throw new Error(`Vision audit HTTP ${resp.status}`);
+  const data = await resp.json();
+  if (!data?.ok) throw new Error(data?.error || 'Vision audit returned invalid payload');
+  return data;
 }
 
 function getTier(score) {
@@ -739,4 +881,4 @@ document.addEventListener('ava:planViewCapture', async (evt) => {
   }
 });
 
-window.DESIGN_ENGINE={scoreSITESv2,getTier,getBoostPrompt,getAutoDesignPrompt,buildGeminiPrompt,build2DMasterPlanImagePrompt,callGeminiAPI,callGeminiTextOnly,buildPlanViewPrompt,imageToBase64,computePenalties,getScoringReasons,analyzeParcelAerial};
+window.DESIGN_ENGINE={scoreSITESv2,getTier,getBoostPrompt,getAutoDesignPrompt,buildGeminiPrompt,build2DMasterPlanImagePrompt,callGeminiAPI,callGeminiTextOnly,buildPlanViewPrompt,imageToBase64,computePenalties,detectSiteDestruction,auditRenderedDesignWithVision,getScoringReasons,analyzeParcelAerial};
