@@ -32,22 +32,22 @@ export const EXTERIOR_PORTALS = {
     buildingId: 'monroe',
     title: 'MONROE HALL',
     badge: 'Walk In · Monroe Hall',
-    doorX: 0.0,
+    doorX: -2.10, // Cleanly west of downspout DS2 (X = +0.90) with 1.5m clearance!
     doorZ: -24.78,
     floorY: 0.85,
-    width: 2.88,
+    width: 2.84,
     height: 2.42,
     depth: 0.72,
     facingZ: 1, // +Z faces South toward Inspiration Courtyard
     entryRoomId: 'MH-100',
     // Cutout boxes applied permanently to Monroe shell (bldg_00) so doorway is physically open
     cutouts: [
-      { min: [-1.46, 0.55, -25.60], max: [1.46, 3.30, -24.15] }
+      { min: [-3.54, 0.55, -25.60], max: [-0.66, 3.30, -24.15] }
     ],
-    approachPos: [0.0, 2.48, -20.8],
-    approachTarget: [0.0, 2.36, -28.5],
-    insidePos: [0.0, 2.48, -27.4],
-    insideTarget: [0.0, 2.36, -34.8],
+    approachPos: [-2.10, 2.48, -20.8],
+    approachTarget: [-1.40, 2.34, -28.5],
+    insidePos: [-2.10, 2.48, -26.4],
+    insideTarget: [0.40, 2.34, -31.8],
     addApronPad: true
   },
   mcnair: {
@@ -108,7 +108,7 @@ export const BUILDING_SPECS = {
           {
             id: 'MH-100', name: 'Courtyard Entry Atrium', type: 'commons', dept: 'College of Engineering',
             bounds: [-4.2, -29.8, 4.2, -25.35], seats: 12,
-            doors: [{ side: 'N', pos: 0.0, w: 2.6 }, { side: 'S', pos: 0.0, w: 2.8 }],
+            doors: [{ side: 'N', pos: 0.0, w: 2.6 }, { side: 'S', pos: -2.10, w: 2.8 }],
             glassSides: ['S', 'W', 'E'], furnish: 'atrium_monroe',
             telemetry: { tempF: 71.2, co2: 465, occ: '9 / 12', eui: 68, hvac: 'AHU-MH-01 Normal' }
           },
@@ -158,7 +158,7 @@ export const BUILDING_SPECS = {
         assets: [
           { id: 'AHU-MH-01', roomId: 'MH-109', cat: 'hvac', label: 'AHU-MH-01 Air Handler', pos: [12.8, 0.85, -36.8], status: 'Normal · 55°F Supply · 18.4 kW', notes: 'Filter swap due in 24 days · Ready for BAS BACnet link' },
           { id: 'FACP-MH-1', roomId: 'MH-100', cat: 'fire', label: 'Fire Alarm Control Panel', pos: [3.4, 0.85, -26.2], status: 'Clear · Inspected Q2', notes: 'Main courtyard vestibule pull station & strobe loop' },
-          { id: 'ADA-MH-S1', roomId: 'MH-100', cat: 'ada', label: 'ADA Auto-Opener Entry', pos: [0.0, 0.85, -25.6], status: 'Compliant · 36" Clear', notes: 'Connects directly to Inspiration Courtyard north plaza' },
+          { id: 'ADA-MH-S1', roomId: 'MH-100', cat: 'ada', label: 'ADA Auto-Opener Entry', pos: [-3.45, 0.85, -25.9], status: 'Compliant · 36" Clear', notes: 'Connects directly to Inspiration Courtyard north plaza' },
           { id: 'IOT-MH-102', roomId: 'MH-102', cat: 'iot', label: 'LoRaWAN Indoor Comfort Node', pos: [-9.8, 0.85, -26.2], status: '70.6°F · 535 ppm CO2 · 44% RH', notes: 'Mockup sensor slot · Ready for live Scaniverse + LoRaWAN feed' }
         ]
       },
@@ -776,15 +776,15 @@ export class StudioInteriors {
       p.rightPivot.rotation.y = swingDir * p.angle;
     }
 
-    // Seamless Zero-Click Walk-Through Detection (when user walks right up to a door from outside!)
-    if (this.studio.mode === 'perspective' && camPos.y < 5.2) {
-      if (!this.activeBuilding && nearestBldg && nearestDist < 10.5) {
-        // Pre-mount Floor 1 in Enclosed (Doors) mode right behind the clear glass doors as you approach!
+    // Seamless Zero-Click Walk-Through Detection (triggers cleanly ONLY when actually walking up to a door in Walk mode!)
+    if (this.studio.mode === 'perspective' && this.studio.walkMode && camPos.y < 5.0) {
+      if (!this.activeBuilding && nearestBldg && nearestDist < 5.8) {
+        // Pre-mount Floor 1 in Enclosed (Doors) mode right behind the opening glass doors as you walk up!
         this._autoEnteredBuilding = nearestBldg;
         this.activeBuilding = nearestBldg;
         this.activeFloor = 1;
         this.shellMode = 'enclosed';
-        this.isWalkingInside = this.studio.walkMode;
+        this.isWalkingInside = true;
         this._ensureFloorBuilt(nearestBldg, 1);
         this._syncVisibilityAndShells();
         const fl = this._getActiveFloorSpec();
@@ -799,10 +799,10 @@ export class StudioInteriors {
           camPos.z >= fp.z0 - 0.8 && camPos.z <= fp.z1 + 0.8
         );
         const doorDist = Math.hypot(camPos.x - pSpec.doorX, camPos.z - pSpec.doorZ);
-        if (!insideFootprint && doorDist > 12.0 && !this._forcedDoorOpen) {
+        if (!insideFootprint && doorDist > 8.5 && !this._forcedDoorOpen) {
           this._autoEnteredBuilding = null;
           this.exitInterior({ flyHero: false, keepWalk: true });
-        } else if (insideFootprint && this.studio.walkMode) {
+        } else if (insideFootprint) {
           this.isWalkingInside = true;
         }
       }
