@@ -22,10 +22,10 @@ const WGS84_E2 = 2.0 * WGS84_F - WGS84_F * WGS84_F;
 // Mode 2 (OSM Massing): excludes only the 3 modeled building zones so surrounding OSM buildings frame the lot.
 const CUTOUT_GLSL_FN = `
 bool avaInCourtyardCutout(vec2 wp, float includeEastLot) {
-  bool inMain        = (wp.x > -49.0 && wp.x < 20.2 && wp.y > -34.5 && wp.y < 14.5);
-  bool inMonroeNorth = (wp.x > -17.0 && wp.x < 19.0 && wp.y > -55.2 && wp.y <= -34.0);
-  bool inMcNairSouth = (wp.x > -19.2 && wp.x < 10.0 && wp.y >= 14.0 && wp.y < 30.8);
-  bool inEastLot     = (includeEastLot > 0.5) && (wp.x >= 19.0 && wp.x < 45.0 && wp.y > -27.5 && wp.y < 15.5);
+  bool inMain        = (wp.x > -52.2 && wp.x < 21.8 && wp.y > -37.2 && wp.y < 17.2);
+  bool inMonroeNorth = (wp.x > -19.5 && wp.x < 21.0 && wp.y > -58.5 && wp.y <= -34.0);
+  bool inMcNairSouth = (wp.x > -21.5 && wp.x < 12.2 && wp.y >= 14.0 && wp.y < 33.8);
+  bool inEastLot     = (includeEastLot > 0.5) && (wp.x >= 19.0 && wp.x < 46.5 && wp.y > -28.5 && wp.y < 16.5);
   return inMain || inMonroeNorth || inMcNairSouth || inEastLot;
 }
 `;

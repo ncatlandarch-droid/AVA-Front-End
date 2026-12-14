@@ -8,7 +8,7 @@ import { StudioInspector } from './studio-inspector.js?v=30';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=22';
 import { StudioLiving } from './studio-living.js?v=32';
 import { StudioGrass } from './studio-grass.js?v=22';
-import { StudioCampusTiles } from './studio-campus-tiles.js?v=23';
+import { StudioCampusTiles } from './studio-campus-tiles.js?v=24';
 import { StudioXR } from './studio-xr.js?v=14';
 import { StudioDrafting, ZONE_TYPES } from './studio-drafting.js?v=24';
 import { StudioGrading } from './studio-grading.js?v=26';
@@ -19,6 +19,8 @@ import { StudioInteriors, BUILDING_SPECS, SPACE_TYPES, ASSET_CATEGORIES } from '
 import { downloadCourtyardDXF } from './studio-dxf.js?v=14';
 import { StudioSheets } from './studio-sheets.js?v=14';
 import { StudioSplat } from './studio-splat.js?v=14';
+import { StudioSpectralLab } from './studio-spectral-lab.js?v=35';
+import { StudioFieldScans } from './studio-field-scans.js?v=35';
 
 function $(id) {
   return document.getElementById(id);
@@ -102,6 +104,8 @@ async function initStudio() {
   const interiors = new StudioInteriors(studioScene, studioAssets, showToast);
   const sheets = new StudioSheets(studioAssets, drafting, TREE_SPECIES_META, showToast);
   const splat = new StudioSplat(studioScene, studioAssets, showToast);
+  const spectralLab = new StudioSpectralLab({ assets: studioAssets, grading, pathsPlanting, inspector }, showToast);
+  const fieldScans = new StudioFieldScans(studioScene, studioAssets, showToast);
   const avaBridge = new StudioAvaBridge(studioScene, inspector, uiRefs, showToast, {
     getSceneSummary: () => {
       const dp = dayOfYearToDateParts(studioAssets.dayOfYear);
@@ -139,7 +143,8 @@ async function initStudio() {
         intLabels: interiors.labelsGroup.visible,
         intPins: interiors.assetsPinGroup.visible,
         intHi: interiors.highlightGroup.visible,
-        intDoorBadges: interiors.portalBadgesGroup.visible
+        intDoorBadges: interiors.portalBadgesGroup.visible,
+        emlidPins: fieldScans.emlidGroup.visible
       };
       drafting.contoursGroup.visible = false;
       living.waterFlowGroup.visible = false;
@@ -151,6 +156,7 @@ async function initStudio() {
       interiors.assetsPinGroup.visible = false;
       interiors.highlightGroup.visible = false;
       interiors.portalBadgesGroup.visible = false;
+      fieldScans.emlidGroup.visible = false;
       return prev;
     },
     restoreAnalyticalOverlays: (prev) => {
@@ -158,6 +164,7 @@ async function initStudio() {
       drafting.contoursGroup.visible = prev.contours;
       living.waterFlowGroup.visible = prev.water;
       living.circulationGroup.visible = prev.circ;
+      if (typeof prev.emlidPins === 'boolean') fieldScans.emlidGroup.visible = prev.emlidPins;
       grading.overlayGroup.visible = prev.gradingOverlay;
       kit.helperGroup.visible = prev.kitHelper;
       pathsPlanting.helperGroup.visible = prev.ppHelper;
@@ -660,6 +667,9 @@ async function initStudio() {
   $('chkNativePlanting')?.addEventListener('change', (e) => {
     studioAssets.setBedsVisible(e.target.checked);
     inspector.renderDashboardMetrics();
+    spectralLab.nativeSwap75 = e.target.checked;
+    if ($('chkNativeSwap75')) $('chkNativeSwap75').checked = e.target.checked;
+    spectralLab.refresh();
   });
   $('chkContextBuildings')?.addEventListener('change', (e) => studioAssets.setContextVisible(e.target.checked));
   $('chkOrthoApron')?.addEventListener('change', (e) => studioAssets.setOrthoApronVisible(e.target.checked));
@@ -783,6 +793,7 @@ async function initStudio() {
   grading.onChanged = (m) => {
     syncGradingUI(m);
     inspector.renderDashboardMetrics();
+    spectralLab.refresh();
   };
   grading.onAutoEnableContours = () => {
     drafting.setContoursVisible(true);
@@ -952,6 +963,7 @@ async function initStudio() {
   pathsPlanting.onChanged = () => {
     syncPathsPlantUI();
     inspector.renderDashboardMetrics();
+    spectralLab.refresh();
   };
 
   document.querySelectorAll('[data-path-mat]').forEach((btn) => {
@@ -1043,6 +1055,7 @@ async function initStudio() {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-walk-mat]').forEach((b) => b.classList.toggle('active', b === btn));
       const label = studioAssets.setWalkwayMaterial(btn.dataset.walkMat);
+      spectralLab.setWalkMaterial(btn.dataset.walkMat);
       if (label) {
         activeWalkMaterialLabel = label;
         showToast(`Walkway PBR Material: ${label}`);
@@ -1371,8 +1384,110 @@ async function initStudio() {
     }
   });
 
+  // ── Spectral Science, Classroom Lab Puzzles & Tuesday Emlid RTK / GLB Field Scan Controls ──
+  $('chkNativeSwap75')?.addEventListener('change', (e) => {
+    spectralLab.setNativeSwap75(e.target.checked);
+    inspector.renderDashboardMetrics();
+  });
+
+  $('spectroCsvInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const txt = await file.text();
+      const loaded = spectralLab.importSpectroCSV(txt, file.name);
+      showToast(`Loaded spectroradiometer signature "${loaded.label}" (Albedo ${loaded.albedo})`);
+    } catch (err) {
+      showToast(`Spectroradiometer CSV error: ${err.message}`);
+    }
+    e.target.value = '';
+  });
+
+  $('btnExportCanvasLab')?.addEventListener('click', () => spectralLab.exportCanvasLabReport());
+
+  const renderEmlidLabStatus = (sum) => {
+    const badge = $('studioEmlidBadge');
+    const status = $('studioEmlidStatus');
+    const clr = $('btnClearStudioEmlid');
+    if (!sum) {
+      if (badge) { badge.textContent = 'EPSG:6543 · NAVD88'; badge.classList.remove('green'); }
+      if (status) status.textContent = 'Ready for Emlid Flow WGS84 CSV/GeoJSON (EPSG:6543 / NAVD88).';
+      if (clr) clr.style.display = 'none';
+      return;
+    }
+    if (badge) { badge.textContent = `RMS ±${sum.meanHrmsCm} cm`; badge.classList.add('green'); }
+    if (status) {
+      status.textContent = `${sum.label}: ${sum.total} shots (${sum.counts.GCP} GCP · ${sum.counts.TREE} Trees · ${sum.counts.WALL} Walls · ${sum.counts.POLE} Poles · ${sum.counts.INLET} Inlets)`;
+    }
+    if (clr) clr.style.display = '';
+  };
+
+  $('btnPreviewEmlidPilot')?.addEventListener('click', () => {
+    const sum = fieldScans.loadTuesdayPilotPreview();
+    renderEmlidLabStatus(sum);
+    showToast(`Dec 22 Emlid Pilot loaded: ${sum.total} RTK shots (±${sum.meanHrmsCm} cm RMS)`);
+  });
+
+  $('studioEmlidInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const txt = await file.text();
+      const pts = file.name.toLowerCase().endsWith('.csv')
+        ? fieldScans.parseEmlidCSV(txt)
+        : fieldScans.parseGeoJSON(txt);
+      if (!pts.length) throw new Error('No valid coordinate shots found.');
+      const sum = fieldScans.renderEmlidPoints(pts, file.name);
+      renderEmlidLabStatus(sum);
+      showToast(`Imported ${sum.total} Emlid RTK shots from ${file.name}`);
+    } catch (err) {
+      showToast(`Emlid import error: ${err.message}`);
+    }
+    e.target.value = '';
+  });
+
+  $('btnClearStudioEmlid')?.addEventListener('click', () => {
+    fieldScans.clearEmlid();
+    renderEmlidLabStatus(null);
+    showToast('Cleared Emlid RTK markers');
+  });
+
+  $('studioGlbInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const info = await fieldScans.loadCustomGLBFile(file);
+      $('customGlbControls')?.classList.remove('hidden');
+      if ($('customGlbName')) $('customGlbName').textContent = `${info.name} (${(info.triangles / 1000).toFixed(1)}K tris)`;
+    } catch (err) {
+      showToast(`GLB load error: ${err?.message || 'Unsupported mesh format'}`);
+    }
+    e.target.value = '';
+  });
+
+  $('glbOffsetYSlider')?.addEventListener('input', (e) => {
+    const v = parseFloat(e.target.value) || 0;
+    fieldScans.setCustomMeshOffsetY(v);
+    if ($('glbOffsetYOut')) $('glbOffsetYOut').textContent = `${v.toFixed(2)} m`;
+  });
+
+  $('btnToggleCustomGlb')?.addEventListener('click', (e) => {
+    const next = !fieldScans.customMeshGroup.visible;
+    fieldScans.setCustomMeshVisible(next);
+    e.currentTarget.textContent = next ? 'Hide Scan' : 'Show Scan';
+  });
+
+  $('btnRemoveCustomGlb')?.addEventListener('click', () => {
+    fieldScans.clearCustomMesh();
+    $('customGlbControls')?.classList.add('hidden');
+    showToast('Removed custom .GLB scan');
+  });
+
+  $('btnExportCourtyardGLB')?.addEventListener('click', () => fieldScans.exportCourtyardGLB());
+
   syncModeUI();
   applyCalendarDay(172, true);
+  spectralLab.refresh();
 }
 
 initStudio();

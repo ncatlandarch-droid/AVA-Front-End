@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AVA 3D Architectural Studio — Inspiration Courtyard · Think! Design &amp; Planning</title>
+  <title>Aggie Vision 3D Studio (Powered by AVA) — Inspiration Courtyard · Think! Design &amp; Planning</title>
   <meta name="description" content="Standalone Three.js Architectural 3D Studio and True-Scale Orthographic Plan Workspace for Inspiration Courtyard by Think! Design and Planning, LLC." />
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/three-studio.css?v=33" />
+  <link rel="stylesheet" href="css/three-studio.css?v=35" />
 
   <script type="importmap">
     {
@@ -48,13 +48,13 @@
       </div>
       <div class="brand-titles">
         <div class="brand-row">
-          <h1>AVA Architectural 3D Studio</h1>
+          <h1>Aggie Vision 3D Studio</h1>
           <nav class="site-switch-pill" aria-label="Switch 3D Studio site">
             <a href="studio.html" class="site-switch-btn active" aria-current="page">Inspiration Courtyard</a>
             <a href="rttl-studio.html" class="site-switch-btn">ReThinking The Leaf · 66 ac</a>
           </nav>
         </div>
-        <p class="brand-sub">Inspiration Courtyard (v13 PBR + Monroe &amp; McNair Facades) · Think! Design &amp; Planning</p>
+        <p class="brand-sub">Powered by AVA · Inspiration Courtyard (v13 PBR + Spectral &amp; Emlid RTK Lab) · Think! Design &amp; Planning</p>
       </div>
     </div>
 
@@ -283,6 +283,7 @@
         <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="env">Scene</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="interiors">Inside</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="design">Design</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="lab">Lab</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="trees">Trees</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="takeoff">Takeoff</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ddcd">DD/CD</button>
@@ -1015,6 +1016,93 @@
           </div>
         </div>
 
+        <!-- TAB 2B: SPECTRAL SCIENCE, CLASSROOM PUZZLES & TUESDAY EMLID RTK / GLB FIELD SCANS -->
+        <div id="tab-lab" class="tab-pane" role="tabpanel">
+          <!-- 1. Spectral Reflectance & Energy ROI Lab (Dr. Momtanu Chakraborty · Intelligent Agro Systems Lab) -->
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Spectral &amp; Albedo Science</h3>
+              <span class="mini-badge green">Dr. Chakraborty Lab</span>
+            </div>
+            <p class="panel-note">
+              Real VIS–NIR spectral reflectance (450–950 nm), solar albedo, runoff coefficient &amp; cooling ROI synced live to your active paving, canopy &amp; grading.
+            </p>
+            <div class="spec-kpi-grid">
+              <div class="kpi-box"><span>Solar Albedo</span><strong id="specAlbedoVal">0.27</strong></div>
+              <div class="kpi-box"><span>1" Runoff Delta</span><strong id="specRunoffVal">-0%</strong></div>
+              <div class="kpi-box"><span>Peak Surface</span><strong id="specTempVal">104°F</strong></div>
+              <div class="kpi-box"><span>Cooling ROI</span><strong id="specEnergyVal">$0/yr</strong></div>
+            </div>
+            <div id="spectralChartWrap" class="spectral-chart-wrap"></div>
+            <label class="toggle-row" style="margin-top:6px;">
+              <span>
+                <strong>Simulate 75% Lawn -&gt; Piedmont Native Matrix</strong>
+                <small>Tests albedo, runoff capture, Life-Meter (<span id="specLifeVal">39 / 100</span>) &amp; ROI</small>
+              </span>
+              <input type="checkbox" id="chkNativeSwap75" />
+            </label>
+            <label for="spectroCsvInput" class="secondary-btn" style="width:100%;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:4px;">
+              Upload Spectroradiometer Signature (.CSV · 450–950 nm)
+            </label>
+            <input type="file" id="spectroCsvInput" accept=".csv,.txt" class="sr-only" />
+          </div>
+
+          <!-- 2. Interactive Classroom Lab Puzzles (Hydrology / Spectral / Ecology) -->
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Classroom Lab Puzzles</h3>
+              <span id="puzzleScoreBadge" class="mini-badge gold">0 / 3 Verified</span>
+            </div>
+            <p class="panel-note">
+              Problem-based engineering challenges for LA &amp; Biological Engineering courses — solve visually in 3D and export a verified submittal for Canvas.
+            </p>
+            <div id="classroomPuzzlesList" class="puzzle-list" aria-live="polite"></div>
+            <button type="button" id="btnExportCanvasLab" class="primary-btn" style="width:100%;margin-top:6px;">
+              Export Verified Canvas Lab Report (.MD)
+            </button>
+          </div>
+
+          <!-- 3. Tuesday Field Scan Drop-In (Emlid RTK + CloudCompare / Revit GLB + VR Export) -->
+          <div class="panel-group">
+            <div class="group-head">
+              <h3>Emlid RTK &amp; 3D Scan Bridge</h3>
+              <span id="studioEmlidBadge" class="mini-badge">EPSG:6543 · NAVD88</span>
+            </div>
+            <p class="panel-note">
+              Drop centimeter-accurate Emlid Flow points (GCPs, leaf-off tree skeletons, walls, poles) and Maria / Dr. Leila Hashemi Beni .GLB scans right into this courtyard.
+            </p>
+            <button type="button" id="btnPreviewEmlidPilot" class="ava-cta-btn full-width">
+              <span>Preview Dec 22 Leaf-Off Emlid Pilot (14 Shots)</span>
+            </button>
+            <div class="btn-row" style="margin-top:4px;">
+              <label for="studioEmlidInput" class="secondary-btn" style="flex:1;text-align:center;cursor:pointer;">Import Emlid CSV/GeoJSON</label>
+              <input type="file" id="studioEmlidInput" accept=".csv,.geojson,.json" class="sr-only" />
+              <button type="button" id="btnClearStudioEmlid" class="secondary-btn" style="display:none;">Clear Shots</button>
+            </div>
+            <div id="studioEmlidStatus" class="scenario-compare-strip" style="margin-top:6px;">
+              Ready for Emlid Flow WGS84 CSV/GeoJSON (EPSG:6543 / NAVD88).
+            </div>
+
+            <div class="sub-label" style="margin-top:8px;">CloudCompare / Revit Mesh Swap (.GLB) &amp; Unity VR Export</div>
+            <div class="btn-row">
+              <label for="studioGlbInput" class="primary-btn" style="flex:1;text-align:center;cursor:pointer;">Load .GLB Field Scan</label>
+              <input type="file" id="studioGlbInput" accept=".glb,.gltf" class="sr-only" />
+              <button type="button" id="btnExportCourtyardGLB" class="secondary-btn" style="flex:1;">Export .GLB (VR)</button>
+            </div>
+            <div id="customGlbControls" class="hidden" style="margin-top:6px;">
+              <label class="slider-row" for="glbOffsetYSlider">
+                <span id="customGlbName">Loaded Scan Vertical Offset</span>
+                <output id="glbOffsetYOut">0.0 m</output>
+              </label>
+              <input type="range" id="glbOffsetYSlider" min="-3" max="3" step="0.05" value="0" />
+              <div class="btn-row" style="margin-top:4px;">
+                <button type="button" id="btnToggleCustomGlb" class="secondary-btn" style="flex:1;">Hide Scan</button>
+                <button type="button" id="btnRemoveCustomGlb" class="secondary-btn" style="flex:1;">Remove</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- TAB 5: AVA AI RENDER BRIDGE -->
         <div id="tab-render" class="tab-pane" role="tabpanel">
           <div class="panel-group">
@@ -1138,6 +1226,6 @@
   <!-- Toast Container -->
   <div id="studioToast" class="studio-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio/studio-main.js?v=32"></script>
+  <script type="module" src="js/studio/studio-main.js?v=35"></script>
 </body>
 </html>

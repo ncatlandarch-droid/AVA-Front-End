@@ -670,6 +670,19 @@ window.GEO = (() => {
     hubBtn.onmouseleave = () => { hubBtn.style.background = 'rgba(6, 78, 114, 0.94)'; };
     leftDock.appendChild(hubBtn);
 
+    // NC A&T Research Farm Plots & Shared Lab Equipment Hub
+    const farmBtn = _btn('agriculture', 'Farm Plots', () => {
+      if (window.NCAT_FARM_PLOTS && typeof window.NCAT_FARM_PLOTS.togglePanel === 'function') {
+        window.NCAT_FARM_PLOTS.togglePanel();
+      }
+    });
+    farmBtn.id = 'btnFarmPlotsHub';
+    farmBtn.style.background = 'rgba(13, 88, 62, 0.94)';
+    farmBtn.style.border = '1px solid rgba(52, 211, 153, 0.65)';
+    farmBtn.onmouseenter = () => { farmBtn.style.background = 'rgba(18, 114, 80, 0.98)'; };
+    farmBtn.onmouseleave = () => { farmBtn.style.background = 'rgba(13, 88, 62, 0.94)'; };
+    leftDock.appendChild(farmBtn);
+
     // Reset view
     hud.appendChild(_btn('home', 'Campus', () => _cemResetView()));
 
