@@ -260,7 +260,7 @@ function buildProjectsGallery() {
             <button type="button" class="project-card-btn" onclick="event.stopPropagation(); openDesignSheet('${c.id}'); switchView('map');">
               <span class="material-symbols-outlined" aria-hidden="true">brush</span> Start Design with AVA
             </button>
-            ${c.id === 'inspiration-courtyard' ? `<a href="studio.html" class="project-card-studio-btn" onclick="event.stopPropagation()" title="Open Interactive 3D Architectural Studio"><span class="material-symbols-outlined" aria-hidden="true">view_in_ar</span> 3D Studio</a>` : ''}
+            ${c.studioUrl ? `<a href="${esc(c.studioUrl)}" class="project-card-studio-btn" onclick="event.stopPropagation()" title="Open Interactive 3D Studio for ${esc(c.shortName)}"><span class="material-symbols-outlined" aria-hidden="true">view_in_ar</span> ${esc(c.studioLabel || '3D Studio')}</a>` : ''}
           </div>
         </div>
       </div>`);
@@ -332,6 +332,39 @@ function openDesignSheet(siteId) {
 
   document.getElementById('sheetSiteName').textContent = config.shortName;
   document.getElementById('iterationBadge').textContent = 'Iteration 0';
+
+  // Wire alternate baseline view switcher (e.g., Whole 66.1-Ac Parcel vs Phase 1 Barn Close-Up) & 3D Studio pill
+  const viewSw = document.getElementById('sheetViewSwitcher');
+  if (viewSw) {
+    if (config.alternateBaselines) {
+      const activeKey = config._activeBaselineKey || config.defaultBaselineView || Object.keys(config.alternateBaselines)[0];
+      config._activeBaselineKey = activeKey;
+      const activeAlt = config.alternateBaselines[activeKey];
+      if (activeAlt) {
+        config.baselineImage = activeAlt.image;
+        if (activeAlt.siteContext) config.siteContext = activeAlt.siteContext;
+      }
+      viewSw.innerHTML = Object.entries(config.alternateBaselines).map(([k, v]) =>
+        `<button type="button" class="sheet-view-btn ${k === activeKey ? 'active' : ''}" onclick="switchSiteBaselineView('${k}')">${escapeHTML(v.label)}</button>`
+      ).join('');
+      viewSw.style.display = 'inline-flex';
+    } else {
+      viewSw.style.display = 'none';
+      viewSw.innerHTML = '';
+    }
+  }
+  const sheetStudioBtn = document.getElementById('sheetOpen3DStudio');
+  if (sheetStudioBtn) {
+    if (config.studioUrl) {
+      sheetStudioBtn.href = config.studioUrl;
+      const lbl = document.getElementById('sheetOpen3DStudioLabel');
+      if (lbl) lbl.textContent = config.studioLabel || '3D Studio';
+      sheetStudioBtn.style.display = 'inline-flex';
+    } else {
+      sheetStudioBtn.style.display = 'none';
+    }
+  }
+
   const baseImgEl = document.getElementById('baselineImg');
   if (baseImgEl) {
     baseImgEl.src = config.baselineImage;
@@ -1418,11 +1451,29 @@ function openSiteCard(siteId) {
   document.getElementById('siteCardDesignBtn').onclick = () => { closeModal('siteCardModal'); openDesignSheet(siteId); };
   const studioBtn = document.getElementById('siteCardStudioBtn');
   if (studioBtn) {
-    studioBtn.style.display = siteId === 'inspiration-courtyard' ? 'inline-flex' : 'none';
+    if (config.studioUrl) {
+      studioBtn.href = config.studioUrl;
+      studioBtn.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">view_in_ar</span> ${escapeHTML(config.studioLabel || '3D Studio')}`;
+      studioBtn.style.display = 'inline-flex';
+    } else {
+      studioBtn.style.display = 'none';
+    }
   }
   openModal('siteCardModal');
 }
 window.openSiteCard = openSiteCard;
+
+function switchSiteBaselineView(viewKey) {
+  const config = SITE_CONFIGS[state.activeSite];
+  if (!config || !config.alternateBaselines || !config.alternateBaselines[viewKey]) return;
+  config._activeBaselineKey = viewKey;
+  const alt = config.alternateBaselines[viewKey];
+  config.baselineImage = alt.image;
+  if (alt.siteContext) config.siteContext = alt.siteContext;
+  openDesignSheet(state.activeSite);
+  showToast(`Switched baseline to ${alt.label}`, 'info');
+}
+window.switchSiteBaselineView = switchSiteBaselineView;
 
 // ========== SCORE-CHANGE FEEDBACK ==========
 function generateScoreFeedback(oldScores, newScores, totalScore, currentPrompt) {

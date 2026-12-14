@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- Styles -->
-  <link rel="stylesheet" href="styles.css?v=20261213c">
+  <link rel="stylesheet" href="styles.css?v=20261213d">
   <!-- Favicons -->
   <link rel="icon" type="image/png" href="favicon.png" sizes="512x512" />
   <link rel="apple-touch-icon" href="favicon.png" />
@@ -233,6 +233,13 @@
         <span class="sheet-iteration-badge" id="iterationBadge">Iteration 0</span>
       </div>
       <div class="sheet-header-actions">
+        <!-- Alternate Baseline View Switcher (e.g., Whole 66.1-Ac Parcel vs Phase 1 Barn Close-Up) -->
+        <div id="sheetViewSwitcher" class="sheet-view-switcher" style="display:none" role="group" aria-label="Switch baseline view"></div>
+        <!-- 1-Click Launch Dedicated 3D Studio for this site -->
+        <a id="sheetOpen3DStudio" href="studio.html" class="sheet-studio-pill" style="display:none" title="Open Interactive 3D Studio for this site">
+          <span class="material-symbols-outlined" aria-hidden="true">view_in_ar</span>
+          <span id="sheetOpen3DStudioLabel">3D Studio</span>
+        </a>
         <!-- AVA Voice Toggle — global mute/unmute with SVG state icons -->
         <button class="sheet-voice-btn ava-voice-toggle" id="sheetVoiceToggle"
                 onclick="window.AVA_TTS && AVA_TTS.toggleMute()"
@@ -951,7 +958,7 @@
   <!-- Scripts — Load order: i18n → configs → geo → community → modules → app (orchestrator) -->
   <!-- Version: 20260914 — updated cache bust -->
   <script src="js/i18n.js?v=20260914"></script>
-  <script src="js/site-configs.js?v=20261213"></script>
+  <script src="js/site-configs.js?v=20261213d"></script>
   <script src="geo.js?v=20261202g"></script>
   <script src="js/geo-layers.js?v=20261130"></script>
   <script src="community.js?v=20261213b"></script>
@@ -977,7 +984,7 @@
   <script src="js/ava-commands.js?v=20260914"></script>
   <script src="js/plant-database.js?v=20260919"></script>
   <script src="js/eco-fit.js?v=20260919"></script>
-  <script src="app.js?v=20261213b"></script>
+  <script src="app.js?v=20261213d"></script>
   <script src="js/phone-mode.js?v=20261011"></script>
   <script src="cre-publish.js?v=20260914"></script>
   <!-- Mobile AVA Chat FAB + Slide-up Panel -->

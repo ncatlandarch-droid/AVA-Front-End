@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AVA 3D Estate Studio — ReThinking The Leaf (66.1 ac) · Think! Design &amp; Planning</title>
+  <meta name="description" content="Interactive 66.1-acre 3D contoured terrain digital twin for ReThinking The Leaf (Parcel 84-33, 240 Halifax Rd, Lawrenceville, VA) with GIS suitability overlays and AVA AI rendering." />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/three-studio.css?v=33" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="studio-header" role="banner">
+    <div class="studio-brand">
+      <a href="index.html" id="btnBackGeoscope" class="brand-back" aria-label="Return to AVA Geoscope">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5" /><path d="M12 19l-7-7 7-7" />
+        </svg>
+        <span>Geoscope</span>
+      </a>
+      <div class="brand-divider" aria-hidden="true"></div>
+      <nav class="site-switch-pill" aria-label="Switch 3D Studio site">
+        <a href="studio.html" class="site-switch-btn">Inspiration Courtyard</a>
+        <a href="rttl-studio.html" class="site-switch-btn active" aria-current="page">ReThinking The Leaf · 66 ac</a>
+      </nav>
+    </div>
+
+    <nav class="mode-switcher" aria-label="Viewport projection mode">
+      <button type="button" id="btnMode3D" class="mode-btn active" aria-pressed="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />
+        </svg>
+        <span>3D Estate</span>
+      </button>
+      <button type="button" id="btnModeOrtho" class="mode-btn" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M9 21V9" />
+        </svg>
+        <span>2D Master Plan</span>
+      </button>
+      <button type="button" id="btnWalkMode" class="mode-btn" aria-pressed="false" title="First-Person Walk (WASD + drag look)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="5" r="2" /><path d="M9 20l2-6 3 2v4M13 10l-2 4-3-1M14 10l3 2" />
+        </svg>
+        <span>Walk</span>
+      </button>
+    </nav>
+
+    <div class="header-actions">
+      <button type="button" id="btnSnapshot" class="ghost-btn" title="Save clean PNG viewport snapshot">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+        <span>Snapshot</span>
+      </button>
+      <button type="button" id="btnRenderAVA" class="ava-cta-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
+        </svg>
+        <span>Render in AVA</span>
+      </button>
+      <button type="button" id="btnToggleDrawer" class="icon-btn" aria-expanded="true" aria-controls="studioDrawer" title="Toggle Estate Studio Panel">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2" /><path d="M15 3v18" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="studio-main">
+    <section id="studioCanvasWrap" class="canvas-stage" aria-label="66.1-Acre ReThinking The Leaf 3D Viewport">
+      <canvas id="studioCanvas"></canvas>
+
+      <div id="loadingOverlay" class="loading-overlay" role="status" aria-live="polite">
+        <div class="loading-card">
+          <div class="loading-spinner" aria-hidden="true"></div>
+          <h2 id="loadingTitle">Building 66.1-Acre Estate Digital Twin</h2>
+          <p id="loadingSub">Loading Parcel 84-33 contours, GIS drapes &amp; hydrology...</p>
+          <div class="loading-track">
+            <div id="loadingBar" class="loading-bar" style="width: 10%;"></div>
+          </div>
+          <span id="loadingPct" class="loading-pct">10%</span>
+        </div>
+      </div>
+
+      <!-- Top-Left Live 66.1-Acre Estate Metrics HUD -->
+      <div class="hud-topleft" aria-label="Live 66.1-acre estate metrics">
+        <div class="metric-chip">
+          <span class="chip-label">Parcel 84-33</span>
+          <strong>66.1 Acres · 54 ft Relief</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="chip-label">Program</span>
+          <strong id="hudPlacedCount">0 items · 0.00 ac</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="chip-label">Est. SITES v2</span>
+          <strong id="hudSitesEst" class="accent-green">84 / 200</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="chip-label">RS Means Est.</span>
+          <strong id="hudCostEst">$0</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="chip-label">GIS Check</span>
+          <strong id="hudGisFlags">All Clear</strong>
+        </div>
+      </div>
+
+      <!-- Bottom-Center Camera Presets Bar -->
+      <div class="hud-bottom-cams" aria-label="Estate camera viewpoints">
+        <button type="button" class="cam-pill" data-cam="whole-estate">1 Whole 66-Ac Estate</button>
+        <button type="button" class="cam-pill" data-cam="ortho-plan">2 Top-Down Plan</button>
+        <button type="button" class="cam-pill" data-cam="halifax-arrival">3 Halifax Rd Entry</button>
+        <button type="button" class="cam-pill" data-cam="barn-hub">4 Barn &amp; Phase 1 Hub</button>
+        <button type="button" class="cam-pill" data-cam="north-ridge">5 Upland Lavender Ridge</button>
+        <button type="button" class="cam-pill" data-cam="south-wetland">6 Southern Wetland Creek</button>
+      </div>
+    </section>
+
+    <!-- Right Estate Inspector & GIS Design Drawer -->
+    <aside id="studioDrawer" class="studio-drawer" aria-label="ReThinking The Leaf Estate Controls">
+      <div class="drawer-scroll">
+
+        <!-- 1. 66-Acre Master Plan Presets -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h3>66.1-Acre Master Plan Alternatives</h3>
+            <span class="panel-tag">Parcel 84-33</span>
+          </div>
+          <div class="rttl-preset-row">
+            <button type="button" class="rttl-preset-btn" data-preset="working-farm">Working Farm + Lavender</button>
+            <button type="button" class="rttl-preset-btn" data-preset="agrotherapy">Agrotherapy + Wetlands</button>
+            <button type="button" class="rttl-preset-btn active" data-preset="full-masterplan">Full 10-Zone Master Plan</button>
+          </div>
+        </section>
+
+        <!-- 2. GIS Terrain Drape & 3D Overlays -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h3>GIS Terrain Drape &amp; Layers</h3>
+            <span class="panel-tag">240 Halifax Rd</span>
+          </div>
+          <div class="rttl-drape-grid">
+            <button type="button" class="rttl-drape-btn active" data-drape="composite">Composite Aerial</button>
+            <button type="button" class="rttl-drape-btn" data-drape="topo">2-ft Contours</button>
+            <button type="button" class="rttl-drape-btn" data-drape="hydro">Hydrology &amp; Slope</button>
+            <button type="button" class="rttl-drape-btn" data-drape="soils">SSURGO Soils</button>
+          </div>
+          <div class="rttl-toggle-grid">
+            <label class="rttl-chk"><input type="checkbox" id="chkLayerParcel" checked /><span>66.1-Ac Parcel Outline</span></label>
+            <label class="rttl-chk"><input type="checkbox" id="chkLayerDrainage" checked /><span>NHD Streams &amp; Flow</span></label>
+            <label class="rttl-chk"><input type="checkbox" id="chkLayerExisting" checked /><span>Barn, Home &amp; Roads</span></label>
+            <label class="rttl-chk"><input type="checkbox" id="chkLayerForest" checked /><span>3D Piedmont Forest</span></label>
+            <label class="rttl-chk"><input type="checkbox" id="chkLayerContours" /><span>3D USGS Contours</span></label>
+            <label class="rttl-chk"><input type="checkbox" id="chkLayerConstraints" /><span>Wet/Steep/Septic Risks</span></label>
+            <label class="rttl-chk"><input type="checkbox" id="chkLayerSuitability" /><span>Suitability Zones</span></label>
+          </div>
+          <div class="rttl-sliders">
+            <label class="rttl-slider-row">
+              <span>Terrain Relief</span>
+              <input type="range" id="reliefSlider" min="1.0" max="3.0" step="0.2" value="1.8" />
+              <strong id="reliefLabel">1.8x</strong>
+            </label>
+            <label class="rttl-slider-row">
+              <span>Sun Time</span>
+              <input type="range" id="sunSlider" min="7.0" max="18.5" step="0.25" value="15.2" />
+              <strong id="sunTimeLabel">3:12 PM</strong>
+            </label>
+          </div>
+        </section>
+
+        <!-- 3. Place 3D Program Elements Anywhere Inside the 66.1 Acres -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h3>3D Estate Program Kit</h3>
+            <span class="panel-tag">GIS Validated</span>
+          </div>
+          <p id="kitPlacementHint" class="panel-hint">Click an element below, then click the 3D terrain to place it inside the 66.1-acre parcel.</p>
+          <div id="rttlKitGrid" class="rttl-kit-grid"></div>
+          <div id="selectionInfo" class="rttl-sel-box"></div>
+          <div class="rttl-edit-row">
+            <button type="button" id="btnRotateLeft" class="mini-btn" title="Rotate -15 deg (Q)">Rotate -15°</button>
+            <button type="button" id="btnRotateRight" class="mini-btn" title="Rotate +15 deg (E)">Rotate +15°</button>
+            <button type="button" id="btnDeleteSelected" class="mini-btn danger">Delete</button>
+            <button type="button" id="btnClearEstate" class="mini-btn">Clear All</button>
+          </div>
+        </section>
+
+        <!-- 4. 1-Click 3D Viewport -> AVA AI Architectural Renderer -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h3>Render This 3D Angle in AVA AI</h3>
+            <span class="panel-tag">1:1 Lock</span>
+          </div>
+          <textarea id="avaPromptInput" class="ava-prompt-box" rows="2" placeholder="Optional direction (leave blank for faithful photoreal cleanup of your exact 66.1-acre 3D layout)..."></textarea>
+          <button type="button" id="btnRunAvaRender" class="ava-run-btn">Render 66.1-Acre View in AVA AI</button>
+          <div id="avaRenderStatus" class="ava-status hidden">
+            <div class="mini-spinner"></div>
+            <span id="avaRenderStatusText">Rendering...</span>
+          </div>
+          <div id="avaPreviewCard" class="ava-preview hidden">
+            <img id="avaPreviewThumb" alt="Rendered 66.1-acre estate visualization" />
+            <div class="ava-preview-actions">
+              <button type="button" id="btnOpenCompare" class="mini-btn">Compare Before/After</button>
+              <button type="button" id="btnDownloadRender" class="mini-btn">Download PNG</button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+  </main>
+
+  <!-- Before / After AVA AI Compare Modal -->
+  <div id="avaCompareModal" class="compare-modal hidden" role="dialog" aria-modal="true" aria-label="Before and After 66.1-Acre Render Comparison">
+    <div class="compare-card">
+      <div class="compare-head">
+        <h3>AVA AI 66.1-Acre Estate Visualization — 3D Model vs. Photoreal Render</h3>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="btnModalDownload" class="ghost-btn">Download PNG</button>
+          <button type="button" id="btnCloseCompare" class="icon-btn" aria-label="Close comparison">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="compare-stage">
+        <img id="compareAfterImg" class="compare-img" alt="AVA AI photorealistic render" />
+        <div id="compareBeforeClip" class="compare-before-clip" style="clip-path: inset(0 50% 0 0);">
+          <img id="compareBeforeImg" class="compare-img" alt="3D estate model viewport" />
+        </div>
+        <div id="compareDivider" class="compare-divider" style="left:50%;"></div>
+        <input id="compareSlider" class="compare-range" type="range" min="0" max="100" value="50" aria-label="Slide to compare 3D model and AVA AI render" />
+      </div>
+    </div>
+  </div>
+
+  <div id="studioToastStack" class="studio-toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="js/studio/studio-rttl.js?v=1"></script>
+</body>
+</html>

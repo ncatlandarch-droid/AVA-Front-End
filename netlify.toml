@@ -27,6 +27,11 @@
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
 
+[[headers]]
+  for = "/rttl-studio.html"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
 [functions."gis-proxy"]
   timeout = 26
 

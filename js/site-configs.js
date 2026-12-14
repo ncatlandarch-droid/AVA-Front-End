@@ -151,6 +151,7 @@ const SITE_CONFIGS = {
   },
   'inspiration-courtyard': {
     id: 'inspiration-courtyard', name: 'Inspiration Courtyard', shortName: 'Inspiration Courtyard',
+    studioUrl: 'studio.html', studioLabel: '3D Studio',
     college: 'College of Engineering', slogan: 'Digital Twin for Inspiration Courtyard',
     baselineImage: 'baselines/inspiration-courtyard.jpg',
     metrics: {
@@ -434,11 +435,26 @@ const SITE_CONFIGS = {
     id: 'rethinking-the-leaf',
     excludeFromCampusOverview: true,
     isTopDownAerial: true,
+    studioUrl: 'rttl-studio.html',
+    studioLabel: '66-Ac 3D Studio',
     name: 'ReThinking The Leaf — Agrotherapy & Agritourism Estate',
     shortName: 'ReThinking The Leaf',
     college: 'Prisscise Property Ventures, LLC · Think! Design & Planning (Lawrenceville, VA)',
     slogan: '66-Acre Agrotherapy, Lavender & Regenerative Agritourism Digital Twin',
-    baselineImage: 'baselines/rethinking-the-leaf.jpg',
+    baselineImage: 'baselines/rethinking-the-leaf-estate.jpg',
+    defaultBaselineView: 'estate',
+    alternateBaselines: {
+      estate: {
+        label: 'Whole 66.1-Ac Parcel',
+        image: 'baselines/rethinking-the-leaf-estate.jpg',
+        siteContext: 'ReThinking The Leaf — ENTIRE 66.1-acre estate at 240 Halifax Road, Lawrenceville, VA (Parcel 84-33, Brunswick County) shown from straight top-down aerial satellite view with the red dashed property boundary outline, 2-ft/10-ft elevation contours (266 ft to 320 ft), NHD drainage streams (blue), Halifax Road along the north/east edge, existing homestead & weathered red-roof barn at mid-right, sun-drenched post-2017 cutover upland clearing across the north & center, and mature bottomland pine/hardwood wetland forest along the south. STRICTLY PRESERVE the exact 90-degree top-down aerial framing, surrounding roads, neighboring properties outside the parcel, and keep ALL new landscape/farm/cabin/boardwalk program elements cleanly INSIDE the red dashed 66.1-acre parcel boundary while respecting the drainage streams and mature forest corridors.'
+      },
+      barn: {
+        label: 'Phase 1 Barn Close-Up',
+        image: 'baselines/rethinking-the-leaf.jpg',
+        siteContext: 'ReThinking The Leaf — Phase 1 barn clearing close-up at 240 Halifax Road, Lawrenceville, VA captured from a straight top-down 90-degree nadir DJI Matrice 4E RTK drone survey showing the existing weathered red-roof agricultural barn (lower-right), gravel entrance drive and two white propane tanks (upper-right), corner of existing house (bottom-right), sunlit open clearing (center), and lush surrounding Virginia Piedmont pine and mixed hardwood forest edge (left). STRICTLY PRESERVE the exact 90-degree top-down nadir camera angle AND keep the existing house corner, weathered red-roof barn footprint, gravel driveway alignment, propane tanks, and mature perimeter tree line locked in their exact positions and scale. Implement strictly the specific design elements requested in the user prompt and leave all other pasture, buildings, and forest untouched.'
+      }
+    },
     metrics: {
       totalArea: 2874960,
       totalAreaAcres: 66.0,
@@ -502,7 +518,7 @@ const SITE_CONFIGS = {
       { value: '3,023 RTK', label: 'Drone Photos' },
       { value: '84/200', label: 'Baseline' }
     ],
-    siteContext: 'ReThinking The Leaf — a 66-acre rural agrotherapy, lavender, and agritourism estate at 240 Halifax Road, Lawrenceville, VA (Brunswick County). Captured from a straight top-down 90-degree nadir DJI Matrice 4E RTK drone survey showing the existing weathered red-roof agricultural barn (lower-right), gravel entrance drive and two white propane tanks (upper-right), corner of existing house (bottom-right), sunlit open clearing (center), and lush surrounding Virginia Piedmont pine and mixed hardwood forest edge (left). STRICTLY PRESERVE the exact 90-degree top-down nadir camera angle AND keep the existing house corner, weathered red-roof barn footprint, gravel driveway alignment, propane tanks, and mature perimeter tree line locked in their exact positions and scale. Implement strictly the specific design elements requested in the user prompt and leave all other pasture, buildings, and forest untouched.',
+    siteContext: 'ReThinking The Leaf — ENTIRE 66.1-acre estate at 240 Halifax Road, Lawrenceville, VA (Parcel 84-33, Brunswick County) shown from straight top-down aerial satellite view with the red dashed property boundary outline, 2-ft/10-ft elevation contours (266 ft to 320 ft), NHD drainage streams (blue), Halifax Road along the north/east edge, existing homestead & weathered red-roof barn at mid-right, sun-drenched post-2017 cutover upland clearing across the north & center, and mature bottomland pine/hardwood wetland forest along the south. STRICTLY PRESERVE the exact 90-degree top-down aerial framing, surrounding roads, neighboring properties outside the parcel, and keep ALL new landscape/farm/cabin/boardwalk program elements cleanly INSIDE the red dashed 66.1-acre parcel boundary while respecting the drainage streams and mature forest corridors.',
     team: [
       { name: 'Shardell Gerald', role: 'Owner · RTTL Holdings' },
       { name: 'William "Chris" Harrison', role: 'Principal LA · Think! Design & Planning (USDA TSP)' },

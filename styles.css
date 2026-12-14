@@ -204,6 +204,54 @@ html, body { height: 100%; overflow: hidden; font-family: var(--font-family); ba
   filter: brightness(1.14);
   transform: translateY(-1px);
 }
+.sheet-view-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+.sheet-view-btn {
+  padding: 5px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.sheet-view-btn:hover { background: rgba(0, 70, 132, 0.1); color: #002B52; }
+.sheet-view-btn.active {
+  background: #004684;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 70, 132, 0.25);
+}
+.sheet-studio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #003875, #002347);
+  color: #ffffff;
+  border: 1.5px solid #FDB927;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.sheet-studio-pill .material-symbols-outlined { font-size: 17px; color: #FDB927; }
+.sheet-studio-pill:hover {
+  background: linear-gradient(135deg, #FDB927, #f59e0b);
+  color: #0b1324;
+}
+.sheet-studio-pill:hover .material-symbols-outlined { color: #0b1324; }
 .top-btn:hover { background: rgba(255,255,255,0.2); color: #fff; border-color: rgba(255,255,255,0.35); }
 .top-btn.active { background: rgba(255,255,255,0.2); color: #fff; border-color: rgba(255,255,255,0.4); }
 .top-btn .material-symbols-outlined { font-size: 20px; }
