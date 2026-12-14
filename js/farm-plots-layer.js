@@ -195,7 +195,7 @@ window.NCAT_FARM_PLOTS = (() => {
     style.id = 'farmPlotsStyles';
     style.textContent = `
       .farm-hub-panel {
-        position: absolute; top: 62px; left: 16px; width: 372px; max-height: calc(100% - 86px);
+        position: absolute; top: 112px; left: 16px; width: 372px; max-height: calc(100% - 128px);
         background: rgba(7, 17, 36, 0.95); backdrop-filter: blur(18px);
         border: 1px solid rgba(52, 211, 153, 0.45); border-radius: 16px;
         box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55); color: #f8fafc;
