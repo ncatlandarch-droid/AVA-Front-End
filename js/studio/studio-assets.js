@@ -81,6 +81,8 @@ export class StudioAssets {
     this._bedLayers = {}; // { shrub, sedge, muhly, perennial }
     this._swayDummy = new THREE.Object3D();
     this._raycaster = new THREE.Raycaster();
+    this._pavingWetnessUniform = { value: 0.0 };
+    this._cinemaPatinaUniform = { value: 1.0 };
   }
 
   async loadAll(onProgress = () => {}) {
@@ -191,15 +193,24 @@ export class StudioAssets {
     mat.customProgramCacheKey = () => 'ava-velvety-mowed-turf-v23';
   }
 
-  _applyMacroGroundBreakup(mat, strength = 0.14, dualScaleBlend = 0.34) {
-    // Lumion-style dual-scale anti-tiling shader + macro world-space weathering mottling!
-    // Samples the albedo map at a secondary rotated/scaled frequency to kill grid repetition cleanly.
+  _applyMacroGroundBreakup(mat, strength = 0.14, dualScaleBlend = 0.34, allowPuddles = true) {
+    // Lumion + Afterlight-inspired dual-scale anti-tiling shader + world-space patina weathering
+    // + dynamic mirror-smooth Fresnel rain puddles on horizontal walks during Rain/Storm!
+    const wetnessU = this._pavingWetnessUniform;
+    const patinaU = this._cinemaPatinaUniform;
     mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uAvaWetness = wetnessU;
+      shader.uniforms.uAvaPatina = patinaU;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vAvaWorldPos;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvAvaWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        .replace('#include <common>', '#include <common>\nvarying vec3 vAvaWorldPos;\nvarying float vAvaWorldNormY;')
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>
+          vAvaWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vAvaWorldNormY = normalize(mat3(modelMatrix) * objectNormal).y;`
+        );
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vAvaWorldPos;')
+        .replace('#include <common>', '#include <common>\nuniform float uAvaWetness;\nuniform float uAvaPatina;\nvarying vec3 vAvaWorldPos;\nvarying float vAvaWorldNormY;')
         .replace(
           '#include <map_fragment>',
           `#ifdef USE_MAP
@@ -219,10 +230,58 @@ export class StudioAssets {
           float avaM1 = sin(vAvaWorldPos.x * 0.27 + cos(vAvaWorldPos.z * 0.23)) * cos(vAvaWorldPos.z * 0.31 - sin(vAvaWorldPos.x * 0.19));
           float avaM2 = sin(vAvaWorldPos.x * 0.78 - vAvaWorldPos.z * 0.64) * 0.5;
           float avaTone = 1.0 + (avaM1 * 0.65 + avaM2 * 0.35) * ${strength.toFixed(3)};
-          diffuseColor.rgb *= vec3(avaTone, 1.0 + (avaTone - 1.0) * 0.85, 1.0 + (avaTone - 1.0) * 1.15);`
+          diffuseColor.rgb *= vec3(avaTone, 1.0 + (avaTone - 1.0) * 0.85, 1.0 + (avaTone - 1.0) * 1.15);
+
+          // World-space architectural concrete patina & hairline 5-ft expansion joint weathering
+          float avaFlat = smoothstep(0.62, 0.86, vAvaWorldNormY);
+          if (uAvaPatina > 0.5) {
+            float jx = abs(fract(vAvaWorldPos.x / 1.524 + 0.5) - 0.5);
+            float jz = abs(fract(vAvaWorldPos.z / 1.524 + 0.5) - 0.5);
+            float jointMask = (1.0 - smoothstep(0.0, 0.016, min(jx, jz))) * avaFlat;
+            float grimeWave = 0.5 + 0.5 * sin(vAvaWorldPos.x * 1.15 + sin(vAvaWorldPos.z * 0.92));
+            diffuseColor.rgb *= (1.0 - jointMask * (0.09 + grimeWave * 0.06));
+          }
+
+          // Organic Fresnel rain puddles across horizontal micro-depressions when wet
+          float avaPuddle = 0.0;
+          ${allowPuddles ? `
+          if (uAvaWetness > 0.01) {
+            float pF1 = sin(vAvaWorldPos.x * 0.42 + cos(vAvaWorldPos.z * 0.38)) * cos(vAvaWorldPos.z * 0.46 - sin(vAvaWorldPos.x * 0.31));
+            float pF2 = sin(vAvaWorldPos.x * 1.12 - vAvaWorldPos.z * 0.96) * 0.35;
+            float pField = (pF1 * 0.68 + pF2 * 0.32) * 0.5 + 0.5;
+            float pThresh = mix(0.74, 0.44, clamp(uAvaWetness, 0.0, 1.0));
+            avaPuddle = smoothstep(pThresh, pThresh + 0.14, pField) * avaFlat * clamp(uAvaWetness, 0.0, 1.0);
+            // Wet porous stone darkens subtly; standing water pools darken slightly deeper
+            diffuseColor.rgb *= mix(1.0, 0.78, uAvaWetness * 0.55 + avaPuddle * 0.45);
+          }` : ''}`
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+          if (uAvaPatina > 0.5) {
+            float patRough = 0.5 + 0.5 * sin(vAvaWorldPos.x * 0.62 - cos(vAvaWorldPos.z * 0.55));
+            roughnessFactor = clamp(roughnessFactor * mix(0.86, 1.05, patRough), 0.18, 0.98);
+          }
+          ${allowPuddles ? `
+          if (uAvaWetness > 0.01) {
+            // Damp concrete = satin 0.34, standing rain puddles = mirror-smooth 0.04!
+            float dampR = mix(roughnessFactor, 0.34, clamp(uAvaWetness, 0.0, 1.0));
+            roughnessFactor = mix(dampR, 0.04, avaPuddle);
+          }` : ''}`
+        )
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
+          ${allowPuddles ? `
+          if (avaPuddle > 0.02) {
+            // Grazing-angle Fresnel sky shimmer on mirror rain puddles
+            vec3 pView = normalize(vViewPosition);
+            float pFresnel = pow(1.0 - clamp(dot(geometryNormal, pView), 0.0, 1.0), 3.4);
+            reflectedLight.indirectSpecular += vec3(0.55, 0.66, 0.78) * (avaPuddle * (0.14 + pFresnel * 0.52));
+          }` : ''}`
         );
     };
-    mat.customProgramCacheKey = () => `ava-antitile-ground-${strength}-${dualScaleBlend}`;
+    mat.customProgramCacheKey = () => `ava-antitile-cinema-${strength}-${dualScaleBlend}-${allowPuddles ? 'p' : 'n'}`;
   }
 
   _applyLeafTranslucencyShader(mat, enableCrownAO = true) {
@@ -666,6 +725,18 @@ export class StudioAssets {
     if (this._apronSnowUniform) this._apronSnowUniform.value = v;
     if (this._horizonMesh?.material?.color) {
       this._horizonMesh.material.color.setHex(0x627058).lerp(new THREE.Color(0xdce6f0), v * 0.88);
+    }
+  }
+
+  setPavingWetness(amount01) {
+    if (this._pavingWetnessUniform) {
+      this._pavingWetnessUniform.value = THREE.MathUtils.clamp(Number(amount01) || 0, 0, 1);
+    }
+  }
+
+  setCinemaPatinaEnabled(enabled) {
+    if (this._cinemaPatinaUniform) {
+      this._cinemaPatinaUniform.value = enabled ? 1.0 : 0.0;
     }
   }
 

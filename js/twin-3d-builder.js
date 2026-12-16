@@ -1105,7 +1105,10 @@ USER DESIGN REQUEST: ${promptText}`;
 
   function openPanel() {
     if (window.TWIN_LAYERS && typeof window.TWIN_LAYERS.closePanel === 'function') window.TWIN_LAYERS.closePanel();
+    if (window.NCAT_FARM_PLOTS && typeof window.NCAT_FARM_PLOTS.setOpen === 'function') window.NCAT_FARM_PLOTS.setOpen(false);
     _panelOpen = true;
+    const btn = document.getElementById('btnBuild3DHere');
+    if (btn) { btn.classList.add('is-active'); btn.setAttribute('aria-pressed', 'true'); }
     if (!_anchor || !_objects.length) {
       recenterAnchor();
     }
@@ -1116,6 +1119,8 @@ USER DESIGN REQUEST: ${promptText}`;
 
   function closePanel() {
     _panelOpen = false;
+    const btn = document.getElementById('btnBuild3DHere');
+    if (btn) { btn.classList.remove('is-active'); btn.setAttribute('aria-pressed', 'false'); }
     disablePickSpot();
     const p = document.getElementById('twin3dPanel');
     if (p) p.style.display = 'none';

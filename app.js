@@ -53,9 +53,37 @@ window.copyDebugLog = function() {
   });
 };
 
-// Ctrl+Shift+D shortcut
+// Ctrl+Shift+D shortcut + collapsible AVA Geoscope Co-Pilot sidebar
 document.addEventListener('keydown', e => {
   if (e.ctrlKey && e.shiftKey && e.key === 'D') { e.preventDefault(); window.copyDebugLog(); }
+});
+
+window.toggleAvaSidebar = function(forceCollapsed) {
+  const ws = document.getElementById('appWorkspace');
+  if (!ws) return;
+  const nextCollapsed = (typeof forceCollapsed === 'boolean')
+    ? forceCollapsed
+    : !ws.classList.contains('ava-collapsed');
+  ws.classList.toggle('ava-collapsed', nextCollapsed);
+  const collapseBtn = document.getElementById('btnCollapseAvaSidebar');
+  if (collapseBtn) collapseBtn.setAttribute('aria-expanded', String(!nextCollapsed));
+  try { localStorage.setItem('ava_sidebar_collapsed', nextCollapsed ? '1' : '0'); } catch (_) {}
+  // Reflow CesiumJS / Google Maps / Leaflet cleanly after grid transition
+  setTimeout(() => {
+    window.dispatchEvent(new Event('resize'));
+    const viewer = window.GEO?.getViewer?.();
+    if (viewer && viewer.resize) {
+      try { viewer.resize(); viewer.scene.requestRender(); } catch (_) {}
+    }
+  }, 260);
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  try {
+    if (localStorage.getItem('ava_sidebar_collapsed') === '1') {
+      window.toggleAvaSidebar(true);
+    }
+  } catch (_) {}
 });
 
 // ── Deep Link Navigation — QR code project entry ──
@@ -1549,7 +1577,12 @@ function displayGeneratedImage(base64) {
 
 function _updateDesignPalette() {
   const el = document.getElementById('designPaletteContent');
-  if (!el || !state.cumulativePrompts.length) return;
+  const wrap = document.getElementById('designPalette');
+  if (!el || !state.cumulativePrompts.length) {
+    if (wrap) wrap.classList.add('palette-empty');
+    return;
+  }
+  if (wrap) wrap.classList.remove('palette-empty');
   // Build palette from cumulative design prompts
   const items = state.cumulativePrompts.map((p, i) => {
     // Detect category from keywords

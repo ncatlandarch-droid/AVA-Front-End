@@ -765,6 +765,8 @@ export class StudioLiving {
   }
 
   _applyWetPaving(wetness) {
+    // Drive GPU world-space Fresnel rain puddles smoothly across concrete/brick/bluestone paving!
+    this.assets.setPavingWetness?.(wetness);
     for (const mesh of this.assets.partMeshes) {
       const cat = mesh.userData.partInfo?.category;
       if (!['walks', 'covered', 'seating', 'stairs'].includes(cat)) continue;
@@ -779,9 +781,10 @@ export class StudioLiving {
       }
       const orig = this._wetSavedMats.get(mat);
       if (wetness > 0.01) {
-        mat.roughness = THREE.MathUtils.lerp(orig.roughness, 0.14, wetness);
-        mat.envMapIntensity = THREE.MathUtils.lerp(orig.envMapIntensity, 1.65, wetness);
-        mat.color.setHex(orig.colorHex).lerp(new THREE.Color(0x94a3b8), wetness * 0.28);
+        // Keep base roughness satin so GPU mirror puddles (0.04) pop dramatically against damp paving!
+        mat.roughness = THREE.MathUtils.lerp(orig.roughness, cat === 'walks' ? 0.42 : 0.24, wetness);
+        mat.envMapIntensity = THREE.MathUtils.lerp(orig.envMapIntensity, 1.95, wetness);
+        mat.color.setHex(orig.colorHex).lerp(new THREE.Color(0x94a3b8), wetness * 0.18);
       } else {
         mat.roughness = orig.roughness;
         mat.envMapIntensity = orig.envMapIntensity;

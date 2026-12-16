@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- Styles -->
-  <link rel="stylesheet" href="styles.css?v=20261213d">
+  <link rel="stylesheet" href="styles.css?v=20261216a">
   <!-- Favicons -->
   <link rel="icon" type="image/png" href="favicon.png" sizes="512x512" />
   <link rel="apple-touch-icon" href="favicon.png" />
@@ -146,13 +146,26 @@
 
       <!-- AVA Chat Panel -->
       <div class="ava-chat-panel sidebar-ava">
-        <div class="ava-portrait-block">
+        <div class="ava-portrait-block ava-compact-header">
           <div class="ava-avatar-wrapper" onclick="handleAvaClick()" title="Click to hear AVA speak">
             <img class="ava-portrait-img" src="baselines/Erin%20and%20Chris%20AVA.png" alt="AVA">
-            <span class="ava-voice-badge" onclick="event.stopPropagation(); AVA_TTS.toggleMute()" title="Toggle voice on/off">🔊</span>
           </div>
-          <span class="ava-name" data-i18n="ava.name">AVA</span>
-          <span class="ava-role" data-i18n="ava.role">Adaptive Visualization Assistant</span>
+          <div class="ava-identity-meta">
+            <div class="ava-name-row">
+              <span class="ava-name" data-i18n="ava.name">AVA</span>
+              <span class="ava-online-dot" aria-hidden="true"></span>
+            </div>
+            <span class="ava-role" data-i18n="ava.role">Adaptive Visualization Assistant</span>
+          </div>
+          <div class="ava-header-controls">
+            <button type="button" class="ava-sidebar-icon-btn" id="btnCollapseAvaSidebar"
+                    onclick="toggleAvaSidebar(true)"
+                    aria-expanded="true"
+                    aria-controls="appWorkspace"
+                    title="Collapse AVA panel for full-screen 3D Geoscope">
+              <span class="material-symbols-outlined" aria-hidden="true">left_panel_close</span>
+            </button>
+          </div>
         </div>
         <div class="ava-map-messages" id="avaMapMessages">
           <div class="chat-msg ava" data-i18n="ava.welcome">Hi! I'm <strong>AVA</strong>, your Adaptive Visualization Assistant for the Geoscope. Select a project on the map or switch to <strong>Projects</strong> to begin designing. Toggle <strong>Layers</strong> to explore parcels, soils, contours, streets, and more!</div>
@@ -167,8 +180,8 @@
         </div>
       </div>
 
-      <!-- Design Palette (empty, structurally ready for V.4.x) -->
-      <div class="design-palette" id="designPalette">
+      <!-- Design Palette (hidden until active design elements populate it) -->
+      <div class="design-palette palette-empty" id="designPalette">
         <div class="palette-header">
           <span class="material-symbols-outlined">palette</span>
           <span data-i18n="palette.title">Design Palette</span>
@@ -202,6 +215,20 @@
 
       <!-- Canvas HUD — future orbit controls, camera views, layer toggles -->
       <div class="canvas-hud" id="canvasHud"></div>
+
+      <!-- Floating AVA Co-Pilot Mini-Pill (shown when left sidebar is collapsed for full-bleed 3D Geoscope) -->
+      <div class="ava-floating-pill" id="avaFloatingPill" role="region" aria-label="AVA Co-Pilot quick dock">
+        <button type="button" class="ava-pill-expand" onclick="toggleAvaSidebar(false)" title="Expand AVA Co-Pilot panel">
+          <span class="ava-avatar-wrapper ava-pill-avatar">
+            <img class="ava-portrait-img" src="baselines/Erin%20and%20Chris%20AVA.png" alt="AVA">
+          </span>
+          <span class="ava-pill-copy">
+            <strong>Ask AVA</strong>
+            <small>Co-Pilot</small>
+          </span>
+          <span class="material-symbols-outlined ava-pill-chevron" aria-hidden="true">left_panel_open</span>
+        </button>
+      </div>
     </main>
 
   </div>
@@ -959,7 +986,7 @@
   <!-- Version: 20260914 — updated cache bust -->
   <script src="js/i18n.js?v=20260914"></script>
   <script src="js/site-configs.js?v=20261213d"></script>
-  <script src="geo.js?v=20261202g"></script>
+  <script src="geo.js?v=20261216a"></script>
   <script src="js/geo-layers.js?v=20261130"></script>
   <script src="community.js?v=20261213b"></script>
   <script src="js/think-avatar-tts.js?v=20260914"></script>
@@ -970,9 +997,9 @@
   <script src="js/design-canvas.js?v=20260914"></script>
   <script src="js/cost-module.js?v=20261213"></script>
   <script src="js/local-sourcing.js?v=20261130d"></script>
-  <script src="js/twin-3d-builder.js?v=20261203b"></script>
-  <script src="js/twin-layers.js?v=20261203a"></script>
-  <script src="js/farm-plots-layer.js?v=20261214b"></script>
+  <script src="js/twin-3d-builder.js?v=20261216a"></script>
+  <script src="js/twin-layers.js?v=20261216a"></script>
+  <script src="js/farm-plots-layer.js?v=20261216a"></script>
   <script src="js/sites-baseline.js?v=20260914"></script>
   <script src="js/parcel-boundary.js?v=20260914"></script>
   <script src="js/gallery-panel.js?v=20261213b"></script>
@@ -985,7 +1012,7 @@
   <script src="js/ava-commands.js?v=20260914"></script>
   <script src="js/plant-database.js?v=20260919"></script>
   <script src="js/eco-fit.js?v=20260919"></script>
-  <script src="app.js?v=20261213d"></script>
+  <script src="app.js?v=20261216a"></script>
   <script src="js/phone-mode.js?v=20261011"></script>
   <script src="cre-publish.js?v=20260914"></script>
   <!-- Mobile AVA Chat FAB + Slide-up Panel -->

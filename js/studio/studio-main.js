@@ -1,12 +1,13 @@
 // js/studio/studio-main.js
 // Entry orchestrator for AVA Standalone Three.js Architectural 3D & DD/CD Studio (Phase A + Phase B).
 
-import { StudioScene } from './studio-scene.js?v=32';
-import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=32';
+import { StudioScene } from './studio-scene.js?v=36';
+import { StudioAssets, TREE_SPECIES_META } from './studio-assets.js?v=36';
 import { dayOfYearToDateParts } from './studio-phenology.js?v=14';
 import { StudioInspector } from './studio-inspector.js?v=30';
 import { StudioAvaBridge } from './studio-ava-bridge.js?v=22';
-import { StudioLiving } from './studio-living.js?v=32';
+import { StudioLiving } from './studio-living.js?v=36';
+import { StudioCinema } from './studio-cinema.js?v=36';
 import { StudioGrass } from './studio-grass.js?v=22';
 import { StudioCampusTiles } from './studio-campus-tiles.js?v=24';
 import { StudioXR } from './studio-xr.js?v=14';
@@ -84,6 +85,7 @@ async function initStudio() {
   let activeWalkMaterialLabel = 'Broom Concrete';
   const inspector = new StudioInspector(studioScene, studioAssets, uiRefs);
   const living = new StudioLiving(studioScene, studioAssets);
+  const cinema = new StudioCinema(studioScene, studioAssets);
   const grass = new StudioGrass(studioScene, studioAssets);
   const campusTiles = new StudioCampusTiles(studioScene, studioAssets, ({ mode, label }) => {
     const badge = $('campusTilesBadge');
@@ -184,7 +186,7 @@ async function initStudio() {
   kit.isExternalToolActive = () => drafting.isActive() || grading.isActive() || pathsPlanting.isActive() || inspector.plantMode || interiors.isActive();
   interiors.isExternalToolActive = () => drafting.isActive() || grading.isActive() || kit.isActive() || pathsPlanting.isActive() || inspector.plantMode;
 
-  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, grass, campusTiles, xr, drafting, grading, kit, pathsPlanting, missions, interiors, sheets, splat };
+  window.AVA_THREE_STUDIO = { scene: studioScene, assets: studioAssets, inspector, avaBridge, living, cinema, grass, campusTiles, xr, drafting, grading, kit, pathsPlanting, missions, interiors, sheets, splat };
   studioScene.start();
 
   const setProgress = (pct, msg) => {
@@ -203,6 +205,7 @@ async function initStudio() {
     studioAssets.onTurfPhenologyChange = (turfCol) => grass.setSeasonTint(turfCol);
     studioAssets.setDayOfYear(studioAssets.dayOfYear);
     living.init();
+    cinema.init();
     grading.init();
     kit.init();
     pathsPlanting.init();
@@ -529,11 +532,13 @@ async function initStudio() {
   $('btnMode3D')?.addEventListener('click', () => {
     studioScene.setWalkMode(false);
     studioScene.setProjectionMode('perspective');
+    cinema.syncEnvironment();
     syncModeUI();
   });
 
   $('btnModeOrtho')?.addEventListener('click', () => {
     studioScene.setProjectionMode('ortho');
+    cinema.syncEnvironment();
     setActivePresetPill('ortho');
     syncModeUI();
     showToast('2D True-Scale Orthographic Plan (North-Up)');
@@ -572,6 +577,7 @@ async function initStudio() {
       const key = btn.dataset.preset;
       studioScene.setWalkMode(false);
       studioScene.flyToPreset(key);
+      cinema.syncEnvironment();
       setActivePresetPill(key);
       syncModeUI();
     });
@@ -590,6 +596,7 @@ async function initStudio() {
     const dp = dayOfYearToDateParts(d);
     const solarRes = studioScene.setSkyAndSun(studioScene.solarHour, d, studioScene.skyPreset);
     studioAssets.setDayOfYear(d);
+    cinema.syncEnvironment();
 
     const tStr = formatSolarTime(studioScene.solarHour);
     if ($('sunTimeOut')) $('sunTimeOut').textContent = tStr;
@@ -678,6 +685,10 @@ async function initStudio() {
     grass.group.visible = !e.target.checked && grass.enabled;
     showToast(e.target.checked ? 'CAD Landcover Color Overlay ON' : 'Architectural Materials restored');
   });
+  $('chkCinemaCamera')?.addEventListener('change', (e) => {
+    cinema.setEnabled(e.target.checked);
+    showToast(e.target.checked ? 'Cinema Camera ON · HDR bloom, brick bounce, sun shafts & rain puddles' : 'Cinema Camera OFF · Neutral CAD render');
+  });
   $('chkAO')?.addEventListener('change', (e) => studioScene.setAmbientOcclusionEnabled(e.target.checked));
   $('chkShadows')?.addEventListener('change', (e) => studioScene.setShadowsEnabled(e.target.checked));
 
@@ -705,6 +716,7 @@ async function initStudio() {
         applyCalendarDay(18, true);
       }
       living.setWeather(mode);
+      cinema.setWeather(mode);
       grass.setWeatherWind(mode);
       $('snowDepthWrap')?.classList.toggle('hidden', mode !== 'snow');
       const labels = {
@@ -1345,6 +1357,7 @@ async function initStudio() {
       const key = presetOrder[parseInt(e.key, 10) - 1];
       studioScene.setWalkMode(false);
       studioScene.flyToPreset(key);
+      cinema.syncEnvironment();
       setActivePresetPill(key);
       syncModeUI();
     } else if (e.key === 'o' || e.key === 'O') {

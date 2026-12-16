@@ -898,9 +898,12 @@ window.TWIN_LAYERS = (() => {
 
   function openPanel(tab) {
     if (tab) _activeTab = tab;
-    // Close Build 3D panel if open on same left edge so they never stack
+    // Close sibling drawers so left-rail panels never stack
     if (window.TWIN_3D && typeof window.TWIN_3D.closePanel === 'function') window.TWIN_3D.closePanel();
+    if (window.NCAT_FARM_PLOTS && typeof window.NCAT_FARM_PLOTS.setOpen === 'function') window.NCAT_FARM_PLOTS.setOpen(false);
     _panelOpen = true;
+    const btn = document.getElementById('btnTwinHub');
+    if (btn) { btn.classList.add('is-active'); btn.setAttribute('aria-pressed', 'true'); }
     const p = _ensurePanel();
     p.style.display = 'flex';
     _updatePanelUI();
@@ -908,6 +911,8 @@ window.TWIN_LAYERS = (() => {
 
   function closePanel() {
     _panelOpen = false;
+    const btn = document.getElementById('btnTwinHub');
+    if (btn) { btn.classList.remove('is-active'); btn.setAttribute('aria-pressed', 'false'); }
     const p = document.getElementById('twinHubPanel');
     if (p) p.style.display = 'none';
   }

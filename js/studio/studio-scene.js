@@ -10,8 +10,73 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { dayOfYearToSolarDeclinationDeg } from './studio-phenology.js?v=14';
+
+// Lightweight Afterlight-inspired photographic grading, optical vignette & anti-banding micro grain
+const CINEMA_LENS_SHADER = {
+  uniforms: {
+    tDiffuse:  { value: null },
+    uTime:     { value: 0.0 },
+    uWarmth:   { value: 0.05 },   // + warm golden hour, - cool overcast/rain/snow
+    uContrast: { value: 1.045 },
+    uSat:      { value: 1.04 },
+    uVignette: { value: 0.16 },
+    uGrain:    { value: 0.009 }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform float uWarmth;
+    uniform float uContrast;
+    uniform float uSat;
+    uniform float uVignette;
+    uniform float uGrain;
+    varying vec2 vUv;
+
+    float hash12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
+    void main() {
+      vec4 texel = texture2D(tDiffuse, vUv);
+      vec3 col = texel.rgb;
+
+      // Subtle architectural color split (warm sunlit highs, rich shadow clarity)
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      vec3 warmTint = vec3(1.0 + uWarmth * 0.14, 1.0 + uWarmth * 0.03, 1.0 - uWarmth * 0.16);
+      col *= mix(vec3(1.0), warmTint, smoothstep(0.05, 0.85, luma));
+
+      // Gentle midtone contrast & balanced saturation (preserves HDR range before OutputPass ACES)
+      col = max(vec3(0.0), (col - 0.18) * uContrast + 0.18);
+      float gLuma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(gLuma), col, uSat);
+
+      // Soft optical lens vignette
+      vec2 centered = (vUv - 0.5) * vec2(1.12, 1.0);
+      float r2 = dot(centered, centered);
+      float vig = 1.0 - smoothstep(0.22, 0.88, r2) * uVignette;
+      col *= vig;
+
+      // Subtle animated micro sensor grain (eliminates sky banding cleanly)
+      float noise = (hash12(gl_FragCoord.xy + fract(uTime) * 37.0) - 0.5) * uGrain;
+      col = max(vec3(0.0), col + vec3(noise));
+
+      gl_FragColor = vec4(col, texel.a);
+    }
+  `
+};
 
 const GREENSBORO_LAT_RAD = THREE.MathUtils.degToRad(36.0723);
 
@@ -67,6 +132,7 @@ export class StudioScene {
     this.solarHour = 11.5;
     this.orthoHalfHeight = 28.0;
     this.aoEnabled = true;
+    this.cinemaEnabled = true;
     this.bypassPostProcessing = false;
     this._aoExcludedGroups = [];
     this.sunDir = new THREE.Vector3(0.45, 0.82, 0.35).normalize();
@@ -231,12 +297,23 @@ export class StudioScene {
       };
       this.composer.addPass(this.gtaoPass);
 
+      // Afterlight-inspired selective HDR halation bloom (triggers only on sunlit glass, sky rim & wet puddles)
+      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.20, 0.54, 0.94);
+      this.bloomPass.enabled = this.cinemaEnabled;
+      this.composer.addPass(this.bloomPass);
+
+      // Photographic lens grading, subtle optical vignette & anti-banding micro grain
+      this.cinemaPass = new ShaderPass(CINEMA_LENS_SHADER);
+      this.cinemaPass.enabled = this.cinemaEnabled;
+      this.composer.addPass(this.cinemaPass);
+
       this.outputPass = new OutputPass();
       this.composer.addPass(this.outputPass);
     } catch (err) {
-      console.warn('[StudioScene] GTAO composer unavailable, falling back to direct WebGL render:', err.message);
+      console.warn('[StudioScene] Post-processing composer unavailable, falling back to direct WebGL render:', err.message);
       this.composer = null;
       this.aoEnabled = false;
+      this.cinemaEnabled = false;
     }
   }
 
@@ -260,6 +337,7 @@ export class StudioScene {
     const aspect = w / h;
     this.renderer.setSize(w, h, false);
     if (this.composer) this.composer.setSize(w, h);
+    if (this.bloomPass) this.bloomPass.setSize(w, h);
 
     this.perspCam.aspect = aspect;
     this.perspCam.updateProjectionMatrix();
@@ -281,6 +359,67 @@ export class StudioScene {
   setAmbientOcclusionEnabled(enabled) {
     this.aoEnabled = !!enabled && !!this.composer;
     if (this.gtaoPass) this.gtaoPass.enabled = this.aoEnabled;
+  }
+
+  setCinemaCameraEnabled(enabled) {
+    this.cinemaEnabled = !!enabled && !!this.composer;
+    if (this.bloomPass) this.bloomPass.enabled = this.cinemaEnabled;
+    if (this.cinemaPass) this.cinemaPass.enabled = this.cinemaEnabled;
+  }
+
+  syncCinemaMood({ isGolden = false, isMist = false, isRain = false, isSnow = false, skyPreset = 'clear' } = {}) {
+    if (this.bloomPass) {
+      if (isGolden) {
+        this.bloomPass.strength = 0.28;
+        this.bloomPass.threshold = 0.88;
+        this.bloomPass.radius = 0.62;
+      } else if (isRain) {
+        this.bloomPass.strength = 0.18;
+        this.bloomPass.threshold = 0.90;
+        this.bloomPass.radius = 0.50;
+      } else if (isSnow) {
+        this.bloomPass.strength = 0.14;
+        this.bloomPass.threshold = 0.98;
+        this.bloomPass.radius = 0.45;
+      } else if (skyPreset === 'overcast' || isMist) {
+        this.bloomPass.strength = 0.15;
+        this.bloomPass.threshold = 0.95;
+        this.bloomPass.radius = 0.55;
+      } else {
+        this.bloomPass.strength = 0.20;
+        this.bloomPass.threshold = 0.94;
+        this.bloomPass.radius = 0.54;
+      }
+    }
+    if (this.cinemaPass?.uniforms) {
+      const u = this.cinemaPass.uniforms;
+      if (isGolden) {
+        u.uWarmth.value = 0.30;
+        u.uContrast.value = 1.06;
+        u.uSat.value = 1.07;
+        u.uVignette.value = 0.20;
+      } else if (isRain) {
+        u.uWarmth.value = -0.14;
+        u.uContrast.value = 1.07;
+        u.uSat.value = 1.02;
+        u.uVignette.value = 0.19;
+      } else if (isSnow) {
+        u.uWarmth.value = -0.16;
+        u.uContrast.value = 1.03;
+        u.uSat.value = 0.98;
+        u.uVignette.value = 0.14;
+      } else if (isMist || skyPreset === 'overcast') {
+        u.uWarmth.value = -0.06;
+        u.uContrast.value = 1.03;
+        u.uSat.value = 1.00;
+        u.uVignette.value = 0.16;
+      } else {
+        u.uWarmth.value = 0.05;
+        u.uContrast.value = 1.045;
+        u.uSat.value = 1.04;
+        u.uVignette.value = 0.15;
+      }
+    }
   }
 
   setSkyAndSun(hour, dayOfYear = this.dayOfYear, skyPreset = this.skyPreset) {
@@ -592,8 +731,8 @@ export class StudioScene {
   }
 
   _renderOnce() {
-    // Use GTAO composer in desktop 3D perspective CAD mode; bypass in 2D Ortho, WebXR stereo, or 3DGS SparkJS Reality Mode!
-    if (this.mode === 'perspective' && this.aoEnabled && this.composer && !this.bypassPostProcessing && !this.renderer.xr.isPresenting) {
+    // Use GTAO + Afterlight Cinema composer in desktop 3D perspective CAD mode; bypass in 2D Ortho, WebXR stereo, or 3DGS SparkJS Reality Mode!
+    if (this.mode === 'perspective' && (this.aoEnabled || this.cinemaEnabled) && this.composer && !this.bypassPostProcessing && !this.renderer.xr.isPresenting) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.activeCamera);
@@ -677,6 +816,9 @@ export class StudioScene {
       if (this.mode === 'perspective') this.controls.update();
       else this.orthoControls.update();
 
+      if (this.cinemaPass?.uniforms?.uTime) {
+        this.cinemaPass.uniforms.uTime.value = elapsed;
+      }
       for (const cb of this._frameCallbacks) cb(dt, elapsed);
       this._renderOnce();
     };

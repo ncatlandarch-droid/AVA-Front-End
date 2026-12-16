@@ -631,57 +631,69 @@ window.GEO = (() => {
       return b;
     }
 
-    // Mount Build 3D Here + Twin Hub in dedicated top-left dock so they NEVER collide with centered Geoscope/Projects toggle
+    // Mount unified CAD Tool Rail along left edge of canvas (zero collision with centered view-toggle)
     const dockHost = document.getElementById('canvasMain') || hud.parentElement || hud;
     let leftDock = document.getElementById('twinToolsDock');
     if (!leftDock) {
-      leftDock = document.createElement('div');
+      leftDock = document.createElement('nav');
       leftDock.id = 'twinToolsDock';
       leftDock.className = 'twin-tools-dock';
+      leftDock.setAttribute('aria-label', 'Digital Twin Spatial Tools');
       dockHost.appendChild(leftDock);
     } else {
       leftDock.innerHTML = '';
     }
 
+    const railLabel = document.createElement('div');
+    railLabel.className = 'twin-tools-dock-label';
+    railLabel.textContent = 'Twin Tools';
+    leftDock.appendChild(railLabel);
+
+    function _railBtn(id, icon, label, accent, title, onClick) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = id;
+      b.className = 'twin-rail-btn';
+      b.dataset.railAccent = accent;
+      b.title = title;
+      b.setAttribute('aria-pressed', 'false');
+      b.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${icon}</span><span>${label}</span>`;
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
     // 3D Semantic Twin Builder trigger (Open-Core prompt -> quantified 3D geometry)
-    const twinBtn = _btn('view_in_ar', 'Build 3D Here', () => {
-      if (window.TWIN_3D && typeof window.TWIN_3D.togglePanel === 'function') {
-        window.TWIN_3D.togglePanel();
+    leftDock.appendChild(_railBtn(
+      'btnBuild3DHere', 'view_in_ar', 'Build 3D', 'gold',
+      'Prompt quantified 3D landscape geometry anywhere on the Geoscope',
+      () => {
+        if (window.TWIN_3D && typeof window.TWIN_3D.togglePanel === 'function') {
+          window.TWIN_3D.togglePanel();
+        }
       }
-    });
-    twinBtn.id = 'btnBuild3DHere';
-    twinBtn.style.background = 'linear-gradient(135deg, #FDB927 0%, #E09F1F 100%)';
-    twinBtn.style.color = '#001A4D';
-    twinBtn.style.border = '1px solid rgba(255,255,255,0.45)';
-    twinBtn.onmouseenter = () => { twinBtn.style.filter = 'brightness(1.06)'; };
-    twinBtn.onmouseleave = () => { twinBtn.style.filter = ''; };
-    leftDock.appendChild(twinBtn);
+    ));
 
     // Living Digital Twin Hub (Multi-Scan 3D Tiles Manager + Live IoT + Regional Sites)
-    const hubBtn = _btn('layers', 'Twin Hub', () => {
-      if (window.TWIN_LAYERS && typeof window.TWIN_LAYERS.togglePanel === 'function') {
-        window.TWIN_LAYERS.togglePanel();
+    leftDock.appendChild(_railBtn(
+      'btnTwinHub', 'layers', 'Twin Hub', 'cyan',
+      'Multi-scan 3D reality tiles, live IoT sensor nodes & regional sites',
+      () => {
+        if (window.TWIN_LAYERS && typeof window.TWIN_LAYERS.togglePanel === 'function') {
+          window.TWIN_LAYERS.togglePanel();
+        }
       }
-    });
-    hubBtn.id = 'btnTwinHub';
-    hubBtn.style.background = 'rgba(6, 78, 114, 0.94)';
-    hubBtn.style.border = '1px solid rgba(34, 211, 238, 0.6)';
-    hubBtn.onmouseenter = () => { hubBtn.style.background = 'rgba(8, 108, 148, 0.98)'; };
-    hubBtn.onmouseleave = () => { hubBtn.style.background = 'rgba(6, 78, 114, 0.94)'; };
-    leftDock.appendChild(hubBtn);
+    ));
 
     // NC A&T Research Farm Plots & Shared Lab Equipment Hub
-    const farmBtn = _btn('agriculture', 'Farm Plots', () => {
-      if (window.NCAT_FARM_PLOTS && typeof window.NCAT_FARM_PLOTS.togglePanel === 'function') {
-        window.NCAT_FARM_PLOTS.togglePanel();
+    leftDock.appendChild(_railBtn(
+      'btnFarmPlotsHub', 'agriculture', 'Farm Plots', 'emerald',
+      'NC A&T University Research Farm plot directory & shared CAES/NRED equipment',
+      () => {
+        if (window.NCAT_FARM_PLOTS && typeof window.NCAT_FARM_PLOTS.togglePanel === 'function') {
+          window.NCAT_FARM_PLOTS.togglePanel();
+        }
       }
-    });
-    farmBtn.id = 'btnFarmPlotsHub';
-    farmBtn.style.background = 'rgba(13, 88, 62, 0.94)';
-    farmBtn.style.border = '1px solid rgba(52, 211, 153, 0.65)';
-    farmBtn.onmouseenter = () => { farmBtn.style.background = 'rgba(18, 114, 80, 0.98)'; };
-    farmBtn.onmouseleave = () => { farmBtn.style.background = 'rgba(13, 88, 62, 0.94)'; };
-    leftDock.appendChild(farmBtn);
+    ));
 
     // Reset view
     hud.appendChild(_btn('home', 'Campus', () => _cemResetView()));

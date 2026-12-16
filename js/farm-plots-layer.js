@@ -195,12 +195,15 @@ window.NCAT_FARM_PLOTS = (() => {
     style.id = 'farmPlotsStyles';
     style.textContent = `
       .farm-hub-panel {
-        position: absolute; top: 112px; left: 16px; width: 372px; max-height: calc(100% - 128px);
+        position: absolute; top: 14px; left: 144px; width: 372px; max-width: calc(100% - 160px); max-height: calc(100% - 72px);
         background: rgba(7, 17, 36, 0.95); backdrop-filter: blur(18px);
         border: 1px solid rgba(52, 211, 153, 0.45); border-radius: 16px;
         box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55); color: #f8fafc;
-        z-index: 48; display: flex; flex-direction: column; overflow: hidden;
+        z-index: 55; display: flex; flex-direction: column; overflow: hidden;
         font-family: 'Inter', system-ui, sans-serif;
+      }
+      @media (max-width: 900px) {
+        .farm-hub-panel { top: 98px; left: 10px; max-width: calc(100% - 20px); max-height: calc(100% - 150px); }
       }
       .farm-hub-panel.hidden { display: none; }
       .farm-hub-head {
@@ -440,9 +443,16 @@ window.NCAT_FARM_PLOTS = (() => {
   function setOpen(open) {
     _ensurePanel();
     _open = Boolean(open);
+    if (_open) {
+      if (window.TWIN_3D && typeof window.TWIN_3D.closePanel === 'function') window.TWIN_3D.closePanel();
+      if (window.TWIN_LAYERS && typeof window.TWIN_LAYERS.closePanel === 'function') window.TWIN_LAYERS.closePanel();
+    }
     _panel.classList.toggle('hidden', !_open);
     const btn = document.getElementById('btnFarmPlotsHub');
-    if (btn) btn.setAttribute('aria-pressed', String(_open));
+    if (btn) {
+      btn.classList.toggle('is-active', _open);
+      btn.setAttribute('aria-pressed', String(_open));
+    }
     if (_open) {
       _drawCesiumFarmPlots();
       flyToFarm(FARM_CENTER.lat, FARM_CENTER.lng, 680);
